@@ -417,5 +417,5 @@ Special thanks to the open-source communities powering our designs:
 - **[Next.js](https://nextjs.org/)** & **[Vercel](https://vercel.com/)** for powering the live showcase platform.
 
 <!-- autobot:start -->
-<!-- s:05b2d178 t:2026-12-01T08:57:14.689Z a:cache optimization b:6919 -->
+<!-- s:0e4c3a93 t:2026-12-01T08:57:25.928Z a:updated dependencies b:3155 -->
 <!-- autobot:end -->
