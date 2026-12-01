@@ -129,13 +129,17 @@ function buildPreferredProviders(tpl, policy) {
   return [...(stackRule.preferredProviders || []), ...(stackRule.fallbackProviders || [])];
 }
 
-function chooseShard(tpl, shards, usageByShard, policy, includeReady) {
+function chooseShard(tpl, shards, usageByShard, policy, includeReady, forceCore = false) {
   const { data } = tpl;
   const framework = (data.framework || 'html').toLowerCase();
   const rendering = (data.rendering || 'static').toLowerCase();
 
-  // Keep contributor-hosted external nodes untouched
-  if (data.deployment?.type === 'contributor-hosted') {
+  // Keep contributor-hosted external nodes untouched unless explicitly adopting via `adopt`
+  const isContributorOwned =
+    data.deployment?.type === 'contributor-hosted' ||
+    data.deployment?.managedBy === 'contributor' ||
+    data.deployment?.shard === 'contributor-external';
+  if (!forceCore && isContributorOwned) {
     return shards.find((s) => s.id === 'contributor-external') || null;
   }
 
@@ -451,6 +455,57 @@ function main() {
       };
       fs.writeFileSync(metaFile, JSON.stringify(tpl.data, null, 2) + '\n', 'utf8');
       console.log('Updated template.json.');
+    }
+    return;
+  }
+
+  if (cmd === 'adopt') {
+    const targetArg = args.find((a, i) => i > 0 && !a.startsWith('--'));
+    if (!targetArg) {
+      console.error('Usage: node scripts/load-balancer.js adopt <templateDir> [--apply] [--include-ready]');
+      process.exit(1);
+    }
+    const targetDir = path.resolve(repoRoot, targetArg);
+    const metaFile = path.join(targetDir, 'template.json');
+    if (!fs.existsSync(metaFile)) {
+      console.error(`template.json not found at ${metaFile}`);
+      process.exit(1);
+    }
+    const currentUsage = summarizeCurrent(shards, templates);
+    const tpl = {
+      filePath: metaFile,
+      dir: targetDir,
+      data: JSON.parse(fs.readFileSync(metaFile, 'utf8')),
+      stats: measureDir(targetDir),
+    };
+    const chosen = chooseShard(tpl, shards, currentUsage, policy, includeReady, true);
+    const deployPath = computeCanonicalDeployPath(tpl);
+    const liveUrl = buildLiveUrl(chosen, deployPath, tpl.data.framework);
+    const oldUrl = tpl.data.deployment?.liveUrl || '';
+    console.log(`Adopting community template '${tpl.data.id}' (${tpl.stats.mb.toFixed(2)} MB) onto core shard:`);
+    console.log(`  previous liveUrl: ${oldUrl}`);
+    console.log(`  target shard:     ${chosen.id} (${chosen.provider})`);
+    console.log(`  new liveUrl:      ${liveUrl}`);
+    console.log(`  contributor kept: ${tpl.data.contributor?.name || 'Community'} (@${tpl.data.contributor?.github || 'unknown'})`);
+
+    if (apply) {
+      tpl.data.deployment = {
+        ...(tpl.data.deployment || {}),
+        provider: chosen.provider,
+        type: chosen.type,
+        shard: chosen.id,
+        managedBy: 'core',
+        adoptedFrom: oldUrl || undefined,
+        baseUrl: chosen.baseUrl,
+        path: deployPath,
+        liveUrl,
+        embeddable: true,
+        status: 'active',
+      };
+      fs.writeFileSync(metaFile, JSON.stringify(tpl.data, null, 2) + '\n', 'utf8');
+      console.log('Adopted template into core hosting while preserving original contributor credit.');
+    } else {
+      console.log('Dry run complete. Pass --apply to adopt into core hosting.');
     }
     return;
   }

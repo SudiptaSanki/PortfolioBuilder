@@ -8,11 +8,16 @@ export interface ResolvedTemplateUrls {
   shard: string;
   status: DeploymentStatus;
   isAvailable: boolean;
+  isCommunity: boolean;
+  embeddable: boolean;
   statusMessage?: string;
   baseUrl: string;
   previewUrl: string;
   displayUrlPath: string;
   githubUrl: string;
+  contributorName: string;
+  contributorGithub: string;
+  contributorUrl: string;
 }
 
 const DEFAULT_SHARD_BASES: Record<string, string> = {
@@ -27,19 +32,27 @@ const DEFAULT_SHARD_BASES: Record<string, string> = {
 /**
  * resolveTemplateUrl
  * Centralized, provider-independent URL resolver for Portfolio Builder.
- * Encapsulates all deployment metadata, sharding, and live status handling.
+ * Encapsulates core sharding, contributor-hosted external deployments,
+ * iframe embeddability safety, and live status handling.
  */
 export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
   const deployment = template.deployment || {};
+  const contributor = template.contributor || {};
   const rawPath = (template.path || deployment.path || '').replace(/\\/g, '/');
   const cleanPath = rawPath.replace(/^\/+/, '').replace(/\/index\.html$/, '');
 
-  // 1. Shard & Provider resolution
+  // 1. Shard, Provider & Ownership resolution
   let provider = deployment.provider || template.platform || 'github-pages';
   const type = deployment.type || 'shared-static';
   const shard = deployment.shard || (provider === 'github-pages' ? 'github-pages-01' : 'default');
   const status: DeploymentStatus = deployment.status || 'active';
   const isAvailable = status === 'active';
+  const isCommunity =
+    type === 'contributor-hosted' ||
+    type === 'external' ||
+    deployment.managedBy === 'contributor' ||
+    shard === 'contributor-external';
+  const embeddable = isAvailable && deployment.embeddable !== false;
 
   let statusMessage: string | undefined;
   if (status === 'broken') {
@@ -50,6 +63,8 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
     statusMessage = 'This template version is deprecated.';
   } else if (status === 'migrated') {
     statusMessage = 'Template is migrating to a new hosting shard.';
+  } else if (!embeddable && isAvailable) {
+    statusMessage = 'Hosted on contributor domain (opens in a new tab).';
   }
 
   // 2. Base URL resolution
@@ -81,17 +96,24 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
     }
   }
 
-  // 4. Clean display URL label for generated face cards
+  // 4. Clean display URL label for browser chrome
   const displayUrlPath = previewUrl
     .replace(/^https?:\/\//i, '')
-    .replace(/\/index\.html$/i, '');
+    .replace(/\/index\.html$/i, '')
+    .replace(/\/$/, '');
 
-  // 5. GitHub canonical source repository link (points straight to exact project subfolder)
+  // 5. Canonical GitHub source link (Track 2 points to contributor repo; Track 1 / Core points to our repo)
   const codePath = cleanPath.replace(/\/(dist|out)$/, '');
   const externalRepo = template.source?.repository;
   const githubUrl = externalRepo
     ? externalRepo
     : `https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/${codePath}`;
+
+  const contributorName = contributor.name || 'PortfolioBuilder Core';
+  const contributorGithub = contributor.github || '';
+  const contributorUrl =
+    contributor.url ||
+    (contributorGithub ? `https://github.com/${contributorGithub}` : 'https://github.com/SudiptaSanki/PortfolioBuilder');
 
   return {
     provider,
@@ -99,10 +121,15 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
     shard,
     status,
     isAvailable,
+    isCommunity,
+    embeddable,
     statusMessage,
     baseUrl,
     previewUrl,
     displayUrlPath,
-    githubUrl
+    githubUrl,
+    contributorName,
+    contributorGithub,
+    contributorUrl,
   };
 }

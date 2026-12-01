@@ -13,11 +13,13 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate Schema, Layout, Tests & Showcase Build
+    name: Validate Schema, Layout, Community URLs, Tests & Showcase Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -26,14 +28,19 @@ jobs:
           cache: npm
           cache-dependency-path: showcase/package-lock.json
 
-      - name: Validate Templates & Canonical Layout
+      - name: Validate Templates, Community Manifests & Canonical Layout
         run: node scripts/validate-templates.js
+
+      - name: Verify Modified Contributor-Hosted Live URLs & Framing Headers
+        run: node scripts/validate-urls.js --changed
 
       - name: Run Architecture & Shard Tests
         run: node scripts/test-phase3-validation.js
 
-      - name: Test Catalog Compilation
-        run: node scripts/generate-catalog.js
+      - name: Test Catalog Compilation & Load Balancer Snapshot
+        run: |
+          node scripts/load-balancer.js snapshot
+          node scripts/generate-catalog.js
 
       - name: Install Showcase Dependencies
         run: npm --prefix showcase ci

@@ -1,48 +1,78 @@
 # Contributing to Portfolio Builder
 
-Thank you for your interest in contributing! Portfolio Builder is an open-source catalog designed to scale to 100,000+ free portfolio templates.
-
-Our architecture is **provider-independent**: templates can be hosted on GitHub Pages, Cloudflare Pages, Vercel, Netlify, or your own infrastructure without changing their identity in the catalog.
+Portfolio Builder is an open-source portfolio directory and UI component library designed to scale cleanly across free hosting tiers. Developers can contribute either through our shared hosting shards or by keeping full ownership on their own personal hosting account.
 
 ---
 
-## ⚡ Quick Contributor Workflow
+## Choose Your Submission Track
 
-1. **Fork and clone** the repository.
-2. **Check `registry/roles.json`** to ensure your role slug and category match the canonical 18-category taxonomy (`technical`, `engineering`, `research`, `educator`, `medical`, `wellness-sports`, `agriculture`, `transport-aviation`, `construction-trades`, `creative`, `business`, `law-public`, `music`, `retail`, `services`, `startup`, `gaming`, `festival`).
-3. **Create your template folder** under `templates/<rendering>/<stack>/<category>/<role>/<slug>/` (e.g. `templates/static/html/medical/cardiologist/heart-care-clinic/`).
-4. **Use neutral Type + Role naming** (no third-party studio/brand names or personal names) and **strictly relative asset paths** (`./style.css`).
-5. **Create `template.json`** inside your template folder (never manually edit `showcase/src/data/templates.json`).
-6. **Run automated validation locally**:
+### Track 1: Code Merged in This Repo + Hosted on Your Own Account
+Best when you want visitors to browse your source code directly inside `PortfolioBuilder` while you keep hosting the live website on your own Vercel, Netlify, Cloudflare Pages, Firebase, GitHub Pages, or custom domain.
+
+1. Fork and clone the repository.
+2. Run the interactive generator:
+   ```bash
+   npm run community:init
+   ```
+   Choose **Track 1** to generate `templates/<rendering>/<stack>/<category>/<role>/<slug>/template.json` with:
+   - `deployment.type: "contributor-hosted"`
+   - `deployment.managedBy: "contributor"`
+   - `deployment.shard: "contributor-external"`
+   - `deployment.liveUrl: "https://your-live-domain"`
+3. Copy your source files into that folder (do **not** commit `node_modules/` or `.env` files; max 15 MB total, 5 MB per file).
+4. Validate and compile locally:
    ```bash
    npm run validate
-   ```
-7. **Compile the catalog**:
-   ```bash
    npm run catalog:generate
    ```
-8. **Submit a Pull Request** — GitHub Actions CI automatically checks schema, 6-level layout, `registry/roles.json`, tests, and Showcase build.
+5. Open a Pull Request. Our stagers strictly skip contributor-hosted entries, so your site stays 100% under your own account while appearing live in the Showcase with credit to your `@github` handle.
+
+### Track 2: Manifest-Only Submission (`registry/community/`)
+Best when you already maintain an open-source portfolio in your own public GitHub, GitLab, or Codeberg repo and do not want to duplicate source files here.
+
+1. Run:
+   ```bash
+   npm run community:init
+   ```
+   Choose **Track 2** to create `registry/community/<your-github-handle>/<slug>.json` linking your public repository (`source.repository`), OSI open-source `license`, and live HTTPS `deployment.liveUrl`.
+2. Run `npm run validate` and `npm run catalog:generate`, then submit a Pull Request.
+
+### Core Shared Hosting (Optional for Lightweight Static HTML)
+If your submission is a lightweight pure static HTML/CSS/JS template (`< 1 MB`) using strictly relative asset paths (`./style.css`) and you prefer not to manage hosting, omit external hosting and assign `deployment.type: "shared-static"` on `github-pages-01` (or run `node scripts/load-balancer.js assign <templateDir> --apply`).
 
 ---
 
-## 🔒 Contributor Hosting Ownership Contract
+## Allowing Live Iframe Previews in the Showcase (Optional)
 
-You have full ownership of your deployment:
+Our Showcase auto-detects your site's `X-Frame-Options` and `Content-Security-Policy` headers during CI (`deployment.embeddable`).
+- If your site blocks framing (`X-Frame-Options: DENY` or `SAMEORIGIN`), your card gracefully shows a clean palette preview card and clicking it still opens your live site in a new tab.
+- To enable live streaming inside our Showcase card preview, allow framing from `https://portfoliobuilders.pages.dev`:
 
-- **For Static HTML/CSS/JS:** Your template can automatically be deployed to our shared static hosting pool (`github-pages-01`). You don't need any hosting account!
-- **For React, Vue, Next.js SSR, or Custom Backends:** You can deploy your template on your **own free-tier hosting account** (Vercel, Netlify, Cloudflare Pages, GitHub Pages, or a custom domain).
-- **Zero Credentials Needed:** We will **never** ask for your Vercel token, Netlify credentials, or Cloudflare API keys. You simply provide your live preview URL in `template.json`.
-- **Permanent Template Identity:** If your personal hosting node ever goes offline, your template is not deleted from the catalog. It is simply marked as `status: "broken"` or `status: "pending"` with direct links to your source code on GitHub until a new URL is registered.
+**Vercel (`vercel.json`):**
+```json
+{
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://*.pages.dev https://portfoliobuilders.pages.dev http://localhost:*" }
+      ]
+    }
+  ]
+}
+```
+
+**Netlify / Cloudflare Pages (`_headers`):**
+```text
+/*
+  Content-Security-Policy: frame-ancestors 'self' https://*.pages.dev https://portfoliobuilders.pages.dev http://localhost:*
+```
 
 ---
 
-## 📖 Detailed Submission Guide
+## Automated Health Checks & Ownership Guarantee
 
-For the full specification, metadata schema, asset path rules, and local preview instructions, read:
-👉 **[Template Submission Guide](docs/contributing/template-submission.md)**
-
----
-
-## Code of Conduct
-
-Be respectful, welcoming, and supportive. We are building the world's most accessible open-source portfolio directory together.
+- **Zero Credentials:** We never ask for your Vercel, Netlify, Cloudflare, or Firebase keys.
+- **PR Verification:** CI checks schema compliance, role registration in `registry/roles.json`, HTTPS URL reachability (HTTP 200 HTML), and framing headers.
+- **Weekly Link-Rot Guard:** A scheduled workflow checks all external URLs weekly. If a site fails 3 consecutive checks, `deployment.status` switches to `"broken"` so visitors see a clean `Code only` link to your source code instead of a dead page. Submitting a PR with an updated `liveUrl` restores live mode immediately.
+- **Detailed Guide:** See [docs/contributing/template-submission.md](docs/contributing/template-submission.md).

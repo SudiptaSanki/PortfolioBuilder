@@ -60,12 +60,21 @@ function resolveTemplateUrl(template) {
   const codePath = cleanPath.replace(/\/(dist|out)$/, '');
   const githubUrl = `https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/${codePath}`;
 
+  const isCommunity =
+    type === 'contributor-hosted' ||
+    type === 'external' ||
+    deployment.managedBy === 'contributor' ||
+    shard === 'contributor-external';
+  const embeddable = isAvailable && deployment.embeddable !== false;
+
   return {
     provider,
     type,
     shard,
     status,
     isAvailable,
+    isCommunity,
+    embeddable,
     statusMessage,
     baseUrl,
     previewUrl,
@@ -267,4 +276,37 @@ const redirectsPath = path.join(repoRoot, 'deployments', 'redirects.json');
 assert.ok(fs.existsSync(redirectsPath), 'deployments/redirects.json must exist');
 console.log(`  [PASS] Role registry (${Object.keys(rolesData.roles).length} roles, 18 categories) & redirects verified`);
 
-console.log('\n=== ALL 11 ARCHITECTURAL VALIDATION TESTS PASSED SUCCESSFULLY! ===');
+// 12. Contributor-Hosted Non-Embeddable Framing Fallback & External Repo Resolution
+console.log('Test 12: Contributor-Hosted Framing Safety & Track 2 Manifest');
+const nonEmbedCommunity = {
+  id: 'priya-nextjs-studio',
+  framework: 'nextjs',
+  rendering: 'ssr',
+  source: { repository: 'https://github.com/priya-dev/priya-nextjs-studio' },
+  deployment: {
+    provider: 'vercel',
+    type: 'contributor-hosted',
+    shard: 'contributor-external',
+    managedBy: 'contributor',
+    status: 'active',
+    embeddable: false,
+    liveUrl: 'https://priya-nextjs-studio.vercel.app'
+  },
+  contributor: { name: 'Priya Dev', github: 'priya-dev' }
+};
+const res12 = resolveTemplateUrl(nonEmbedCommunity);
+assert.strictEqual(res12.isCommunity, true);
+assert.strictEqual(res12.isAvailable, true);
+assert.strictEqual(res12.embeddable, false);
+assert.strictEqual(res12.previewUrl, 'https://priya-nextjs-studio.vercel.app');
+console.log('  [PASS] Non-embeddable external deployment disables iframe safely while keeping live URL clickable');
+
+// 13. Provider Stager Isolation Guard Verification
+console.log('Test 13: Provider Stager Isolation & Community Directory Integrity');
+const stagerSrc = fs.readFileSync(path.join(repoRoot, 'scripts', 'stage-provider.js'), 'utf8');
+assert.ok(stagerSrc.includes("dep.managedBy === 'contributor'"), 'stage-provider.js must skip contributor-managed entries');
+assert.ok(stagerSrc.includes("dep.type === 'contributor-hosted'"), 'stage-provider.js must skip contributor-hosted entries');
+assert.ok(fs.existsSync(path.join(repoRoot, 'registry', 'community', '_example.template.json')), 'Track 2 community manifest example must exist');
+console.log('  [PASS] Stager isolation guards and Track 2 community registry verified');
+
+console.log('\n=== ALL 13 ARCHITECTURAL VALIDATION TESTS PASSED SUCCESSFULLY! ===');

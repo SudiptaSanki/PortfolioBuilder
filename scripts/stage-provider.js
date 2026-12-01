@@ -188,6 +188,16 @@ function main() {
   for (const mf of metaFiles) {
     const data = JSON.parse(fs.readFileSync(mf, 'utf8'));
     const dep = data.deployment || {};
+    // Strictly skip contributor-hosted / externally managed templates so our own
+    // hosting accounts never attempt to build or deploy a contributor's personal site.
+    if (
+      dep.managedBy === 'contributor' ||
+      dep.type === 'contributor-hosted' ||
+      dep.type === 'external' ||
+      dep.shard === 'contributor-external'
+    ) {
+      continue;
+    }
     if (dep.provider !== provider) continue;
     if (dep.status && dep.status !== 'active') continue;
 

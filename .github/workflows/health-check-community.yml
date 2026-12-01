@@ -1,0 +1,49 @@
+name: Weekly Community External URL Health Check
+
+on:
+  schedule:
+    # Every Monday at 04:00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "community-health-check"
+  cancel-in-progress: false
+
+jobs:
+  health_check:
+    name: Probe Contributor-Hosted Live URLs & Framing Headers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check External URLs & Sync Status (3-strike threshold)
+        run: node scripts/validate-urls.js --external --update-status --threshold 3
+
+      - name: Recompile Catalog & Validate if Status Changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            node scripts/validate-templates.js
+            node scripts/generate-catalog.js
+          fi
+
+      - name: Commit Updated Health Ledger & Statuses
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add deployments/community-health.json templates/ registry/community/ showcase/src/data/templates.json
+            git commit -m "chore(health): sync contributor-hosted live URL statuses and framing flags"
+            git push
+          else
+            echo "No community status changes detected."
+          fi

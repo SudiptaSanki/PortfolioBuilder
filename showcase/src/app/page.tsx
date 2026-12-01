@@ -45,6 +45,7 @@ const COLLECTION_FILTERS = [
   'All collections',
   'Flagship & New Wave',
   'Core Library',
+  'Community Hosted',
   'Festival & Puja',
   'Interactive 3D',
   'Genre Lab',
@@ -53,6 +54,7 @@ const COLLECTION_FILTERS = [
 const COLLECTION_TAG_MAP: Record<string, string[]> = {
   'Flagship & New Wave': ['flagship', 'new-wave'],
   'Core Library': ['core'],
+  'Community Hosted': ['community'],
   'Festival & Puja': ['festival'],
   'Interactive 3D': ['collection'],
   'Genre Lab': ['genre-lab'],
@@ -977,16 +979,28 @@ function TemplateCard({
   const [frameScale, setFrameScale] = useState(0.3);
   const [, setTick] = useState(0);
 
-  const { previewUrl, displayUrlPath, githubUrl, isAvailable, status, statusMessage } =
-    resolveTemplateUrl(template);
+  const {
+    previewUrl,
+    displayUrlPath,
+    githubUrl,
+    isAvailable,
+    isCommunity,
+    embeddable,
+    status,
+    statusMessage,
+    contributorGithub,
+    contributorName,
+    contributorUrl,
+  } = resolveTemplateUrl(template);
   const targetLink = isAvailable ? previewUrl : githubUrl;
+  const canStreamIframe = isAvailable && embeddable;
 
   useEffect(() => {
     return previewQueue.subscribe(cardId, () => setTick((t) => t + 1));
   }, [cardId]);
 
   useEffect(() => {
-    if (!isAvailable) return;
+    if (!canStreamIframe) return;
     const el = previewRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
 
@@ -1002,7 +1016,7 @@ function TemplateCard({
       io.disconnect();
       previewQueue.setVisible(cardId, false, is3d);
     };
-  }, [cardId, is3d, isAvailable]);
+  }, [cardId, is3d, canStreamIframe]);
 
   useEffect(() => {
     const el = previewRef.current;
@@ -1044,7 +1058,7 @@ function TemplateCard({
     <article
       onMouseEnter={() => {
         setHovered(true);
-        if (isAvailable) previewQueue.prioritize(cardId, is3d);
+        if (canStreamIframe) previewQueue.prioritize(cardId, is3d);
       }}
       onMouseLeave={() => setHovered(false)}
       onClick={() => onOpenUrl(targetLink)}
@@ -1116,20 +1130,24 @@ function TemplateCard({
 
           <div className="flex items-center justify-between font-mono text-[10px]">
             <span style={{ color: mutedFg }}>
-              {qState.loading
-                ? 'Loading live preview...'
-                : qState.queued
-                  ? 'Queued...'
-                  : isAvailable
-                    ? 'Scroll to preview live'
-                    : 'Source code only'}
+              {!isAvailable
+                ? 'Source code only'
+                : !embeddable
+                  ? 'External live site · click to open'
+                  : qState.loading
+                    ? 'Loading live preview...'
+                    : qState.queued
+                      ? 'Queued...'
+                      : 'Scroll to preview live'}
             </span>
-            <span style={{ color: palette.accent }}>1280×720</span>
+            <span style={{ color: palette.accent }}>
+              {!embeddable && isAvailable ? 'External ↗' : '1280×720'}
+            </span>
           </div>
         </div>
 
-        {/* Sequential 1-by-1 Live Rendered Site */}
-        {qState.mounted && isAvailable && (
+        {/* Sequential 1-by-1 Live Rendered Site (skipped cleanly when external host forbids framing) */}
+        {qState.mounted && canStreamIframe && (
           <iframe
             src={previewUrl}
             title={template.name}
@@ -1203,6 +1221,21 @@ function TemplateCard({
         <p className="mt-3 line-clamp-2 flex-1 text-xs leading-relaxed text-[#a1a1aa]">
           {template.description || 'Production-ready static portfolio template ready for deployment.'}
         </p>
+
+        {isCommunity && (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1b1b21] pt-2.5 text-[11px] text-[#a1a1aa]">
+            <span className="font-mono text-[10px] text-[#e7b86b]">Community hosted</span>
+            <a
+              href={contributorUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="truncate font-mono text-[11px] text-[#d4d4d8] underline decoration-[#3f3f48] underline-offset-2 hover:text-white"
+            >
+              {contributorGithub ? `@${contributorGithub}` : contributorName}
+            </a>
+          </div>
+        )}
 
         {/* Filterable Tags */}
         <div className="mt-4 flex flex-wrap gap-1.5">
