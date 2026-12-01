@@ -1,25 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
-import templates from '@/data/templates.json';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
+import SiteHeader from '@/components/SiteHeader';
+import templates from '@/data/templates.json';
+import componentsMeta from '@/data/components-meta.json';
 
 type Template = (typeof templates)[number];
-
-const PLATFORM_COLORS: Record<string, string> = {
-  'github-pages': '#24292f',
-  vercel: '#000000',
-  netlify: '#00c7b7',
-  cloudflare: '#f38020',
-  firebase: '#ffca28',
-};
 
 const PLATFORM_LABELS: Record<string, string> = {
   'github-pages': 'GitHub Pages',
   vercel: 'Vercel',
   netlify: 'Netlify',
-  cloudflare: 'Cloudflare',
+  cloudflare: 'Cloudflare Pages',
+  'cloudflare-pages': 'Cloudflare Pages',
   firebase: 'Firebase',
 };
 
@@ -27,7 +23,7 @@ const STACK_COLORS: Record<string, string> = {
   html: '#e44d26',
   react: '#61dafb',
   vue: '#42b883',
-  nextjs: '#ffffff',
+  nextjs: '#f4f4f5',
 };
 
 const STACK_LABELS: Record<string, string> = {
@@ -38,10 +34,9 @@ const STACK_LABELS: Record<string, string> = {
 };
 
 export default function InfoPage() {
-  const [sortCol, setSortCol] = useState<string>('genre');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [sortCol, setSortCol] = useState<string>('total');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  // Compute distributions from templates.json paths
   const analysis = useMemo(() => {
     const genreMap: Record<string, Record<string, number>> = {};
     const stackMap: Record<string, number> = {};
@@ -54,36 +49,31 @@ export default function InfoPage() {
       const platform = (t as any).deployment?.provider || (t as any).platform || 'unknown';
       const genre = t.category || parts[3] || 'unknown';
 
-      // Genre breakdown
       if (!genreMap[genre]) genreMap[genre] = {};
-      if (!genreMap[genre][stack]) genreMap[genre][stack] = 0;
-      genreMap[genre][stack]++;
+      genreMap[genre][stack] = (genreMap[genre][stack] || 0) + 1;
 
-      // Stack totals
       stackMap[stack] = (stackMap[stack] || 0) + 1;
-
-      // Platform totals
       platformMap[platform] = (platformMap[platform] || 0) + 1;
 
-      // Stack + Platform combo
       const key = `${stack}/${platform}`;
       stackPlatformMap[key] = (stackPlatformMap[key] || 0) + 1;
     });
 
-    // Genre table rows
     const genreRows = Object.entries(genreMap)
       .map(([genre, stacks]) => ({
         genre,
-        html: stacks['html'] || 0,
-        react: stacks['react'] || 0,
-        vue: stacks['vue'] || 0,
-        nextjs: stacks['nextjs'] || 0,
+        html: stacks.html || 0,
+        react: stacks.react || 0,
+        vue: stacks.vue || 0,
+        nextjs: stacks.nextjs || 0,
         total: Object.values(stacks).reduce((a, b) => a + b, 0),
       }))
       .sort((a, b) => {
         const av = (a as any)[sortCol];
         const bv = (b as any)[sortCol];
-        if (typeof av === 'string') return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        if (typeof av === 'string') {
+          return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        }
         return sortDir === 'asc' ? av - bv : bv - av;
       });
 
@@ -99,399 +89,239 @@ export default function InfoPage() {
     }
   };
 
-  const sortIcon = (col: string) => (sortCol === col ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '');
+  const sortIndicator = (col: string) =>
+    sortCol === col ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0c', color: '#e4e4e7' }}>
-      {/* Header */}
-      <header
-        style={{
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
-          padding: '0 24px',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          backdropFilter: 'blur(16px)',
-          background: 'rgba(10,10,12,0.92)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          height: 60,
-          maxWidth: 1400,
-          margin: '0 auto',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              background: 'linear-gradient(135deg, #6c7af7, #a78bfa)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-              <rect x="3" y="3" width="7" height="7" />
-              <rect x="14" y="3" width="7" height="7" />
-              <rect x="3" y="14" width="7" height="7" />
-              <rect x="14" y="14" width="7" height="7" />
-            </svg>
+    <div className="min-h-screen bg-[#09090b] text-[#f4f4f5]">
+      <SiteHeader />
+
+      <main className="mx-auto max-w-[1400px] px-5 py-12 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#1f1f24] pb-8 sm:flex-row sm:items-end">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
+              Architecture and catalog overview
+            </h1>
+            <p className="mt-2 max-w-[64ch] text-sm text-[#a1a1aa]">
+              Live inventory generated directly from <code className="font-mono text-[#e4e4e7]">templates.json</code> and{' '}
+              <code className="font-mono text-[#e4e4e7]">components-meta.json</code> at build time.
+            </p>
           </div>
-          <span style={{ fontWeight: 600, fontSize: 15, letterSpacing: '-0.3px' }}>Folio Hub</span>
-          <span style={{ color: '#71717a', fontSize: 13 }}>/</span>
-          <span style={{ color: '#a78bfa', fontSize: 13, fontWeight: 500 }}>Info Dashboard</span>
-        </div>
-        <Link href="/" style={{ color: '#a1a1aa', fontSize: 13, textDecoration: 'none' }}>
-          ← Back to Templates
-        </Link>
-      </header>
-
-      <main style={{ maxWidth: 1400, margin: '0 auto', padding: '40px 24px' }}>
-        {/* Title */}
-        <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 8, letterSpacing: '-0.5px' }}>
-          Architecture & Distribution Overview
-        </h1>
-        <p style={{ color: '#71717a', fontSize: 14, marginBottom: 40, maxWidth: 700 }}>
-          Live dashboard tracking every template across genres, tech stacks, and hosting platforms. This page
-          auto-generates from <code style={{ color: '#a78bfa' }}>templates.json</code>.
-        </p>
-
-        {/* Summary Cards */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-            gap: 16,
-            marginBottom: 48,
-          }}
-        >
-          <SummaryCard label="Total Templates" value={analysis.total} color="#a78bfa" />
-          <SummaryCard label="Genres" value={Object.keys(analysis.genreRows).length} color="#6ee7b7" />
-          <SummaryCard label="Tech Stacks" value={Object.keys(analysis.stackMap).length} color="#fbbf24" />
-          <SummaryCard label="Platforms" value={Object.keys(analysis.platformMap).length} color="#f87171" />
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="rounded-lg border border-[#24242c] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#e4e4e7] hover:border-[#3f3f4a]"
+            >
+              Browse templates
+            </Link>
+            <Link
+              href="/components/"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-3.5 py-2 text-xs font-medium text-[#09090b] hover:bg-white"
+            >
+              <span>Open components</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
 
-        {/* Section: Genre × Stack Distribution */}
-        <SectionTitle>Genre × Tech Stack Distribution</SectionTitle>
-        <div style={{ overflowX: 'auto', marginBottom: 48 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                <Th onClick={() => handleSort('genre')}>Genre{sortIcon('genre')}</Th>
-                <Th onClick={() => handleSort('html')} align="right">
-                  HTML{sortIcon('html')}
-                </Th>
-                <Th onClick={() => handleSort('react')} align="right">
-                  React{sortIcon('react')}
-                </Th>
-                <Th onClick={() => handleSort('vue')} align="right">
-                  Vue{sortIcon('vue')}
-                </Th>
-                <Th onClick={() => handleSort('nextjs')} align="right">
-                  Next.js{sortIcon('nextjs')}
-                </Th>
-                <Th onClick={() => handleSort('total')} align="right">
-                  Total{sortIcon('total')}
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {analysis.genreRows.map((row) => (
-                <tr key={row.genre} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                  <Td>
-                    <span style={{ textTransform: 'capitalize' }}>{row.genre.replace(/-/g, ' ')}</span>
-                  </Td>
-                  <Td align="right">{row.html || <Dim>—</Dim>}</Td>
-                  <Td align="right">{row.react || <Dim>—</Dim>}</Td>
-                  <Td align="right">{row.vue || <Dim>—</Dim>}</Td>
-                  <Td align="right">{row.nextjs || <Dim>—</Dim>}</Td>
-                  <Td align="right">
-                    <strong>{row.total}</strong>
-                  </Td>
+        {/* Summary Metrics */}
+        <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <MetricCard label="Portfolio templates" value={analysis.total.toLocaleString('en-US')} />
+          <MetricCard label="Industries" value={String(analysis.genreRows.length)} />
+          <MetricCard label="Hosting providers" value={String(Object.keys(analysis.platformMap).length)} />
+          <MetricCard
+            label="UI component pieces"
+            value={componentsMeta.totalPieces.toLocaleString('en-US')}
+          />
+          <MetricCard label="Component categories" value={String(componentsMeta.categoryCount)} />
+          <MetricCard
+            label="Palettes & symbols"
+            value={String(componentsMeta.paletteCount + componentsMeta.symbolCount)}
+          />
+        </dl>
+
+        {/* Genre x Stack Distribution */}
+        <section className="mt-12">
+          <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
+            Industry by stack distribution
+          </h2>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-[#1f1f24] bg-[#111114]">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#1f1f24] text-left text-xs text-[#a1a1aa]">
+                  <th
+                    onClick={() => handleSort('genre')}
+                    className="cursor-pointer px-4 py-3 font-medium hover:text-[#f4f4f5]"
+                  >
+                    Industry{sortIndicator('genre')}
+                  </th>
+                  <th
+                    onClick={() => handleSort('html')}
+                    className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
+                  >
+                    HTML{sortIndicator('html')}
+                  </th>
+                  <th
+                    onClick={() => handleSort('react')}
+                    className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
+                  >
+                    React{sortIndicator('react')}
+                  </th>
+                  <th
+                    onClick={() => handleSort('vue')}
+                    className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
+                  >
+                    Vue{sortIndicator('vue')}
+                  </th>
+                  <th
+                    onClick={() => handleSort('nextjs')}
+                    className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
+                  >
+                    Next.js{sortIndicator('nextjs')}
+                  </th>
+                  <th
+                    onClick={() => handleSort('total')}
+                    className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
+                  >
+                    Total{sortIndicator('total')}
+                  </th>
                 </tr>
-              ))}
-              {/* Totals row */}
-              <tr style={{ borderTop: '2px solid rgba(255,255,255,0.15)' }}>
-                <Td>
-                  <strong>TOTAL</strong>
-                </Td>
-                <Td align="right">
-                  <strong>{analysis.genreRows.reduce((s, r) => s + r.html, 0)}</strong>
-                </Td>
-                <Td align="right">
-                  <strong>{analysis.genreRows.reduce((s, r) => s + r.react, 0)}</strong>
-                </Td>
-                <Td align="right">
-                  <strong>{analysis.genreRows.reduce((s, r) => s + r.vue, 0)}</strong>
-                </Td>
-                <Td align="right">
-                  <strong>{analysis.genreRows.reduce((s, r) => s + r.nextjs, 0)}</strong>
-                </Td>
-                <Td align="right">
-                  <strong>{analysis.total}</strong>
-                </Td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[#1a1a20] font-mono text-xs tabular-nums">
+                {analysis.genreRows.map((row) => (
+                  <tr key={row.genre} className="hover:bg-[#15151a]">
+                    <td className="px-4 py-2.5 font-sans text-sm capitalize text-[#e4e4e7]">
+                      {row.genre.replace(/-/g, ' ')}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.html || '-'}</td>
+                    <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.react || '-'}</td>
+                    <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.vue || '-'}</td>
+                    <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.nextjs || '-'}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-[#f4f4f5]">
+                      {row.total}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="border-t border-[#2c2c35] bg-[#0e0e12] font-semibold text-[#f4f4f5]">
+                  <td className="px-4 py-3 font-sans text-sm">Total</td>
+                  <td className="px-4 py-3 text-right">
+                    {analysis.genreRows.reduce((s, r) => s + r.html, 0)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {analysis.genreRows.reduce((s, r) => s + r.react, 0)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {analysis.genreRows.reduce((s, r) => s + r.vue, 0)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {analysis.genreRows.reduce((s, r) => s + r.nextjs, 0)}
+                  </td>
+                  <td className="px-4 py-3 text-right">{analysis.total}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-        {/* Section: Platform Distribution */}
-        <SectionTitle>Platform Distribution</SectionTitle>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 48 }}>
-          {Object.entries(analysis.platformMap)
-            .sort((a, b) => b[1] - a[1])
-            .map(([platform, count]) => (
-              <div
-                key={platform}
-                style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  borderRadius: 12,
-                  padding: '20px 24px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 12, color: '#71717a', marginBottom: 4 }}>
-                    {PLATFORM_LABELS[platform] || platform}
-                  </div>
-                  <div style={{ fontSize: 24, fontWeight: 700 }}>{count}</div>
-                </div>
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: '50%',
-                    background: PLATFORM_COLORS[platform] || '#333',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 16,
-                    border: '2px solid rgba(255,255,255,0.1)',
-                  }}
-                >
-                  {platform === 'github-pages'
-                    ? '🐙'
-                    : platform === 'vercel'
-                      ? '▲'
-                      : platform === 'netlify'
-                        ? '◆'
-                        : platform === 'cloudflare'
-                          ? '☁️'
-                          : '🔥'}
-                </div>
-              </div>
-            ))}
-        </div>
-
-        {/* Section: Stack × Platform Matrix */}
-        <SectionTitle>Stack × Platform Matrix</SectionTitle>
-        <div style={{ overflowX: 'auto', marginBottom: 48 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                <Th>Combo</Th>
-                <Th align="right">Count</Th>
-                <Th align="right">% of Total</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(analysis.stackPlatformMap)
+        {/* Platform & Stack Routing */}
+        <section className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div>
+            <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
+              Hosting platform distribution
+            </h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {Object.entries(analysis.platformMap)
                 .sort((a, b) => b[1] - a[1])
-                .map(([combo, count]) => {
-                  const [stack, platform] = combo.split('/');
-                  return (
-                    <tr key={combo} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <Td>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            width: 8,
-                            height: 8,
-                            borderRadius: '50%',
-                            background: STACK_COLORS[stack] || '#888',
-                            marginRight: 8,
-                          }}
-                        />
-                        {STACK_LABELS[stack] || stack} → {PLATFORM_LABELS[platform] || platform}
-                      </Td>
-                      <Td align="right">{count}</Td>
-                      <Td align="right">{((count / analysis.total) * 100).toFixed(1)}%</Td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        </div>
+                .map(([platform, count]) => (
+                  <div
+                    key={platform}
+                    className="flex items-center justify-between rounded-xl border border-[#1f1f24] bg-[#111114] px-5 py-4"
+                  >
+                    <div>
+                      <div className="text-xs text-[#a1a1aa]">
+                        {PLATFORM_LABELS[platform] || platform}
+                      </div>
+                      <div className="mt-1 font-mono text-2xl font-semibold text-[#f4f4f5] tabular-nums">
+                        {count}
+                      </div>
+                    </div>
+                    <span className="font-mono text-xs text-[#71717a] tabular-nums">
+                      {((count / analysis.total) * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                ))}
+            </div>
+          </div>
 
-        {/* Section: 5-Level Taxonomy */}
-        <SectionTitle>5-Level Foundation Taxonomy</SectionTitle>
-        <div
-          style={{
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
-            borderRadius: 12,
-            padding: 24,
-            marginBottom: 48,
-            fontFamily: 'var(--font-geist-mono)',
-            fontSize: 13,
-            lineHeight: 1.8,
-          }}
-        >
-          <div style={{ color: '#71717a' }}>templates /</div>
-          <div style={{ paddingLeft: 20 }}>
-            <span style={{ color: '#e44d26' }}>{'<Tech Stack>'}</span>
-            <span style={{ color: '#71717a' }}> (html | react | vue | nextjs)</span>
+          <div>
+            <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
+              Stack by platform matrix
+            </h2>
+            <div className="mt-4 overflow-hidden rounded-xl border border-[#1f1f24] bg-[#111114]">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-[#1f1f24] text-left text-xs text-[#a1a1aa]">
+                    <th className="px-4 py-3 font-medium">Target</th>
+                    <th className="px-4 py-3 text-right font-medium">Count</th>
+                    <th className="px-4 py-3 text-right font-medium">Share</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1a1a20] font-mono text-xs tabular-nums">
+                  {Object.entries(analysis.stackPlatformMap)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([combo, count]) => {
+                      const [stack, platform] = combo.split('/');
+                      return (
+                        <tr key={combo}>
+                          <td className="px-4 py-3 font-sans text-sm text-[#e4e4e7]">
+                            <span
+                              className="mr-2 inline-block h-2 w-2 rounded-full"
+                              style={{ backgroundColor: STACK_COLORS[stack] || '#a1a1aa' }}
+                            />
+                            {STACK_LABELS[stack] || stack} to {PLATFORM_LABELS[platform] || platform}
+                          </td>
+                          <td className="px-4 py-3 text-right text-[#f4f4f5]">{count}</td>
+                          <td className="px-4 py-3 text-right text-[#a1a1aa]">
+                            {((count / analysis.total) * 100).toFixed(1)}%
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div style={{ paddingLeft: 40 }}>
-            <span style={{ color: '#fbbf24' }}>{'<Platform>'}</span>
-            <span style={{ color: '#71717a' }}> (github-pages | vercel | netlify | cloudflare | firebase)</span>
-          </div>
-          <div style={{ paddingLeft: 60 }}>
-            <span style={{ color: '#6ee7b7' }}>{'<Genre>'}</span>
-            <span style={{ color: '#71717a' }}> (business | creative | gaming | technology | ...)</span>
-          </div>
-          <div style={{ paddingLeft: 80 }}>
-            <span style={{ color: '#93c5fd' }}>{'<Role>'}</span>
-            <span style={{ color: '#71717a' }}> (ui-ux-designer | software-engineer | ...)</span>
-          </div>
-          <div style={{ paddingLeft: 100 }}>
-            <span style={{ color: '#a78bfa' }}>{'<Theme Name>'}</span>
-            <span style={{ color: '#71717a' }}> (cyberpunk-neon | minimal-studio | ...)</span>
-          </div>
-        </div>
+        </section>
 
-        {/* Section: Platform Routing Rules */}
-        <SectionTitle>Platform Routing Rules</SectionTitle>
-        <div style={{ overflowX: 'auto', marginBottom: 48 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                <Th>Feature</Th>
-                <Th align="center">GitHub Pages</Th>
-                <Th align="center">Cloudflare</Th>
-                <Th align="center">Vercel</Th>
-                <Th align="center">Netlify</Th>
-                <Th align="center">Firebase</Th>
-              </tr>
-            </thead>
-            <tbody>
-              <ComparisonRow feature="Bandwidth" gp="100GB/mo" cf="∞ Unlimited" vc="100GB/mo" nt="100GB/mo" fb="~10GB/mo" highlight="cf" />
-              <ComparisonRow feature="SSR Support" gp="❌" cf="✅ Workers" vc="✅ Serverless" nt="✅ Functions" fb="✅ Cloud Fn" highlight="cf" />
-              <ComparisonRow feature="SSR Timeout" gp="N/A" cf="30s" vc="10s" nt="10s" fb="Variable" highlight="cf" />
-              <ComparisonRow feature="SSR Payload" gp="N/A" cf="25 MB" vc="4.5 MB" nt="6 MB" fb="10 MB" highlight="cf" />
-              <ComparisonRow feature="3D Delivery" gp="Static only" cf="✅ Best" vc="⚠️ Limited" nt="⚠️ Limited" fb="❌ Low BW" highlight="cf" />
-              <ComparisonRow feature="Credit Card" gp="❌ No" cf="❌ No" vc="❌ No" nt="❌ No" fb="❌ No" highlight="" />
-              <ComparisonRow feature="Best For" gp="Static HTML" cf="3D, SSR, HT" vc="Next.js" nt="Vue SPAs" fb="Auth/DB" highlight="" />
-            </tbody>
-          </table>
-        </div>
+        {/* Canonical 6-Level Taxonomy */}
+        <section className="mt-12">
+          <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
+            Canonical 6-level repository layout
+          </h2>
+          <pre className="mt-4 overflow-x-auto rounded-xl border border-[#1f1f24] bg-[#111114] p-5 font-mono text-xs leading-7 text-[#d4d4d8]">
+{`templates/
+  <rendering>/       static | ssr | edge
+    <stack>/         html | react | vue | nextjs
+      <category>/    18 registered industries
+        <role>/      canonical role slug from registry/roles.json
+          <slug>/    index.html, template.json, README.md, run.bat
 
-        {/* Footer */}
-        <div style={{ textAlign: 'center', padding: '40px 0', color: '#52525b', fontSize: 12 }}>
-          Auto-generated from <code style={{ color: '#a78bfa' }}>templates.json</code> · Updated on every build
-        </div>
+showcase/public/effects-shelf/
+  index.html         5,965 live CSS & JS components, Page Lab, 232 CC0 symbols`}
+          </pre>
+        </section>
       </main>
     </div>
   );
 }
 
-// ─── Helper Components ──────────────────────────────────────────────────────
-
-function SummaryCard({ label, value, color }: { label: string; value: number; color: string }) {
+function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div
-      style={{
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.06)',
-        borderRadius: 12,
-        padding: '20px 24px',
-      }}
-    >
-      <div style={{ fontSize: 12, color: '#71717a', marginBottom: 8 }}>{label}</div>
-      <div style={{ fontSize: 32, fontWeight: 700, color }}>{value}</div>
+    <div className="rounded-xl border border-[#1f1f24] bg-[#111114] p-4">
+      <dt className="text-xs text-[#71717a]">{label}</dt>
+      <dd className="mt-1.5 font-mono text-2xl font-semibold text-[#f4f4f5] tabular-nums">
+        {value}
+      </dd>
     </div>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2
-      style={{
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 16,
-        paddingBottom: 8,
-        borderBottom: '1px solid rgba(255,255,255,0.06)',
-        letterSpacing: '-0.3px',
-      }}
-    >
-      {children}
-    </h2>
-  );
-}
-
-function Th({ children, onClick, align = 'left' }: { children: React.ReactNode; onClick?: () => void; align?: string }) {
-  return (
-    <th
-      onClick={onClick}
-      style={{
-        padding: '10px 12px',
-        textAlign: align as any,
-        fontWeight: 500,
-        color: '#a1a1aa',
-        fontSize: 12,
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-        cursor: onClick ? 'pointer' : 'default',
-        userSelect: 'none',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {children}
-    </th>
-  );
-}
-
-function Td({ children, align = 'left' }: { children: React.ReactNode; align?: string }) {
-  return <td style={{ padding: '10px 12px', textAlign: align as any }}>{children}</td>;
-}
-
-function Dim({ children }: { children: React.ReactNode }) {
-  return <span style={{ color: '#3f3f46' }}>{children}</span>;
-}
-
-function ComparisonRow({
-  feature,
-  gp,
-  cf,
-  vc,
-  nt,
-  fb,
-  highlight,
-}: {
-  feature: string;
-  gp: string;
-  cf: string;
-  vc: string;
-  nt: string;
-  fb: string;
-  highlight: string;
-}) {
-  const hlStyle = { background: 'rgba(167, 139, 250, 0.08)', fontWeight: 600 as const };
-  return (
-    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-      <Td>{feature}</Td>
-      <td style={{ padding: '10px 12px', textAlign: 'center', ...(highlight === 'gp' ? hlStyle : {}) }}>{gp}</td>
-      <td style={{ padding: '10px 12px', textAlign: 'center', ...(highlight === 'cf' ? hlStyle : {}) }}>{cf}</td>
-      <td style={{ padding: '10px 12px', textAlign: 'center', ...(highlight === 'vc' ? hlStyle : {}) }}>{vc}</td>
-      <td style={{ padding: '10px 12px', textAlign: 'center', ...(highlight === 'nt' ? hlStyle : {}) }}>{nt}</td>
-      <td style={{ padding: '10px 12px', textAlign: 'center', ...(highlight === 'fb' ? hlStyle : {}) }}>{fb}</td>
-    </tr>
   );
 }

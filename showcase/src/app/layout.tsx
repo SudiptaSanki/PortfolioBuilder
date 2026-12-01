@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import SmoothScroll from "@/components/SmoothScroll";
+import { AuthProvider } from "@/context/AuthContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,22 +15,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Folio Hub — Open Source Portfolio Templates for Every Profession",
-  description: "Browse 10+ free, professionally designed portfolio templates for developers, designers, chefs, musicians, and more. Open source. Any tech stack. Deploy in minutes.",
-  keywords: ["portfolio templates", "free portfolio", "open source", "developer portfolio", "designer portfolio", "HTML templates", "Next.js", "React"],
+  title: "Portfolio Builder: 815 Live Portfolio Templates & 5,965 UI Components",
+  description:
+    "Browse 815 deployed open-source portfolio templates across 18 industries and 5,965 copyable CSS and JavaScript UI components with Page Lab and 232 CC0 symbols.",
   openGraph: {
-    title: "Folio Hub — Open Source Portfolio Templates",
-    description: "A growing collection of 1000+ free portfolio templates for every profession and tech stack.",
+    title: "Portfolio Builder: Live Portfolio Templates & UI Component Workbench",
+    description:
+      "815 open-source portfolio templates and 5,965 live CSS and JS UI components ready to preview, inspect, and deploy.",
     type: "website",
-    url: "https://github.com/SudiptaSanki/PortfolioBuilder",
-  },
-  icons: {
-    icon: "/favicon.png",
   },
 };
-
-import { AuthProvider } from "@/context/AuthContext";
-import SmoothScroll from "@/components/SmoothScroll";
 
 export default function RootLayout({
   children,
@@ -36,17 +32,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="icon" href="/favicon.png" type="image/png" />
-      </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark`}>
+      <body className="antialiased bg-[#09090b] text-[#f4f4f5]">
         <AuthProvider>
-          <SmoothScroll>
-            {children}
-          </SmoothScroll>
+          <SmoothScroll>{children}</SmoothScroll>
         </AuthProvider>
       </body>
     </html>

@@ -126,7 +126,7 @@ function extractVisualMeta(templateDir, data) {
 
     // Gather up to 2 CSS files for :root palette extraction
     let cssText = '';
-    for (const relCss of ['style.css', path.join('css', 'style.css'), path.join('css', 'styles.css'), path.join('src', 'styles', 'main.css')]) {
+    for (const relCss of ['style.css', path.join('css', 'style.css'), path.join('css', 'styles.css'), path.join('css', 'main.css'), path.join('styles', 'base.css'), path.join('assets', 'css', 'main.css'), path.join('src', 'styles', 'main.css')]) {
       const cp = path.join(templateDir, relCss);
       if (fs.existsSync(cp)) {
         cssText += '\n' + fs.readFileSync(cp, 'utf8').slice(0, 6000);

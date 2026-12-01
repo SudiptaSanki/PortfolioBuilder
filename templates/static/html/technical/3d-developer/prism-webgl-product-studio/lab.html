@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lab · Solstice Interactive</title>
+  <meta name="description" content="A live shader and motion sandbox from Solstice Interactive. Change the palette, warp the field, copy the CSS." />
+  <meta name="theme-color" content="#f4f1e9" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/home.css" />
+  <link rel="stylesheet" href="styles/pages.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235346f5'/%3E%3Cpath d='M16 6v20M6 16h20M9 9l14 14M23 9L9 23' stroke='white' stroke-width='2'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="progress-bar" aria-hidden="true"></div>
+
+  <header class="site-head">
+    <div class="head-inner">
+      <a class="brand" href="index.html" aria-label="Solstice Interactive, home">
+        <span class="burst" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 4v24M4 16h24M7.5 7.5l17 17M24.5 7.5l-17 17"/></svg></span>
+        Solstice
+      </a>
+      <nav class="main-nav" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="showcase.html">Showcase</a>
+        <a href="lab.html" aria-current="page">Lab</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div class="head-tools">
+        <a class="head-cta" href="contact.html">Start a project <span aria-hidden="true">→</span></a>
+        <button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><span aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-scrim" data-close-drawer></div>
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Site menu">
+      <p class="drawer-label">Solstice · Menu</p>
+      <nav class="drawer-nav" aria-label="Mobile">
+        <a href="index.html">Home <span class="n">01</span></a>
+        <a href="showcase.html">Showcase <span class="n">02</span></a>
+        <a href="lab.html" aria-current="page">Lab <span class="n">03</span></a>
+        <a href="contact.html">Contact <span class="n">04</span></a>
+      </nav>
+      <div class="drawer-foot">
+        <a href="mailto:hello@example.com">hello@example.com</a>
+        <span>Copenhagen · Lisbon</span>
+        <a class="drawer-cta" href="contact.html">Start a project</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="eyebrow"><span class="dot"></span>Lab · always on</p>
+        <h1 class="display">Break the<br />shader</h1>
+        <div class="intro">
+          <p>This runs in your browser, on the same renderer as our client work. Change the palette, add warp, take the CSS if you want it.</p>
+          <span class="count-pill">GLSL · fragment shader</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap lab">
+      <div class="lab-stage">
+        <canvas id="labCanvas" aria-label="Generative shader field. Use the controls below to change it."></canvas>
+        <div class="lab-controls">
+          <div class="lab-control">
+            <span class="k">Palette</span>
+            <div class="lab-pills" role="group" aria-label="Palette">
+              <button class="lab-pill is-on" type="button" data-palette="solstice" aria-pressed="true">Solstice</button>
+              <button class="lab-pill" type="button" data-palette="ember" aria-pressed="false">Ember</button>
+              <button class="lab-pill" type="button" data-palette="kelp" aria-pressed="false">Kelp</button>
+            </div>
+          </div>
+          <div class="lab-control">
+            <span class="k">Speed <span class="v" id="speedOut">1.0×</span></span>
+            <input type="range" id="labSpeed" min="0" max="2" step="0.1" value="1" aria-label="Animation speed" />
+          </div>
+          <div class="lab-control">
+            <span class="k">Warp <span class="v" id="warpOut">1.0</span></span>
+            <input type="range" id="labWarp" min="0.2" max="2" step="0.1" value="1" aria-label="Warp amount" />
+          </div>
+          <div class="lab-actions">
+            <button class="lab-btn" type="button" id="grainBtn" aria-pressed="true">Grain on</button>
+            <button class="lab-btn" type="button" id="copyBtn">Copy CSS</button>
+            <button class="lab-btn" type="button" id="resetBtn">Reset</button>
+          </div>
+        </div>
+      </div>
+      <div class="lab-meta">
+        <span>Drag the sliders · everything updates live</span>
+        <span id="labFps">WebGL · running</span>
+        <span>No images · 100% procedural</span>
+      </div>
+
+      <div class="lab-grid">
+        <article class="lab-card">
+          <h3>What you are looking at</h3>
+          <p>A fragment shader with five octaves of value noise, two rounds of domain warping and a soft vignette. The palette is three colours mixed by the noise field, so nothing is pre-rendered.</p>
+          <pre class="snippet" id="labSnippet">mesh.gradient {
+  background:
+    radial-gradient(circle at 30% 25%, #5346f5, transparent 55%),
+    radial-gradient(circle at 75% 70%, #f0a25f, transparent 50%),
+    #12131a;
+  animation: drift 12s ease-in-out infinite;
+  filter: blur(30px) saturate(1.1);
+}</pre>
+        </article>
+
+        <article class="lab-card">
+          <h3>Motion, on three curves</h3>
+          <p>Same distance, same duration, three curves. Press replay and watch where each ball slows down.</p>
+          <div class="chip-row" role="group" aria-label="Easing curve">
+            <button class="chip is-active" type="button" data-curve="snap" aria-pressed="true">Snap</button>
+            <button class="chip" type="button" data-curve="smooth" aria-pressed="false">Smooth</button>
+            <button class="chip" type="button" data-curve="float" aria-pressed="false">Float</button>
+          </div>
+          <div class="motion-demo" id="motionDemo" style="--dur: 900ms; --curve: cubic-bezier(.7,0,.2,1)">
+            <div class="motion-track"><span class="ball"></span></div>
+            <div class="motion-track"><span class="ball"></span></div>
+            <div class="motion-track"><span class="ball"></span></div>
+            <div class="motion-labels"><span>0 ms</span><span>900 ms</span></div>
+          </div>
+          <div class="form-row-foot" style="margin-top: 12px">
+            <div class="est-field" style="flex: 1; min-width: 160px">
+              <div class="est-row"><label for="motionSpeed">Duration</label><output id="motionSpeedOut" for="motionSpeed">900 ms</output></div>
+              <input type="range" id="motionSpeed" min="300" max="1800" step="100" value="900" />
+            </div>
+            <button class="btn btn-sm" type="button" id="replayBtn">Replay <span class="arr" aria-hidden="true">↻</span></button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div class="foot-grid">
+        <p class="foot-claim">Products look better<br />when they have depth. <a href="contact.html">Let's talk.</a></p>
+        <div class="foot-col">
+          <h4>Studio</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="showcase.html">Showcase</a></li>
+            <li><a href="lab.html">Lab</a></li>
+            <li><a href="contact.html">Contact</a></li>
+          </ul>
+        </div>
+        <div class="foot-col">
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="lab.html">Shader sandbox</a></li>
+            <li><a href="contact.html">Performance audit</a></li>
+            <li><a href="showcase.html">Realtime gallery</a></li>
+          </ul>
+        </div>
+        <div class="foot-col">
+          <h4>Offices</h4>
+          <ul>
+            <li>Refshalevej 163A, Copenhagen</li>
+            <li>Rua da Boavista 42, Lisbon</li>
+            <li><a href="mailto:hello@example.com">hello@example.com</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© <span data-year>2026</span> Solstice Interactive ApS</span>
+        <span class="live"><span class="live-dot" aria-hidden="true"></span>Two build slots open</span>
+        <span>Privacy · Imprint</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="src/site.js"></script>
+  <script type="module" src="src/lab.js"></script>
+</body>
+</html>
