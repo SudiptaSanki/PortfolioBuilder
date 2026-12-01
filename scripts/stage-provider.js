@@ -1,0 +1,264 @@
+/**
+ * stage-provider.js
+ * Isolated per-provider deployment stager for Portfolio Builder.
+ * Stages ONLY templates assigned to the target provider into clean subpath folders
+ * (<outDir>/<category>/<role>/<slug>/) so each hosting account stays scoped strictly
+ * to its own tech stack and never builds unrelated templates.
+ *
+ * Usage:
+ *   node scripts/stage-provider.js <provider> [outDir]
+ *   Providers: github-pages | vercel | netlify | cloudflare-pages | firebase
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+
+const repoRoot = path.resolve(__dirname, '..');
+const templatesRoot = path.join(repoRoot, 'templates');
+const redirectsPath = path.join(repoRoot, 'deployments', 'redirects.json');
+const shardsPath = path.join(repoRoot, 'deployments', 'shards.json');
+
+const DEFAULT_OUT_DIRS = {
+  'github-pages': '_site',
+  vercel: '.vercel_out',
+  netlify: '_netlify_out',
+  'cloudflare-pages': '_cf_out',
+  firebase: '_firebase_out',
+};
+
+const SKIP_NAMES = new Set(['node_modules', '.git', 'template.json', 'run.bat', 'sandbox.config.json']);
+
+function findTemplateMetas(dir, list = []) {
+  if (!fs.existsSync(dir)) return list;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (['node_modules', '.git', 'dist', 'out'].includes(entry.name)) continue;
+      findTemplateMetas(full, list);
+    } else if (entry.isFile() && entry.name === 'template.json') {
+      list.push(full);
+    }
+  }
+  return list;
+}
+
+function copyCleanDir(srcDir, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (SKIP_NAMES.has(entry.name)) continue;
+    const src = path.join(srcDir, entry.name);
+    const dst = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      copyCleanDir(src, dst);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(src, dst);
+    }
+  }
+}
+
+function resolvePublishSource(templateDir, data) {
+  const fw = (data.framework || 'html').toLowerCase();
+  const outCandidate = path.join(templateDir, 'out');
+  const distCandidate = path.join(templateDir, 'dist');
+
+  if (fw === 'nextjs') {
+    if (fs.existsSync(outCandidate)) return outCandidate;
+    if (fs.existsSync(path.join(templateDir, 'package.json'))) {
+      console.log(`  Building Next.js template ${data.id}...`);
+      execSync('npm ci --no-audit --no-fund && npm run build', { cwd: templateDir, stdio: 'inherit' });
+      if (fs.existsSync(outCandidate)) return outCandidate;
+    }
+  }
+
+  if (fw === 'react' || fw === 'vue' || fw === 'svelte' || fw === 'astro') {
+    if (fs.existsSync(distCandidate)) return distCandidate;
+    if (fs.existsSync(path.join(templateDir, 'package.json'))) {
+      console.log(`  Building ${fw} template ${data.id}...`);
+      execSync('npm ci --no-audit --no-fund && npm run build', { cwd: templateDir, stdio: 'inherit' });
+      if (fs.existsSync(distCandidate)) return distCandidate;
+    }
+  }
+
+  return templateDir;
+}
+
+function emitRedirectStub(outDir, cleanOld, targetHref, canonicalUrl) {
+  const stubDir = path.join(outDir, cleanOld);
+  const stubFile = path.join(stubDir, 'index.html');
+  fs.mkdirSync(stubDir, { recursive: true });
+  fs.writeFileSync(
+    stubFile,
+    `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Moved | Portfolio Builder</title>
+  <meta http-equiv="refresh" content="0;url=${targetHref}">
+  <link rel="canonical" href="${canonicalUrl}">
+  <script>window.location.replace(${JSON.stringify(targetHref)});</script>
+</head>
+<body>
+  <p>This template moved to <a href="${targetHref}">${canonicalUrl}</a>.</p>
+</body>
+</html>
+`,
+    'utf8'
+  );
+}
+
+function writeShardDirectoryIndex(outDir, provider, shardInfo, stagedItems) {
+  const indexFile = path.join(outDir, 'index.html');
+  if (fs.existsSync(indexFile)) return; // Never overwrite an explicit root page
+
+  const rows = stagedItems
+    .map((item) => {
+      const href = `./${item.deployPath}/`;
+      return `      <li>
+        <a href="${href}">
+          <span class="name">${escapeHtml(item.name)}</span>
+          <span class="meta">${escapeHtml(item.role)} &middot; ${escapeHtml(item.stack)} &middot; /${escapeHtml(item.deployPath)}</span>
+        </a>
+      </li>`;
+    })
+    .join('\n');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(shardInfo?.name || provider)} | Portfolio Builder</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #f4f4f5; }
+    main { max-width: 860px; margin: 0 auto; padding: 48px 24px; }
+    h1 { font-size: 26px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.02em; }
+    p { color: #a1a1aa; font-size: 14px; margin: 0 0 28px; line-height: 1.6; }
+    a.home { display: inline-block; margin-bottom: 28px; padding: 8px 14px; border-radius: 8px; background: #f4f4f5; color: #09090b; font-size: 13px; font-weight: 500; text-decoration: none; }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    li a { display: block; padding: 14px 16px; border-radius: 10px; border: 1px solid #1f1f24; background: #111114; color: #f4f4f5; text-decoration: none; }
+    li a:hover { border-color: #3f3f48; }
+    .name { display: block; font-size: 15px; font-weight: 600; }
+    .meta { display: block; margin-top: 4px; font-size: 12px; color: #a1a1aa; font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${escapeHtml(shardInfo?.name || provider)}</h1>
+    <p>Dedicated hosting shard for <strong>${escapeHtml(provider)}</strong> (${stagedItems.length} deployed ${stagedItems.length === 1 ? 'template' : 'templates'}). Browse the full catalog on Portfolio Builder.</p>
+    <a class="home" href="https://portfoliobuilders.pages.dev">Open Portfolio Builder Showcase</a>
+    <ul>
+${rows || '      <li><span class="meta">No templates currently assigned to this shard.</span></li>'}
+    </ul>
+  </main>
+</body>
+</html>
+`;
+  fs.writeFileSync(indexFile, html, 'utf8');
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function main() {
+  const provider = (process.argv[2] || '').trim().toLowerCase();
+  if (!provider || !DEFAULT_OUT_DIRS[provider]) {
+    console.error(`Usage: node scripts/stage-provider.js <${Object.keys(DEFAULT_OUT_DIRS).join('|')}> [outDir]`);
+    process.exit(1);
+  }
+
+  const outDir = path.resolve(repoRoot, process.argv[3] || DEFAULT_OUT_DIRS[provider]);
+  const shardsDoc = fs.existsSync(shardsPath) ? JSON.parse(fs.readFileSync(shardsPath, 'utf8')) : { shards: [] };
+  const shardInfo = shardsDoc.shards.find((s) => s.provider === provider);
+
+  if (fs.existsSync(outDir)) {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const metaFiles = findTemplateMetas(templatesRoot);
+  const stagedItems = [];
+
+  for (const mf of metaFiles) {
+    const data = JSON.parse(fs.readFileSync(mf, 'utf8'));
+    const dep = data.deployment || {};
+    if (dep.provider !== provider) continue;
+    if (dep.status && dep.status !== 'active') continue;
+
+    const templateDir = path.dirname(mf);
+    const relFromTemplates = path.relative(templatesRoot, templateDir).replace(/\\/g, '/').split('/');
+    const fallbackDeployPath = relFromTemplates.slice(2).join('/');
+    const deployPath = (dep.path || fallbackDeployPath).replace(/^\/+|\/+$/g, '');
+
+    const pubSrc = resolvePublishSource(templateDir, data);
+    const destDir = path.join(outDir, deployPath);
+    copyCleanDir(pubSrc, destDir);
+
+    stagedItems.push({
+      id: data.id,
+      name: data.name || data.id,
+      role: data.role || '',
+      stack: data.stack || data.framework || '',
+      deployPath,
+    });
+  }
+
+  stagedItems.sort((a, b) => a.deployPath.localeCompare(b.deployPath));
+
+  // Provider-specific static artifacts
+  if (provider === 'github-pages') {
+    fs.writeFileSync(path.join(outDir, '.nojekyll'), '', 'utf8');
+    let redirectCount = 0;
+    if (fs.existsSync(redirectsPath)) {
+      const rData = JSON.parse(fs.readFileSync(redirectsPath, 'utf8'));
+      const internalMap = rData.redirects || {};
+      for (const [oldRel, newRel] of Object.entries(internalMap)) {
+        const cleanOld = oldRel.replace(/^\/+|\/+$/g, '');
+        const cleanNew = newRel.replace(/^\/+|\/+$/g, '');
+        if (!cleanOld || !cleanNew || cleanOld === cleanNew) continue;
+        const relTarget = path.posix.relative(`/${cleanOld}`, `/${cleanNew}`) + '/index.html';
+        const canonicalUrl = `https://sudiptasanki.github.io/PortfolioBuilder/${cleanNew}/index.html`;
+        emitRedirectStub(outDir, cleanOld, relTarget, canonicalUrl);
+        redirectCount++;
+      }
+
+      const externalMap = rData.externalRedirects || {};
+      for (const [oldRel, absTarget] of Object.entries(externalMap)) {
+        const cleanOld = oldRel.replace(/^\/+|\/+$/g, '');
+        if (!cleanOld || !absTarget) continue;
+        emitRedirectStub(outDir, cleanOld, absTarget, absTarget);
+        redirectCount++;
+      }
+    }
+    console.log(
+      `Staged ${stagedItems.length} templates + ${redirectCount} redirects for '${provider}' -> ${path.relative(repoRoot, outDir)}`
+    );
+  } else {
+    if (provider === 'cloudflare-pages' || provider === 'netlify') {
+      const headersContent = [
+        '/*',
+        "  Content-Security-Policy: frame-ancestors 'self' https://*.pages.dev https://*.portfoliobuilders.dev https://sudiptasanki.github.io http://localhost:*",
+        '  X-Content-Type-Options: nosniff',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+        '/*.html',
+        '  Cache-Control: public, max-age=3600',
+        '',
+      ].join('\n');
+      fs.writeFileSync(path.join(outDir, '_headers'), headersContent, 'utf8');
+    }
+
+    writeShardDirectoryIndex(outDir, provider, shardInfo, stagedItems);
+    console.log(
+      `Staged ${stagedItems.length} templates for '${provider}' -> ${path.relative(repoRoot, outDir)}`
+    );
+  }
+}
+
+main();

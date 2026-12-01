@@ -24,7 +24,7 @@ const REGISTERED_ROLES = rolesRegistry.roles || {};
 const ALLOWED_FRAMEWORKS = ['html', 'react', 'vue', 'nextjs', 'astro', 'svelte', 'vanilla'];
 const ALLOWED_RENDERING = ['static', 'ssr', 'edge'];
 const ALLOWED_DEPLOY_TYPES = ['shared-static', 'contributor-hosted', 'managed-runtime', 'edge-runtime', 'external'];
-const ALLOWED_PROVIDERS = ['github-pages', 'cloudflare-pages', 'vercel', 'netlify', 'custom', 'external'];
+const ALLOWED_PROVIDERS = ['github-pages', 'cloudflare-pages', 'cloudflare-workers', 'vercel', 'netlify', 'firebase', 'custom', 'external'];
 const ALLOWED_STATUSES = ['active', 'pending', 'broken', 'deprecated', 'migrated'];
 
 function findMetadataFiles(dir, fileList = []) {

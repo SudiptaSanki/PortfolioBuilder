@@ -1,0 +1,70 @@
+{
+  "$schema": "https://portfoliobuilders.dev/schemas/load-balancer-v1.json",
+  "version": "1.0.0",
+  "description": "Weighted multi-provider load balancing policy and stack-affinity routing rules for Portfolio Builder templates and UI components.",
+  "saturationCeiling": 0.85,
+  "sizeThresholdsMB": {
+    "heavyStatic": 1.0,
+    "componentsStandaloneSplit": 15.0
+  },
+  "stackAffinity": {
+    "nextjs": {
+      "preferredProviders": ["vercel"],
+      "fallbackProviders": [],
+      "reason": "Vercel is reserved exclusively for Next.js App/Pages Router static exports and SSR runtimes."
+    },
+    "vue": {
+      "preferredProviders": ["netlify"],
+      "fallbackProviders": ["cloudflare-pages"],
+      "reason": "Netlify specializes in Vue, Nuxt, and Vite single-page deployments."
+    },
+    "svelte": {
+      "preferredProviders": ["netlify"],
+      "fallbackProviders": ["cloudflare-pages"],
+      "reason": "Netlify handles SvelteKit and Vite SPAs cleanly on isolated subpath roots."
+    },
+    "astro": {
+      "preferredProviders": ["cloudflare-pages", "netlify"],
+      "fallbackProviders": ["github-pages"],
+      "reason": "Astro static outputs benefit from edge CDN caching on Cloudflare Pages or Netlify."
+    },
+    "react": {
+      "preferredProviders": ["cloudflare-pages", "netlify"],
+      "fallbackProviders": [],
+      "reason": "React SPAs target Cloudflare Pages (unlimited bandwidth) with Netlify as active fallback."
+    },
+    "html": {
+      "lightPreferredProviders": ["github-pages", "cloudflare-pages"],
+      "heavyPreferredProviders": ["cloudflare-pages", "github-pages"],
+      "firebaseTaggedProviders": ["firebase", "cloudflare-pages", "github-pages"],
+      "reason": "Lightweight static HTML stays on GitHub Pages; heavy >=1 MB, 3D WebGL, and media-rich templates spill to Cloudflare Pages unlimited bandwidth; auth/Firestore apps route to Firebase Hosting."
+    }
+  },
+  "renderingOverrides": {
+    "ssr": {
+      "nextjs": ["vercel"],
+      "default": ["cloudflare-workers"]
+    },
+    "edge": {
+      "default": ["cloudflare-workers"]
+    }
+  },
+  "tagOverrides": {
+    "firebase-app": "firebase",
+    "firestore": "firebase",
+    "firebase-auth": "firebase"
+  },
+  "heavyTags": [
+    "3d-webgl",
+    "threejs",
+    "open-world"
+  ],
+  "componentsPolicy": {
+    "currentHost": "cloudflare-showcase",
+    "currentPath": "showcase/public/effects-shelf",
+    "publicUrl": "https://portfoliobuilders.pages.dev/effects-shelf/index.html",
+    "overflowShard": "cloudflare-static-01",
+    "overflowThresholdMB": 15.0,
+    "notes": "Served same-origin from Cloudflare Pages Showcase while under 15 MB; spills to dedicated Cloudflare Pages component shard when future component packs exceed threshold."
+  }
+}

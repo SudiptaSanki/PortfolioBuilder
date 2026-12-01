@@ -1,71 +1,63 @@
-# Distributed Architecture Plan: Scaling to 100k Free Portfolios
+# Multi-Provider Load Balancing & Isolated Deployment Architecture
 
-This document outlines the strategic architecture for building, hosting, and distributing up to 100,000 portfolio websites while remaining **100% free** by intelligently load-balancing across the generous free tiers of Vercel, Cloudflare, Netlify, Firebase, and GitHub.
+Portfolio Builder distributes portfolio templates and UI components across five free hosting providers plus Cloudflare Workers edge compute so no single free-tier quota becomes a bottleneck.
 
-## 1. Core Architecture Strategy: "The Directory & Node Model"
+## 1. Canonical Source Layout (Single Source of Truth)
 
-To prevent hitting the limits of any single platform, we are adopting a decoupled architecture:
-*   **The Directory (Main Showcase Repo):** The central `PortfolioBuilder` website. This acts as the storefront/catalog. It is extremely lightweight because it stores no images and contains no individual template logic.
-*   **The Nodes (Individual Templates):** Each template (or small batch of templates) is deployed as its own standalone project across various platforms. The Directory simply links out to these Node subdomains (e.g., `template104.vercel.app`, `vue-portfolio.netlify.app`).
-*   **The CDN (Assets Repo):** All heavy assets (images, 3D models, fonts) live in the `Assets` repository and are served directly via GitHub's Raw CDN or jsDelivr, ensuring our hosting providers never waste bandwidth serving static media.
+Every portfolio template remains provider-independent inside the canonical 6-level layout:
 
-## 2. Repository Structure: Organized by Rendering, Stack & Canonical Role Taxonomy
+```text
+templates/<rendering>/<stack>/<category>/<role>/<slug>/
+```
 
-**Canonical 6-Level Taxonomy (Provider-Independent):**
-To scale cleanly toward 100,000 templates across multiple deployment shards, every core template strictly follows:
-`templates / <rendering> / <stack> / <category> / <role> / <slug>`
+- `rendering`: `static`, `ssr`, or `edge`
+- `stack`: `html`, `react`, `vue`, `nextjs`, `svelte`, `astro`
+- `category`: 18 industries registered in `registry/roles.json`
+- `role`: canonical role slug in `registry/roles.json`
+- `slug`: unique template ID with `template.json`, `index.html` (or built `dist/` / `out/`), `README.md`, and `run.bat`
 
-1. **Rendering:** `static`, `ssr`, or `edge` (separates build-time static pools from compute runtimes)
-2. **Stack:** `html`, `react`, `vue`, `nextjs` (separates core frameworks; libraries like GSAP/Three.js live in `template.json → libraries`)
-3. **Category:** 18 canonical domains from `registry/roles.json` (`technical`, `engineering`, `research`, `educator`, `medical`, `wellness-sports`, `agriculture`, `transport-aviation`, `construction-trades`, `creative`, `business`, `law-public`, `music`, `retail`, `services`, `startup`, `gaming`, `festival`)
-4. **Role:** canonical profession slug registered in `registry/roles.json` (with search aliases & sub-categories)
-5. **Slug:** unique template ID directory containing the source files + `template.json`
+Hosting provider and shard assignment live strictly inside `template.json -> deployment`, governed by `deployments/load-balancer.json` and `deployments/shards.json`.
 
-**Key Deploy Roots & Metadata Independence:**
-*   `templates/static/html/...` — deployed as a pooled shard to GitHub Pages (with automatic redirect stubs from `deployments/redirects.json`)
-*   `templates/static/nextjs/...`, `templates/static/react/...`, `templates/static/vue/...` — static SPA/export builds
-*   Hosting provider (`github-pages`, `cloudflare-pages`, `vercel`, `netlify`, external) lives strictly inside `template.json → deployment`, never in the folder path.
+The UI components library (`Effects Shelf`, 5,965 live pieces) lives at `showcase/public/effects-shelf/` and deploys same-origin with the Cloudflare Pages Showcase until it exceeds the 15 MB standalone split threshold.
 
-## 3. Platform Distribution & Specialization
+## 2. Weighted Stack-Affinity Load Balancer
 
-We will assign templates to platforms based on their technological strengths and free-tier limits:
+`scripts/load-balancer.js` assigns templates using strict stack affinity plus First-Fit Decreasing bin packing across eligible shards (`saturationCeiling = 85%` of soft disk, file count, or template capacity):
 
-### 🟢 Vercel (Next.js exclusively)
-*   **Role:** The premier host specifically for Next.js templates.
-*   **Usage:** EXCLUSIVELY for portfolio templates utilizing Next.js (App/Pages router) and Server Actions. We will NOT host standard React SPAs, Vue, or vanilla templates here.
-*   **Why:** Vercel is built natively for Next.js and optimizes its SSR/ISR capabilities best. Reserving Vercel strictly for Next.js ensures we don't waste its generous 100GB bandwidth limit per project on simpler static sites that can be hosted elsewhere.
+| Provider & Shard | Tech Stack & Workload | Free-Tier Ceiling | Live Subpath URL Pattern | Isolated Deploy Target |
+| --- | --- | --- | --- | --- |
+| **GitHub Pages** (`github-pages-01`) | Lightweight static HTML/CSS/JS (`< 1 MB`) | 1 GB site / 100 GB mo | `sudiptasanki.github.io/PortfolioBuilder/<cat>/<role>/<slug>/index.html` | `.github/workflows/deploy-templates.yml` |
+| **Cloudflare Pages** (`cloudflare-static-01`) | Heavy static (`>= 1 MB`), 3D WebGL, React SPAs, overflow components | Unlimited bandwidth / 20k files | `templates-01.portfoliobuilders.pages.dev/<cat>/<role>/<slug>/index.html` | `deploy/cloudflare-pages/` + `.github/workflows/deploy-cloudflare-templates.yml` |
+| **Vercel** (`vercel-runtime-01`) | **Next.js ONLY** (static exports & App Router SSR) | 100 GB mo | `portfolio4builders.vercel.app/<cat>/<role>/<slug>/` | `vercel.json` & `deploy/vercel/` |
+| **Netlify** (`netlify-static-01`) | **Vue, Nuxt, Svelte & Vite SPAs** | 100 GB mo | `portfolio4builders.netlify.app/<cat>/<role>/<slug>/index.html` | `netlify.toml` & `deploy/netlify/` |
+| **Firebase Hosting** (`firebase-static-01`) | Auth/Firestore dynamic apps & interactive JS tools | 10 GB storage / 10 GB mo | `portfolio4builders.web.app/<cat>/<role>/<slug>/index.html` | `firebase.json`, `deploy/firebase/`, `.github/workflows/deploy-firebase.yml` |
+| **Cloudflare Workers** (`cloudflare-edge-01`) | Non-Next.js Edge SSR, APIs & cross-shard routing | 100k req/day | `portfoliobuilders.workers.dev/edge/<slug>` | `deploy/cloudflare-workers/` |
 
-### 🟠 Cloudflare Pages & Workers (Edge SSR, 3D & High Traffic)
-*   **Role:** The powerhouse for SSR, HTML/CSS/JS native templates, and heavy 3D WebGL experiences (like Three.js/React Three Fiber).
-*   **Usage:** Lightweight vanilla templates, Astro, or Next.js Edge-only templates.
-*   **Why:** Cloudflare provides unlimited bandwidth and exceptional global edge caching. It excels at delivering heavy 3D assets rapidly without hitting billing walls. 
+## 3. Isolated Per-Provider CI/CD (Zero Cross-Build Failures)
 
-### 🔵 Netlify (Vue, Nuxt & Vite-based SPAs)
-*   **Role:** The host for Vue.js, SvelteKit, and standard Vite single-page applications.
-*   **Usage:** Vue/Nuxt portfolio templates, Svelte projects, and basic Vite React apps.
-*   **Why:** Netlify's build systems handle Vue and Nuxt Exceptionally well, diversifying our deployment platforms so we don't put all eggs in the Vercel/Cloudflare baskets.
+Each platform stages **only** the templates assigned to it via `scripts/stage-provider.js <provider> <outDir>`:
 
-### 🟡 Firebase (Backend, Auth & Realtime Data)
-*   **Role:** The database and backend engine for dynamic portfolios.
-*   **Usage:** Templates that require contact forms, live visitor counters, authentication, CMS data, or real-time chat features.
-*   **Why:** Firebase's Spark Plan provides generous Firestore document reads/writes. Multiple portfolio projects can connect to the same Firebase instance, or we can programmatically spin up new Firebase projects as we scale.
+- **Vercel** runs `scripts/check-provider-changes.js vercel` in `ignoreCommand` (exits `0` to cleanly skip builds whenever non-Next.js files change) and stages only `provider === "vercel"` projects into `.vercel_out/` (or `deploy/vercel/public/` if Root Directory is set to `deploy/vercel`). `trailingSlash: true` ensures relative `./_next/...` assets resolve inside each subpath project cleanly.
+- **Netlify** runs `scripts/check-provider-changes.js netlify` in `ignore` and stages only `provider === "netlify"` projects into `_netlify_out/`.
+- **Firebase Hosting** deploys automatically via GitHub Actions (`.github/workflows/deploy-firebase.yml`) using `FIREBASE_SERVICE_ACCOUNT_PORTFOLIO4BUILDERS`, eliminating manual CLI deployments.
+- **GitHub Pages** runs `scripts/generate-redirects.js _site` -> `scripts/stage-provider.js github-pages _site`, publishing only `provider === "github-pages"` templates plus all internal and cross-provider redirect stubs from `deployments/redirects.json`.
+- **Cloudflare Pages** connects either via native Git integration (`node scripts/stage-provider.js cloudflare-pages _cf_out` -> `_cf_out`) or via `.github/workflows/deploy-cloudflare-templates.yml`.
 
-### ⚪ GitHub (Asset CDN & Static Pages)
-*   **Role:** The decentralized asset manager and static HTML host.
-*   **Usage:** Storing all `.webp` images, `.glb`/`.gltf` 3D models, heavy CSS/JS bundles, and hosting simple static HTML portfolio pages via GitHub Pages directly from the main account (e.g., `https://sudiptasanki.github.io/PortfolioBuilder/technology/full-stack-developer/html-css-js/cyberpunk-neon/index.html`).
-*   **Why:** By linking directly to `raw.githubusercontent.com` or caching via `cdn.jsdelivr.net/gh/...`, we completely offload media bandwidth from Vercel/Netlify. Additionally, deploying lightweight, pure HTML/CSS/JS templates directly to GitHub Pages further distributes the hosting load at zero cost. If needed as we scale, we can utilize secondary GitHub accounts dedicated to hosting additional simple HTML builds to bypass any per-account size limits.
+## 4. Load Balancer CLI Commands
 
+```bash
+# Inspect live shard usage vs projected balanced distribution
+npm run lb:report
 
-## 3. Deployment Scaling Strategy (Reaching 100k)
+# Preview full cross-provider rebalance plan (live + ready shards)
+npm run lb:plan
 
-To manage 100k websites without human bottleneck, we must use automation:
+# Assign a newly added template to its optimal shard
+node scripts/load-balancer.js assign templates/static/html/<cat>/<role>/<slug> --apply
 
-1.  **Monorepo to Multi-Repo Automation:** We will script the deployment so that when a new template is finalized, a GitHub Action automatically generates a new, independent GitHub repository for just that template.
-2.  **Programmatic Deployments:** Using the Vercel API, Cloudflare API, and Netlify CLI, the CI/CD pipeline will automatically deploy the newly generated repo to the appropriate platform based on its tech stack.
-3.  **Subdomain Linking:** The deployment script grabs the generated free subdomain (e.g., `https://cyberpunk-dev-v2.vercel.app`), injects it into our main `templates.json` in the `PortfolioBuilder` directory, and triggers a rebuild of the showcase site.
+# Apply rebalancing once Cloudflare/Firebase shards are marked "live" in deployments/shards.json
+node scripts/load-balancer.js rebalance --apply
 
-## 4. Key Advantages of this Plan
-
-*   **Zero Cost:** By sharding 100k sites across thousands of individual free-tier projects, no single project ever exceeds the 100GB/month bandwidth or build time limits.
-*   **Zero Vendor Lock-in:** If Vercel changes their free tier, we simply route React deployments to Netlify or Cloudflare. 
-*   **Infinite Scalability:** The central showcase site remains blazingly fast because it's just a JSON list of links pointing to decentralized nodes.
+# Refresh showcase/src/data/load-balancer-status.json for the /info dashboard
+npm run lb:snapshot
+```

@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import templates from '@/data/templates.json';
 import componentsMeta from '@/data/components-meta.json';
+import loadBalancerStatus from '@/data/load-balancer-status.json';
 
 type Template = (typeof templates)[number];
 
@@ -16,7 +17,8 @@ const PLATFORM_LABELS: Record<string, string> = {
   netlify: 'Netlify',
   cloudflare: 'Cloudflare Pages',
   'cloudflare-pages': 'Cloudflare Pages',
-  firebase: 'Firebase',
+  'cloudflare-workers': 'Cloudflare Workers',
+  firebase: 'Firebase Hosting',
 };
 
 const STACK_COLORS: Record<string, string> = {
@@ -100,11 +102,13 @@ export default function InfoPage() {
         <div className="flex flex-col justify-between gap-4 border-b border-[#1f1f24] pb-8 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
-              Architecture and catalog overview
+              Architecture and load balancer overview
             </h1>
-            <p className="mt-2 max-w-[64ch] text-sm text-[#a1a1aa]">
-              Live inventory generated directly from <code className="font-mono text-[#e4e4e7]">templates.json</code> and{' '}
-              <code className="font-mono text-[#e4e4e7]">components-meta.json</code> at build time.
+            <p className="mt-2 max-w-[66ch] text-sm text-[#a1a1aa]">
+              Live inventory and weighted multi-provider shard telemetry compiled directly from{' '}
+              <code className="font-mono text-[#e4e4e7]">templates.json</code>,{' '}
+              <code className="font-mono text-[#e4e4e7]">components-meta.json</code>, and{' '}
+              <code className="font-mono text-[#e4e4e7]">load-balancer-status.json</code>.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -127,18 +131,113 @@ export default function InfoPage() {
         {/* Summary Metrics */}
         <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <MetricCard label="Portfolio templates" value={analysis.total.toLocaleString('en-US')} />
-          <MetricCard label="Industries" value={String(analysis.genreRows.length)} />
-          <MetricCard label="Hosting providers" value={String(Object.keys(analysis.platformMap).length)} />
+          <MetricCard label="Total template weight" value={`${loadBalancerStatus.totalTemplatesMB} MB`} />
+          <MetricCard label="Registered shards" value={String(loadBalancerStatus.shards.length)} />
           <MetricCard
             label="UI component pieces"
             value={componentsMeta.totalPieces.toLocaleString('en-US')}
           />
-          <MetricCard label="Component categories" value={String(componentsMeta.categoryCount)} />
+          <MetricCard label="Components bundle" value={`${loadBalancerStatus.components.sizeMB} MB`} />
           <MetricCard
             label="Palettes & symbols"
             value={String(componentsMeta.paletteCount + componentsMeta.symbolCount)}
           />
         </dl>
+
+        {/* Weighted Multi-Provider Load Balancer Status */}
+        <section className="mt-12">
+          <div className="flex flex-col justify-between gap-2 border-b border-[#1f1f24] pb-3 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                Multi-provider weighted load balancer
+              </h2>
+              <p className="mt-1 text-xs text-[#a1a1aa]">
+                Each hosting account mounts only its assigned tech stack through isolated staging directories.
+              </p>
+            </div>
+            <span className="font-mono text-xs text-[#71717a]">
+              npm run lb:report · npm run lb:plan
+            </span>
+          </div>
+
+          <div className="mt-4 overflow-x-auto rounded-xl border border-[#1f1f24] bg-[#111114]">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#1f1f24] text-left text-xs text-[#a1a1aa]">
+                  <th className="px-4 py-3 font-medium">Shard & Provider</th>
+                  <th className="px-4 py-3 font-medium">State</th>
+                  <th className="px-4 py-3 font-medium">Stacks</th>
+                  <th className="px-4 py-3 font-medium">Deploy Target</th>
+                  <th className="px-4 py-3 text-right font-medium">Live Load</th>
+                  <th className="px-4 py-3 text-right font-medium">Balanced Projection</th>
+                  <th className="px-4 py-3 text-right font-medium">Bandwidth</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1a1a20] text-xs">
+                {loadBalancerStatus.shards.map((shard) => {
+                  const isLive = shard.activationState === 'live';
+                  const highLoad = shard.current.utilizationPct >= 85;
+                  return (
+                    <tr key={shard.id} className="hover:bg-[#15151a]">
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-[#f4f4f5]">{shard.name}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-[#71717a]">
+                          {shard.baseUrl.replace(/^https?:\/\//, '')}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded border px-2 py-0.5 font-mono text-[10px] ${
+                            isLive
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                              : 'border-[#2d2d36] bg-[#17171d] text-[#a1a1aa]'
+                          }`}
+                        >
+                          {shard.activationState}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#d4d4d8]">
+                        {shard.supportedStacks.join(', ')}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#a1a1aa]">
+                        {shard.deployDir || '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <div className={highLoad ? 'font-semibold text-[#e7b86b]' : 'text-[#f4f4f5]'}>
+                          {shard.current.templates} ({shard.current.sizeMB} MB)
+                        </div>
+                        <div className="mt-1 flex items-center justify-end gap-2">
+                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#1f1f26]">
+                            <div
+                              className={`h-full rounded-full ${
+                                highLoad ? 'bg-[#e7b86b]' : 'bg-[#f4f4f5]/75'
+                              }`}
+                              style={{ width: `${Math.min(100, shard.current.utilizationPct)}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-[#a1a1aa]">
+                            {shard.current.utilizationPct}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[#d4d4d8]">
+                        <div>
+                          {shard.balancedProjection.templates} ({shard.balancedProjection.sizeMB} MB)
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-[#71717a]">
+                          {shard.balancedProjection.utilizationPct}% load
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-[#a1a1aa] tabular-nums">
+                        {shard.monthlyBandwidthGB < 0 ? 'Unlimited' : `${shard.monthlyBandwidthGB} GB/mo`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         {/* Genre x Stack Distribution */}
         <section className="mt-12">
@@ -227,7 +326,7 @@ export default function InfoPage() {
         <section className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>
             <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
-              Hosting platform distribution
+              Active hosting distribution
             </h2>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {Object.entries(analysis.platformMap)
@@ -293,21 +392,22 @@ export default function InfoPage() {
           </div>
         </section>
 
-        {/* Canonical 6-Level Taxonomy */}
+        {/* Canonical Layout & Isolated Deploy Folders */}
         <section className="mt-12">
           <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
-            Canonical 6-level repository layout
+            Canonical source and isolated deploy layout
           </h2>
           <pre className="mt-4 overflow-x-auto rounded-xl border border-[#1f1f24] bg-[#111114] p-5 font-mono text-xs leading-7 text-[#d4d4d8]">
-{`templates/
-  <rendering>/       static | ssr | edge
-    <stack>/         html | react | vue | nextjs
-      <category>/    18 registered industries
-        <role>/      canonical role slug from registry/roles.json
-          <slug>/    index.html, template.json, README.md, run.bat
+{`templates/<rendering>/<stack>/<category>/<role>/<slug>/
+  ├── template.json           canonical metadata + load-balancer shard target
+  └── index.html | dist/ | out/
 
-showcase/public/effects-shelf/
-  index.html         5,965 live CSS & JS components, Page Lab, 232 CC0 symbols`}
+deploy/
+  ├── vercel/                 Next.js ONLY (portfolio4builders.vercel.app/<cat>/<role>/<slug>/)
+  ├── netlify/                Vue, Nuxt & Vite SPAs (portfolio4builders.netlify.app/<cat>/<role>/<slug>/)
+  ├── firebase/               Auth/Firestore apps via GitHub Actions (portfolio4builders.web.app/...)
+  ├── cloudflare-pages/       Heavy >= 1 MB & 3D WebGL pool (templates-01.portfoliobuilders.pages.dev/...)
+  └── cloudflare-workers/     Edge SSR & cross-shard router (portfoliobuilders.workers.dev)`}
           </pre>
         </section>
       </main>

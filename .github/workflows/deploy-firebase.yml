@@ -1,0 +1,55 @@
+name: Deploy Firebase Hosting Pool
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'templates/**'
+      - 'firebase.json'
+      - 'deploy/firebase/**'
+      - 'deployments/shards.json'
+      - 'scripts/stage-provider.js'
+  workflow_dispatch:
+
+concurrency:
+  group: "firebase-hosting-deploy"
+  cancel-in-progress: false
+
+jobs:
+  deploy_firebase:
+    name: Stage & Deploy Firebase Hosting Shard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Firebase Secret Configuration
+        id: check_secret
+        env:
+          HAS_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PORTFOLIO4BUILDERS != '' }}
+        run: |
+          if [ "$HAS_SECRET" != "true" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Firebase Hosting deploy: add FIREBASE_SERVICE_ACCOUNT_PORTFOLIO4BUILDERS in repo Secrets to enable auto-deploy."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.check_secret.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage Firebase-Assigned Templates
+        if: steps.check_secret.outputs.ready == 'true'
+        run: node scripts/stage-provider.js firebase _firebase_out
+
+      - name: Deploy to Firebase Hosting (Live)
+        if: steps.check_secret.outputs.ready == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PORTFOLIO4BUILDERS }}
+          channelId: live
+          projectId: portfolio4builders

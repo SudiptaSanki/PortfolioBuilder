@@ -20,6 +20,7 @@ const DEFAULT_SHARD_BASES: Record<string, string> = {
   'cloudflare-static-01': 'https://templates-01.portfoliobuilders.pages.dev',
   'netlify-static-01': 'https://portfolio4builders.netlify.app',
   'vercel-runtime-01': 'https://portfolio4builders.vercel.app',
+  'firebase-static-01': 'https://portfolio4builders.web.app',
   'cloudflare-edge-01': 'https://portfoliobuilders.workers.dev'
 };
 

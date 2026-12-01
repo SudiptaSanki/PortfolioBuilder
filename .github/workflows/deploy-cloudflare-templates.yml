@@ -1,0 +1,55 @@
+name: Deploy Cloudflare Pages Static Pool
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'templates/**'
+      - 'deploy/cloudflare-pages/**'
+      - 'deployments/shards.json'
+      - 'deployments/load-balancer.json'
+      - 'scripts/stage-provider.js'
+  workflow_dispatch:
+
+concurrency:
+  group: "cloudflare-static-01"
+  cancel-in-progress: false
+
+jobs:
+  deploy_cloudflare:
+    name: Stage & Deploy Cloudflare Pages Pool 01
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare Credentials
+        id: check_creds
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Cloudflare Pages CI deploy: connect Cloudflare Pages Git Integration (see deploy/cloudflare-pages/README.md) or add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.check_creds.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage Cloudflare-Assigned Templates
+        if: steps.check_creds.outputs.ready == 'true'
+        run: node scripts/stage-provider.js cloudflare-pages _cf_out
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.check_creds.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy _cf_out --project-name=templates-01
