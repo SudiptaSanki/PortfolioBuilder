@@ -3,14 +3,14 @@
  * Path-aware build guard for Vercel (ignoreCommand) and Netlify (ignore).
  *
  * Exit code contract (standard for Vercel ignoreCommand & Netlify ignore):
- *   0 -> NO relevant changes -> SKIP deployment cleanly (never fails!)
- *   1 -> Relevant files changed (or initial commit) -> PROCEED with build & deploy
+ *   0 -> NO relevant changes -> SKIP deployment cleanly (never fails)
+ *   1 -> Relevant files changed (or no prior deploy) -> PROCEED with build & deploy
  *
  * Usage:
  *   node scripts/check-provider-changes.js <vercel|netlify|cloudflare-pages|firebase>
  */
 
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const path = require('path');
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -58,16 +58,28 @@ if (!prefixes) {
   process.exit(1);
 }
 
+// On Vercel, if there is no previous successful deployment SHA on record, always build first.
+if (provider === 'vercel' && process.env.VERCEL && !process.env.VERCEL_GIT_PREVIOUS_SHA) {
+  console.log('[check-provider-changes] No prior Vercel deployment SHA -> proceeding with initial build.');
+  process.exit(1);
+}
+
 try {
-  // Check git diff between previous commit and HEAD
-  const diffOut = execSync('git diff --name-only HEAD^ HEAD', {
+  // Use execFileSync + HEAD~1..HEAD (never HEAD^ which gets mangled by Windows cmd.exe)
+  const diffRange =
+    provider === 'vercel' && process.env.VERCEL_GIT_PREVIOUS_SHA && process.env.VERCEL_GIT_COMMIT_SHA
+      ? [process.env.VERCEL_GIT_PREVIOUS_SHA, process.env.VERCEL_GIT_COMMIT_SHA]
+      : ['HEAD~1', 'HEAD'];
+
+  const diffOut = execFileSync('git', ['diff', '--name-only', ...diffRange], {
     cwd: repoRoot,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
+
   const changedFiles = diffOut
     .split(/\r?\n/)
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\\/g, '/'))
     .filter(Boolean);
 
   if (changedFiles.length === 0) {
@@ -91,7 +103,7 @@ try {
   );
   process.exit(0);
 } catch {
-  // Shallow clone or first commit: proceed safely with build
-  console.log(`[check-provider-changes] Unable to compute git diff for '${provider}' -> proceeding with build.`);
+  // Shallow clone or unavailable diff range: proceed safely with build
+  console.log(`[check-provider-changes] Diff unavailable for '${provider}' -> proceeding with build.`);
   process.exit(1);
 }

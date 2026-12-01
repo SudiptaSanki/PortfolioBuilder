@@ -173,7 +173,9 @@ function main() {
     process.exit(1);
   }
 
-  const outDir = path.resolve(repoRoot, process.argv[3] || DEFAULT_OUT_DIRS[provider]);
+  const outDir = process.argv[3]
+    ? path.resolve(process.cwd(), process.argv[3])
+    : path.join(repoRoot, DEFAULT_OUT_DIRS[provider]);
   const shardsDoc = fs.existsSync(shardsPath) ? JSON.parse(fs.readFileSync(shardsPath, 'utf8')) : { shards: [] };
   const shardInfo = shardsDoc.shards.find((s) => s.provider === provider);
 
