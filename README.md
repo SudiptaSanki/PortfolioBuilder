@@ -69,5 +69,5 @@ npm run community:init
 Developers can contribute either lightweight static templates on shared hosting, or keep hosting on their own Vercel/Netlify/Cloudflare/custom account using **Track 1** (merged source code + external `liveUrl`) or **Track 2** (`registry/community/` manifest). See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/contributing/template-submission.md](docs/contributing/template-submission.md).
 
 <!-- autobot:start -->
-<!-- s:a21fa49a t:2026-12-03T10:44:16.852Z a:cleaned up tests b:7629 -->
+<!-- s:fa7399c4 t:2026-12-03T10:44:29.702Z a:reviewed codebase b:2245 -->
 <!-- autobot:end -->
