@@ -1,6 +1,6 @@
-import { initializeApp, getApps } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import type { FirebaseApp } from "firebase/app";
+import type { Auth, GoogleAuthProvider } from "firebase/auth";
+import type { Firestore } from "firebase/firestore";
 
 const firebaseConfig = {
   projectId: "portfolio4builders",
@@ -12,11 +12,36 @@ const firebaseConfig = {
   measurementId: "G-TZV1PP9XZJ"
 };
 
-// Initialize Firebase
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+let appPromise: Promise<FirebaseApp> | null = null;
+let authPromise: Promise<{ auth: Auth; googleProvider: GoogleAuthProvider }> | null = null;
+let dbPromise: Promise<Firestore> | null = null;
 
-const auth = getAuth(app);
-const db = getFirestore(app);
-const googleProvider = new GoogleAuthProvider();
+export async function getFirebaseApp(): Promise<FirebaseApp> {
+  if (!appPromise) {
+    appPromise = import("firebase/app").then(({ initializeApp, getApps }) =>
+      getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
+    );
+  }
+  return appPromise;
+}
 
-export { app, auth, db, googleProvider };
+export async function getFirebaseAuth(): Promise<{ auth: Auth; googleProvider: GoogleAuthProvider }> {
+  if (!authPromise) {
+    authPromise = Promise.all([getFirebaseApp(), import("firebase/auth")]).then(
+      ([app, { getAuth, GoogleAuthProvider }]) => ({
+        auth: getAuth(app),
+        googleProvider: new GoogleAuthProvider(),
+      })
+    );
+  }
+  return authPromise;
+}
+
+export async function getFirebaseDb(): Promise<Firestore> {
+  if (!dbPromise) {
+    dbPromise = Promise.all([getFirebaseApp(), import("firebase/firestore")]).then(
+      ([app, { getFirestore }]) => getFirestore(app)
+    );
+  }
+  return dbPromise;
+}

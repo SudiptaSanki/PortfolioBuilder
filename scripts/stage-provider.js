@@ -12,6 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { execSync } = require('child_process');
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -166,6 +167,148 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const VENDOR_DEDUP_NAMES = new Set([
+  'gsap.min.js',
+  'ScrollTrigger.min.js',
+  'lenis.min.js',
+  'three.min.js',
+]);
+const VENDOR_MIN_BYTES = 25 * 1024;
+
+function walkTemplateFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkTemplateFiles(full, out);
+    } else if (entry.isFile()) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function deduplicateStagedVendors(outDir, stagedItems) {
+  const byHash = new Map();
+  const tplFilesCache = new Map();
+
+  for (const item of stagedItems) {
+    const tplRoot = path.join(outDir, item.deployPath);
+    if (!fs.existsSync(tplRoot)) continue;
+    const files = walkTemplateFiles(tplRoot);
+    tplFilesCache.set(tplRoot, files);
+
+    for (const filePath of files) {
+      const basename = path.basename(filePath);
+      if (!VENDOR_DEDUP_NAMES.has(basename)) continue;
+      const stat = fs.statSync(filePath);
+      if (stat.size < VENDOR_MIN_BYTES) continue;
+
+      const sha256 = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+      const key = `${basename}::${sha256}`;
+      if (!byHash.has(key)) {
+        byHash.set(key, { basename, sha8: sha256.slice(0, 8), size: stat.size, entries: [] });
+      }
+      byHash.get(key).entries.push({ tplRoot, filePath, basename, size: stat.size });
+    }
+  }
+
+  const sharedVendorDir = path.join(outDir, '_shared', 'vendor');
+  let dedupedFiles = 0;
+  let savedBytes = 0;
+
+  for (const group of byHash.values()) {
+    if (group.entries.length < 3) continue;
+
+    const canonicalName = `${group.sha8}-${group.basename}`;
+    const canonicalPath = path.join(sharedVendorDir, canonicalName);
+    let canonicalWritten = false;
+
+    for (const entry of group.entries) {
+      const files = tplFilesCache.get(entry.tplRoot) || [];
+      const nonVendorCodeFiles = files.filter((f) => {
+        const ext = path.extname(f).toLowerCase();
+        return (
+          (ext === '.js' || ext === '.css') &&
+          f !== entry.filePath &&
+          !VENDOR_DEDUP_NAMES.has(path.basename(f)) &&
+          fs.existsSync(f)
+        );
+      });
+      const dynamicallyReferenced = nonVendorCodeFiles.some((f) =>
+        fs.readFileSync(f, 'utf8').includes(entry.basename)
+      );
+      if (dynamicallyReferenced) continue;
+
+      const htmlFiles = files.filter((f) => path.extname(f).toLowerCase() === '.html');
+      let rewroteAny = false;
+
+      for (const htmlFile of htmlFiles) {
+        const htmlDir = path.dirname(htmlFile);
+        const origHtml = fs.readFileSync(htmlFile, 'utf8');
+        let changed = false;
+
+        const nextHtml = origHtml.replace(
+          /(<script\b[^>]*\bsrc\s*=\s*)(["'])([^"']+)\2([^>]*>)/gi,
+          (fullMatch, prefix, quote, srcVal, suffix) => {
+            const cleanSrc = srcVal.split(/[?#]/)[0];
+            if (!cleanSrc || /^(?:https?:)?\/\//i.test(cleanSrc) || cleanSrc.startsWith('data:')) {
+              return fullMatch;
+            }
+            const resolvedSrc = cleanSrc.startsWith('/')
+              ? path.join(outDir, cleanSrc.replace(/^\/+/, ''))
+              : path.resolve(htmlDir, cleanSrc);
+            if (path.normalize(resolvedSrc) !== path.normalize(entry.filePath)) {
+              return fullMatch;
+            }
+
+            const relShared = path.posix.relative(
+              htmlDir.replace(/\\/g, '/'),
+              canonicalPath.replace(/\\/g, '/')
+            );
+            changed = true;
+            rewroteAny = true;
+            return `${prefix}${quote}${relShared}${quote}${suffix}`;
+          }
+        );
+
+        if (changed) {
+          if (!canonicalWritten) {
+            fs.mkdirSync(sharedVendorDir, { recursive: true });
+            fs.copyFileSync(entry.filePath, canonicalPath);
+            canonicalWritten = true;
+          }
+          fs.writeFileSync(htmlFile, nextHtml, 'utf8');
+        }
+      }
+
+      if (!rewroteAny) continue;
+
+      const stillContainsLocalRef = htmlFiles.some((f) =>
+        fs.readFileSync(f, 'utf8').includes(`/${entry.basename}`) ||
+        new RegExp(`["'](?:\\.?/)?${entry.basename.replace(/\./g, '\\.')}["']`).test(
+          fs.readFileSync(f, 'utf8')
+        )
+      );
+      if (!stillContainsLocalRef) {
+        fs.unlinkSync(entry.filePath);
+        dedupedFiles++;
+        savedBytes += entry.size;
+        const parentDir = path.dirname(entry.filePath);
+        try {
+          if (fs.existsSync(parentDir) && fs.readdirSync(parentDir).length === 0) {
+            fs.rmdirSync(parentDir);
+          }
+        } catch {
+          // Ignore non-empty directory
+        }
+      }
+    }
+  }
+
+  return { dedupedFiles, savedBytes };
+}
+
 function main() {
   const provider = (process.argv[2] || '').trim().toLowerCase();
   if (!provider || !DEFAULT_OUT_DIRS[provider]) {
@@ -223,6 +366,11 @@ function main() {
 
   stagedItems.sort((a, b) => a.deployPath.localeCompare(b.deployPath));
 
+  const dedupStats =
+    provider === 'vercel'
+      ? { dedupedFiles: 0, savedBytes: 0 }
+      : deduplicateStagedVendors(outDir, stagedItems);
+
   // Provider-specific static artifacts
   if (provider === 'github-pages') {
     fs.writeFileSync(path.join(outDir, '.nojekyll'), '', 'utf8');
@@ -249,7 +397,8 @@ function main() {
       }
     }
     console.log(
-      `Staged ${stagedItems.length} templates + ${redirectCount} redirects for '${provider}' -> ${path.relative(repoRoot, outDir)}`
+      `Staged ${stagedItems.length} templates + ${redirectCount} redirects for '${provider}' -> ${path.relative(repoRoot, outDir)} ` +
+      `(vendor dedup: ${dedupStats.dedupedFiles} files, ${(dedupStats.savedBytes / (1024 * 1024)).toFixed(2)} MB saved)`
     );
   } else {
     if (provider === 'cloudflare-pages' || provider === 'netlify') {
@@ -268,7 +417,8 @@ function main() {
 
     writeShardDirectoryIndex(outDir, provider, shardInfo, stagedItems);
     console.log(
-      `Staged ${stagedItems.length} templates for '${provider}' -> ${path.relative(repoRoot, outDir)}`
+      `Staged ${stagedItems.length} templates for '${provider}' -> ${path.relative(repoRoot, outDir)} ` +
+      `(vendor dedup: ${dedupStats.dedupedFiles} files, ${(dedupStats.savedBytes / (1024 * 1024)).toFixed(2)} MB saved)`
     );
   }
 }

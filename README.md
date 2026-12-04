@@ -5,6 +5,7 @@ Open-source collection of **834 deployed portfolio templates** across **18 indus
 - **Showcase (Templates + Film-Roll Gallery):** [portfoliobuilders.pages.dev](https://portfoliobuilders.pages.dev)
 - **Components Workbench (Effects Shelf + Page Lab + Symbols):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
 - **Architecture & Load Balancer Telemetry:** [portfoliobuilders.pages.dev/info/](https://portfoliobuilders.pages.dev/info/)
+- **Production Benchmark & Performance Guide:** [docs/architecture/PRODUCTION-BENCHMARK.md](docs/architecture/PRODUCTION-BENCHMARK.md)
 
 ---
 

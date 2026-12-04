@@ -33,6 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark`}>
+      <head>
+        <link rel="preconnect" href="https://sudiptasanki.github.io" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://sudiptasanki.github.io" />
+      </head>
       <body className="antialiased bg-[#09090b] text-[#f4f4f5]">
         <AuthProvider>
           <SmoothScroll>{children}</SmoothScroll>

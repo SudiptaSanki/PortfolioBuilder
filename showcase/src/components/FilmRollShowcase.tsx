@@ -7,20 +7,21 @@ import { resolveTemplateUrl } from '@/lib/urlResolver';
 
 interface FilmRollShowcaseProps {
   templates: any[];
+  totalCount?: number;
   onOpenCatalog: () => void;
 }
 
 const FEATURED_REEL_IDS = [
+  'vektor-telemetry-infrastructure',
+  'kora-analog-darkroom-studio',
+  'solenne-alabaster-interiors',
   'aether-reach-3d-world',
   'prism-webgl-product-studio',
   'alder-aerial-flight-corridor',
-  'kora-analog-darkroom-studio',
   'obsidian-kinetic-motion-studio',
-  'solenne-alabaster-interiors',
   'sato-16mm-film-director',
   'holt-industrial-spatial-studio',
   'meridian-interaction-spring-lab',
-  'vektor-telemetry-infrastructure',
 ];
 
 const SPROCKET_COUNT = 10;
@@ -37,6 +38,7 @@ function getLuminance(hex: string): number {
 
 export default function FilmRollShowcase({
   templates,
+  totalCount,
   onOpenCatalog,
 }: FilmRollShowcaseProps) {
   const reelTemplates = useMemo(() => {
@@ -59,30 +61,66 @@ export default function FilmRollShowcase({
   }, [templates]);
 
   const runwayRef = useRef<HTMLDivElement | null>(null);
+  const compactTrackRef = useRef<HTMLDivElement | null>(null);
   const frameRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const scrimRefs = useRef<Array<HTMLDivElement | null>>([]);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const smoothProgressRef = useRef(0);
   const targetProgressRef = useRef(0);
+  const isInViewRef = useRef(true);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [settledIndex, setSettledIndex] = useState(0);
   const [loadedLiveId, setLoadedLiveId] = useState<string | null>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [compactMode, setCompactMode] = useState(false);
+  const [hasHydrated, setHasHydrated] = useState(false);
+  const [isConstrainedNetwork, setIsConstrainedNetwork] = useState(false);
+  const [isStageVisible, setIsStageVisible] = useState(true);
   const [viewportWidth, setViewportWidth] = useState(1280);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => setReducedMotion(mq.matches);
-    const syncWidth = () => setViewportWidth(window.innerWidth);
-    syncMotion();
-    syncWidth();
-    mq.addEventListener('change', syncMotion);
-    window.addEventListener('resize', syncWidth, { passive: true });
-    return () => {
-      mq.removeEventListener('change', syncMotion);
-      window.removeEventListener('resize', syncWidth);
+    const syncDevice = () => {
+      const vw = window.innerWidth;
+      const cores = navigator.hardwareConcurrency || 4;
+      const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4;
+      const conn = (navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }).connection;
+      setHasHydrated(true);
+      setViewportWidth(vw);
+      setCompactMode(mq.matches || vw < 768 || cores <= 2 || memory <= 2);
+      setIsConstrainedNetwork(
+        Boolean(conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g')
+      );
     };
+
+    const rafInit = requestAnimationFrame(syncDevice);
+    mq.addEventListener('change', syncDevice);
+    window.addEventListener('resize', syncDevice, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafInit);
+      mq.removeEventListener('change', syncDevice);
+      window.removeEventListener('resize', syncDevice);
+    };
+  }, []);
+
+  // Gate rAF and heavy iframe work when the showcase scrolls out of view
+  useEffect(() => {
+    const el = runwayRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries[0]?.isIntersecting ?? true;
+        isInViewRef.current = visible;
+        setIsStageVisible(visible);
+      },
+      { rootMargin: '220px 0px', threshold: 0.01 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
   // Debounce live iframe mounting so rapid scrolling stays locked at 60fps
@@ -93,9 +131,9 @@ export default function FilmRollShowcase({
     return () => clearTimeout(timer);
   }, [activeIndex]);
 
-  // Smooth scroll-driven curved film roll geometry loop (GPU compositor transforms only)
+  // On-demand scroll-driven curved film roll geometry loop (stops rAF when settled or offscreen)
   useEffect(() => {
-    if (reducedMotion || typeof window === 'undefined') return;
+    if (compactMode || typeof window === 'undefined') return;
 
     const count = reelTemplates.length;
     if (count === 0) return;
@@ -110,23 +148,13 @@ export default function FilmRollShowcase({
       targetProgressRef.current = Math.max(0, Math.min(1, raw));
     };
 
-    updateTargetFromScroll();
-    smoothProgressRef.current = targetProgressRef.current;
-
     let rafId = 0;
     let lastReportedIdx = -1;
 
-    const tick = () => {
-      updateTargetFromScroll();
-      const target = targetProgressRef.current;
-      const current = smoothProgressRef.current;
-      const next = Math.abs(target - current) < 0.0004 ? target : current + (target - current) * 0.12;
-      smoothProgressRef.current = next;
-
-      // Opening unspool phase: 0 -> 1 over first 14% of reel travel
-      const unspool = Math.min(1, next / 0.14);
+    const renderGeometry = (progress: number) => {
+      const unspool = Math.min(1, progress / 0.14);
       const easeUnspool = 1 - Math.pow(1 - unspool, 3);
-      const centerFloat = next * (count - 1);
+      const centerFloat = progress * (count - 1);
 
       const vw = window.innerWidth;
       const frameW = Math.min(450, Math.max(268, vw * 0.31));
@@ -142,7 +170,6 @@ export default function FilmRollShowcase({
         const absDelta = Math.abs(delta);
         const angle = delta * 0.42;
 
-        // Curved cylindrical sweep + coiled opening entrance
         const coilOffsetX = (1 - easeUnspool) * (i * 26 + 96);
         const coilOffsetZ = -(1 - easeUnspool) * (i * 44);
         const coilRotateY = -(1 - easeUnspool) * 18;
@@ -154,19 +181,23 @@ export default function FilmRollShowcase({
         const ry = -delta * 24 + coilRotateY;
         const rz = delta * 4.2 + coilRotateZ;
         const scale = Math.max(0.74, 1.03 - absDelta * 0.085);
-        const brightness = Math.max(0.42, 1 - absDelta * 0.24);
+        const dimOpacity = Math.min(0.58, absDelta * 0.22);
         const visible = absDelta <= 3.15;
         const zIndex = Math.round(100 - absDelta * 20);
 
         node.style.transform = `perspective(1450px) translate3d(calc(-50% + ${tx.toFixed(1)}px), calc(-50% + ${ty.toFixed(1)}px), ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-        node.style.filter = `brightness(${brightness.toFixed(3)})`;
         node.style.visibility = visible ? 'visible' : 'hidden';
         node.style.zIndex = String(zIndex);
         node.style.pointerEvents = absDelta < 2.25 ? 'auto' : 'none';
+
+        const scrim = scrimRefs.current[i];
+        if (scrim) {
+          scrim.style.opacity = dimOpacity.toFixed(3);
+        }
       }
 
       if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${Math.max(0.04, next).toFixed(4)})`;
+        progressBarRef.current.style.transform = `scaleX(${Math.max(0.04, progress).toFixed(4)})`;
       }
 
       const nearest = Math.max(0, Math.min(count - 1, Math.round(centerFloat)));
@@ -174,19 +205,69 @@ export default function FilmRollShowcase({
         lastReportedIdx = nearest;
         setActiveIndex(nearest);
       }
-
-      rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [reelTemplates.length, reducedMotion]);
+    const tick = () => {
+      updateTargetFromScroll();
+      const target = targetProgressRef.current;
+      const current = smoothProgressRef.current;
+      const delta = target - current;
+
+      if (Math.abs(delta) < 0.0005) {
+        smoothProgressRef.current = target;
+        renderGeometry(target);
+        rafId = 0;
+        return;
+      }
+
+      const next = current + delta * 0.14;
+      smoothProgressRef.current = next;
+      renderGeometry(next);
+
+      if (isInViewRef.current) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const scheduleTick = () => {
+      if (!isInViewRef.current) return;
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    updateTargetFromScroll();
+    smoothProgressRef.current = targetProgressRef.current;
+    renderGeometry(smoothProgressRef.current);
+
+    window.addEventListener('scroll', scheduleTick, { passive: true });
+    window.addEventListener('resize', scheduleTick, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', scheduleTick);
+      window.removeEventListener('resize', scheduleTick);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [reelTemplates.length, compactMode]);
 
   const scrollToFrame = useCallback(
     (index: number) => {
       const clamped = Math.max(0, Math.min(reelTemplates.length - 1, index));
-      if (reducedMotion) {
+      if (compactMode) {
         setActiveIndex(clamped);
+        const track = compactTrackRef.current;
+        if (track) {
+          const cards = track.querySelectorAll<HTMLElement>('[data-reel-card="true"]');
+          const card = cards[clamped];
+          if (card) {
+            track.scrollTo({
+              left: Math.max(0, card.offsetLeft - (track.clientWidth - card.clientWidth) / 2),
+              behavior: 'smooth',
+            });
+          }
+        }
         return;
       }
       const el = runwayRef.current;
@@ -203,13 +284,37 @@ export default function FilmRollShowcase({
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       }
     },
-    [reelTemplates.length, reducedMotion]
+    [reelTemplates.length, compactMode]
   );
+
+  const handleCompactScroll = useCallback(() => {
+    const track = compactTrackRef.current;
+    if (!track) return;
+    const cards = Array.from(track.querySelectorAll<HTMLElement>('[data-reel-card="true"]'));
+    if (cards.length === 0) return;
+    const centerX = track.scrollLeft + track.clientWidth / 2;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    cards.forEach((card, idx) => {
+      const cardCenter = card.offsetLeft + card.clientWidth / 2;
+      const d = Math.abs(cardCenter - centerX);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    if (bestIdx !== activeIndex) {
+      setActiveIndex(bestIdx);
+    }
+  }, [activeIndex]);
 
   const activeTemplate = reelTemplates[activeIndex] || reelTemplates[0];
   const activeResolved = activeTemplate ? resolveTemplateUrl(activeTemplate) : null;
-  const framePixelWidth = Math.min(450, Math.max(268, viewportWidth * 0.31));
+  const framePixelWidth = compactMode
+    ? Math.min(340, Math.max(260, Math.round(viewportWidth * 0.84)))
+    : Math.min(450, Math.max(268, viewportWidth * 0.31));
   const iframeScale = (framePixelWidth - 20) / 1280;
+  const totalDisplay = totalCount ?? templates.length;
 
   if (!reelTemplates.length) return null;
 
@@ -218,20 +323,20 @@ export default function FilmRollShowcase({
       aria-label="Featured template film roll"
       ref={runwayRef}
       className={
-        reducedMotion
-          ? 'border-y border-[#1f1f24] bg-[#070709] py-12'
-          : 'relative h-[265vh] min-h-[1680px] border-y border-[#1f1f24] bg-[#070709]'
+        compactMode
+          ? 'border-y border-[#1f1f24] bg-[#070709] py-8 sm:py-10'
+          : 'border-y border-[#1f1f24] bg-[#070709] py-8 md:relative md:h-[265vh] md:min-h-[1680px] md:py-0'
       }
     >
       <div
         className={
-          reducedMotion
-            ? 'mx-auto max-w-[1400px] px-5 sm:px-6'
-            : 'sticky top-[60px] flex h-[calc(100vh-60px)] min-h-[560px] max-h-[820px] flex-col justify-between overflow-hidden'
+          compactMode
+            ? 'mx-auto max-w-[1400px]'
+            : 'mx-auto max-w-[1400px] md:sticky md:top-[60px] md:flex md:h-[calc(100vh-60px)] md:min-h-[560px] md:max-h-[820px] md:max-w-none md:flex-col md:justify-between md:overflow-hidden'
         }
       >
         {/* Top Film Reel Strip Header */}
-        <div className="relative z-20 mx-auto flex w-full max-w-[1400px] items-center justify-between px-5 pt-5 sm:px-6">
+        <div className="relative z-20 mx-auto flex w-full max-w-[1400px] items-center justify-between px-5 pt-2 sm:px-6 md:pt-5">
           <div className="flex items-center gap-3 text-xs text-[#a1a1aa]">
             <span className="font-mono text-[#e7b86b] tabular-nums">
               {String(activeIndex + 1).padStart(2, '0')} / {String(reelTemplates.length).padStart(2, '0')}
@@ -241,50 +346,116 @@ export default function FilmRollShowcase({
           </div>
 
           <div className="flex items-center gap-4 text-xs">
-            {!reducedMotion && (
-              <span className="hidden text-[#71717a] sm:inline">Scroll to unroll curve</span>
+            {!compactMode && (
+              <span className="hidden text-[#71717a] md:inline">Scroll to unroll curve</span>
             )}
             <button
               type="button"
               onClick={onOpenCatalog}
               className="inline-flex cursor-pointer items-center gap-1 text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]"
             >
-              <span>Skip to all {templates.length}</span>
+              <span>Skip to all {totalDisplay}</span>
               <ArrowDown className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Curved 3D Film Roll Stage */}
-        {reducedMotion ? (
-          <div className="mt-6 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4">
+        {/* Compact Horizontal Strip (CSS-shown on < md before hydration -> CLS = 0, or always when compactMode) */}
+        {(compactMode || !hasHydrated) && (
+          <div
+            ref={compactTrackRef}
+            onScroll={handleCompactScroll}
+            className={`mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+              compactMode ? '' : 'md:hidden'
+            }`}
+          >
             {reelTemplates.map((t, i) => {
+              const isActive = i === activeIndex;
+              const shouldMountLive =
+                hasHydrated && compactMode && isStageVisible && isActive && i === settledIndex && !isConstrainedNetwork;
               const res = resolveTemplateUrl(t);
               const palette = t.palette || { bg: '#131318', fg: '#f4f4f5', accent: '#e7b86b' };
+              const isLight = getLuminance(palette.bg) > 0.45;
+              const mutedFg = isLight ? 'rgba(24,24,27,0.68)' : 'rgba(244,244,245,0.68)';
+              const targetUrl = res.isAvailable ? res.previewUrl : res.githubUrl;
+              const isLoaded = loadedLiveId === t.id;
+
               return (
-                <a
-                  key={t.id || i}
-                  href={res.isAvailable ? res.previewUrl : res.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="film-frame w-[320px] shrink-0 snap-center overflow-hidden"
-                  data-active={i === activeIndex ? 'true' : 'false'}
+                <div
+                  key={t.id || t.path || i}
+                  data-reel-card="true"
+                  data-active={isActive ? 'true' : 'false'}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (isActive) {
+                      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                    } else {
+                      scrollToFrame(i);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (isActive) {
+                        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                      } else {
+                        scrollToFrame(i);
+                      }
+                    }
+                  }}
+                  className="w-[84vw] max-w-[340px] shrink-0 snap-center cursor-pointer overflow-hidden rounded-[10px] border border-[#26262f] bg-[#0b0b0e] data-[active=true]:border-[#e7b86b]/60"
                 >
                   <SprocketRail frameNumber={i + 1} label={t.role || t.category} />
-                  <div
-                    className="relative aspect-[16/10] w-full overflow-hidden p-4"
-                    style={{ background: palette.bg, color: palette.fg }}
-                  >
-                    <p className="text-sm font-semibold">{t.headline || t.name}</p>
+                  <div className="px-2.5 py-2">
+                    <div
+                      className="relative aspect-[16/10] w-full overflow-hidden rounded-[4px] border border-[#1f1f26]"
+                      style={{ background: palette.bg, color: palette.fg }}
+                    >
+                      <ApertureUnderlay
+                        template={t}
+                        resolved={res}
+                        palette={palette}
+                        isLight={isLight}
+                        mutedFg={mutedFg}
+                        isActive={isActive}
+                        isLoading={shouldMountLive && res.isAvailable && !isLoaded}
+                      />
+                      {shouldMountLive && res.isAvailable && (
+                        <iframe
+                          src={res.previewUrl}
+                          title={t.name}
+                          sandbox="allow-scripts allow-same-origin"
+                          onLoad={() => setLoadedLiveId(t.id)}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: 1280,
+                            height: 800,
+                            border: 'none',
+                            pointerEvents: 'none',
+                            transform: `scale(${iframeScale})`,
+                            transformOrigin: 'top left',
+                            background: palette.bg,
+                            opacity: isLoaded ? 1 : 0,
+                            transition: 'opacity 0.3s ease',
+                            zIndex: 2,
+                          }}
+                        />
+                      )}
+                    </div>
                   </div>
                   <SprocketRail frameNumber={i + 1} bottom />
-                </a>
+                </div>
               );
             })}
           </div>
-        ) : (
-          <div className="film-stage relative flex-1 w-full select-none">
-            {/* Subtle recessed horizon vignette */}
+        )}
+
+        {/* Desktop Curved 3D Film Roll Stage */}
+        {!compactMode && (
+          <div className="film-stage relative hidden flex-1 w-full select-none md:block">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-[#070709] to-transparent sm:w-40"
@@ -297,12 +468,14 @@ export default function FilmRollShowcase({
             <div className="film-track">
               {reelTemplates.map((t, i) => {
                 const isActive = i === activeIndex;
-                const shouldMountLive = isActive && i === settledIndex;
+                const shouldMountLive =
+                  hasHydrated && isStageVisible && isActive && i === settledIndex && !isConstrainedNetwork;
                 const resolved = resolveTemplateUrl(t);
                 const palette = t.palette || { bg: '#131318', fg: '#f4f4f5', accent: '#e7b86b' };
                 const isLight = getLuminance(palette.bg) > 0.45;
                 const mutedFg = isLight ? 'rgba(24,24,27,0.68)' : 'rgba(244,244,245,0.68)';
                 const targetUrl = resolved.isAvailable ? resolved.previewUrl : resolved.githubUrl;
+                const isLoaded = loadedLiveId === t.id;
 
                 return (
                   <div
@@ -338,43 +511,23 @@ export default function FilmRollShowcase({
                     style={{ width: framePixelWidth }}
                     className="film-frame cursor-pointer overflow-hidden"
                   >
-                    {/* Top 35mm Film Sprocket Strip */}
                     <SprocketRail frameNumber={i + 1} label={t.role || t.category} />
 
-                    {/* Film Aperture Frame */}
                     <div className="px-2.5 py-2">
                       <div
                         className="relative aspect-[16/10] w-full overflow-hidden rounded-[4px] border border-[#1f1f26]"
                         style={{ background: palette.bg, color: palette.fg }}
                       >
-                        {/* Real Palette Architectural Preview Underlay */}
-                        <div className="absolute inset-0 flex flex-col justify-between p-4 sm:p-5">
-                          <div>
-                            <div
-                              className="font-mono text-[10px] font-medium"
-                              style={{ color: palette.accent }}
-                            >
-                              {t.role || t.category}
-                            </div>
-                            <div className="mt-1.5 line-clamp-2 text-base font-semibold leading-snug sm:text-lg">
-                              {t.headline || t.name}
-                            </div>
-                          </div>
+                        <ApertureUnderlay
+                          template={t}
+                          resolved={resolved}
+                          palette={palette}
+                          isLight={isLight}
+                          mutedFg={mutedFg}
+                          isActive={isActive}
+                          isLoading={shouldMountLive && resolved.isAvailable && !isLoaded}
+                        />
 
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className="truncate font-mono" style={{ color: mutedFg }}>
-                              {resolved.displayUrlPath}
-                            </span>
-                            <span
-                              className="shrink-0 font-mono text-[10px]"
-                              style={{ color: palette.accent }}
-                            >
-                              {isActive ? 'Live preview' : 'Click to focus'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Live Rendered Site in Active Center Film Frame */}
                         {shouldMountLive && resolved.isAvailable && (
                           <iframe
                             src={resolved.previewUrl}
@@ -392,7 +545,7 @@ export default function FilmRollShowcase({
                               transform: `scale(${iframeScale})`,
                               transformOrigin: 'top left',
                               background: palette.bg,
-                              opacity: loadedLiveId === t.id ? 1 : 0,
+                              opacity: isLoaded ? 1 : 0,
                               transition: 'opacity 0.35s ease',
                               zIndex: 2,
                             }}
@@ -401,8 +554,17 @@ export default function FilmRollShowcase({
                       </div>
                     </div>
 
-                    {/* Bottom 35mm Film Sprocket Strip */}
                     <SprocketRail frameNumber={i + 1} bottom />
+
+                    {/* GPU Opacity Depth Scrim (replaces filter: brightness repaints) */}
+                    <div
+                      ref={(el) => {
+                        scrimRefs.current[i] = el;
+                      }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-20 bg-[#070709]"
+                      style={{ opacity: i === 0 ? 0 : 0.35 }}
+                    />
                   </div>
                 );
               })}
@@ -411,9 +573,8 @@ export default function FilmRollShowcase({
         )}
 
         {/* Bottom Cinema Readout & Frame Scrubber */}
-        <div className="relative z-20 border-t border-[#18181f] bg-[#09090b]/95 px-5 py-4 backdrop-blur-sm sm:px-6">
+        <div className="relative z-20 mt-4 border-t border-[#18181f] bg-[#09090b]/95 px-5 py-4 backdrop-blur-sm sm:mt-0 sm:px-6">
           <div className="mx-auto flex max-w-[1400px] flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            {/* Active Template Caption */}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2.5">
                 <span className="font-mono text-xs text-[#e7b86b] tabular-nums">
@@ -428,7 +589,6 @@ export default function FilmRollShowcase({
               </p>
             </div>
 
-            {/* Interactive Frame Scrubber */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5" role="tablist" aria-label="Film roll frames">
                 {reelTemplates.map((t, i) => (
@@ -449,7 +609,6 @@ export default function FilmRollShowcase({
               </div>
             </div>
 
-            {/* Frame Controls & Live Launch */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -483,9 +642,8 @@ export default function FilmRollShowcase({
             </div>
           </div>
 
-          {/* Continuous Thin Reel Travel Line */}
-          {!reducedMotion && (
-            <div className="mx-auto mt-3 h-[2px] max-w-[1400px] overflow-hidden rounded-full bg-[#18181f]">
+          {!compactMode && (
+            <div className="mx-auto mt-3 hidden h-[2px] max-w-[1400px] overflow-hidden rounded-full bg-[#18181f] md:block">
               <div
                 ref={progressBarRef}
                 className="h-full w-full origin-left bg-[#e7b86b]/70"
@@ -496,6 +654,80 @@ export default function FilmRollShowcase({
         </div>
       </div>
     </section>
+  );
+}
+
+function ApertureUnderlay({
+  template,
+  resolved,
+  palette,
+  isLight,
+  mutedFg,
+  isActive,
+  isLoading,
+}: {
+  template: any;
+  resolved: ReturnType<typeof resolveTemplateUrl>;
+  palette: { bg: string; fg: string; accent: string };
+  isLight: boolean;
+  mutedFg: string;
+  isActive: boolean;
+  isLoading: boolean;
+}) {
+  const barColor = isLight ? 'rgba(24,24,27,0.10)' : 'rgba(244,244,245,0.10)';
+  const cardBg = isLight ? 'rgba(24,24,27,0.06)' : 'rgba(244,244,245,0.06)';
+  const cardBorder = isLight ? 'rgba(24,24,27,0.10)' : 'rgba(244,244,245,0.10)';
+
+  return (
+    <div
+      className={`absolute inset-0 flex flex-col justify-between p-4 sm:p-5 ${
+        isLoading ? (isLight ? 'pb-shimmer pb-shimmer-light' : 'pb-shimmer') : ''
+      }`}
+    >
+      {/* Structured Skeleton Header */}
+      <div>
+        <div className="mb-2.5 flex items-center justify-between gap-2 opacity-70" aria-hidden="true">
+          <div className="h-1.5 w-14 rounded-full" style={{ background: palette.accent }} />
+          <div className="flex gap-1.5">
+            <span className="h-1.5 w-6 rounded-full" style={{ background: barColor }} />
+            <span className="h-1.5 w-6 rounded-full" style={{ background: barColor }} />
+          </div>
+        </div>
+        <div
+          className="font-mono text-[10px] font-medium"
+          style={{ color: palette.accent }}
+        >
+          {template.role || template.category}
+        </div>
+        <div className="mt-1 line-clamp-2 text-base font-semibold leading-snug sm:text-lg">
+          {template.headline || template.name}
+        </div>
+      </div>
+
+      {/* Structural Split Mock Columns matching typical hero proportions */}
+      <div className="grid grid-cols-3 gap-2 opacity-80" aria-hidden="true">
+        <div
+          className="col-span-2 h-10 rounded"
+          style={{ background: cardBg, border: `1px solid ${cardBorder}` }}
+        />
+        <div
+          className="col-span-1 h-10 rounded"
+          style={{ background: cardBg, border: `1px solid ${cardBorder}` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="truncate font-mono" style={{ color: mutedFg }}>
+          {isLoading ? 'Streaming live preview...' : resolved.displayUrlPath}
+        </span>
+        <span
+          className="shrink-0 font-mono text-[10px]"
+          style={{ color: palette.accent }}
+        >
+          {isLoading ? 'Loading' : isActive ? 'Live preview' : 'Click to focus'}
+        </span>
+      </div>
+    </div>
   );
 }
 

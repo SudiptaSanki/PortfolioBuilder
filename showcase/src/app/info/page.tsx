@@ -5,11 +5,9 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
-import templates from '@/data/templates.json';
+import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
 import loadBalancerStatus from '@/data/load-balancer-status.json';
-
-type Template = (typeof templates)[number];
 
 const PLATFORM_LABELS: Record<string, string> = {
   'github-pages': 'GitHub Pages',
@@ -40,46 +38,22 @@ export default function InfoPage() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   const analysis = useMemo(() => {
-    const genreMap: Record<string, Record<string, number>> = {};
-    const stackMap: Record<string, number> = {};
-    const platformMap: Record<string, number> = {};
-    const stackPlatformMap: Record<string, number> = {};
-
-    templates.forEach((t: Template) => {
-      const parts = t.path.split('/');
-      const stack = (t as any).framework || (parts[0] === 'templates' ? parts[2] : parts[1]) || 'unknown';
-      const platform = (t as any).deployment?.provider || (t as any).platform || 'unknown';
-      const genre = t.category || parts[3] || 'unknown';
-
-      if (!genreMap[genre]) genreMap[genre] = {};
-      genreMap[genre][stack] = (genreMap[genre][stack] || 0) + 1;
-
-      stackMap[stack] = (stackMap[stack] || 0) + 1;
-      platformMap[platform] = (platformMap[platform] || 0) + 1;
-
-      const key = `${stack}/${platform}`;
-      stackPlatformMap[key] = (stackPlatformMap[key] || 0) + 1;
+    const genreRows = [...catalogStats.genreRows].sort((a, b) => {
+      const av = (a as any)[sortCol];
+      const bv = (b as any)[sortCol];
+      if (typeof av === 'string') {
+        return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+      }
+      return sortDir === 'asc' ? av - bv : bv - av;
     });
 
-    const genreRows = Object.entries(genreMap)
-      .map(([genre, stacks]) => ({
-        genre,
-        html: stacks.html || 0,
-        react: stacks.react || 0,
-        vue: stacks.vue || 0,
-        nextjs: stacks.nextjs || 0,
-        total: Object.values(stacks).reduce((a, b) => a + b, 0),
-      }))
-      .sort((a, b) => {
-        const av = (a as any)[sortCol];
-        const bv = (b as any)[sortCol];
-        if (typeof av === 'string') {
-          return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
-        }
-        return sortDir === 'asc' ? av - bv : bv - av;
-      });
-
-    return { genreRows, stackMap, platformMap, stackPlatformMap, total: templates.length };
+    return {
+      genreRows,
+      stackMap: catalogStats.stackMap,
+      platformMap: catalogStats.platformMap as Record<string, number>,
+      stackPlatformMap: catalogStats.stackPlatformMap as Record<string, number>,
+      total: catalogStats.templateCount,
+    };
   }, [sortCol, sortDir]);
 
   const handleSort = (col: string) => {
@@ -106,7 +80,7 @@ export default function InfoPage() {
             </h1>
             <p className="mt-2 max-w-[66ch] text-sm text-[#a1a1aa]">
               Live inventory and weighted multi-provider shard telemetry compiled directly from{' '}
-              <code className="font-mono text-[#e4e4e7]">templates.json</code>,{' '}
+              <code className="font-mono text-[#e4e4e7]">catalog-stats.json</code>,{' '}
               <code className="font-mono text-[#e4e4e7]">components-meta.json</code>, and{' '}
               <code className="font-mono text-[#e4e4e7]">load-balancer-status.json</code>.
             </p>

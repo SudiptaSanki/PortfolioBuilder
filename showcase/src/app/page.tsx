@@ -4,12 +4,13 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowUpRight, Layers, Palette, Search, Shapes, Star } from 'lucide-react';
-import templates from '@/data/templates.json';
+import catalogStats from '@/data/catalog-stats.json';
+import featuredTemplates from '@/data/featured-templates.json';
 import componentsMeta from '@/data/components-meta.json';
 import SiteHeader from '@/components/SiteHeader';
 import FilmRollShowcase from '@/components/FilmRollShowcase';
 import { useAuth } from '@/context/AuthContext';
-import { db } from '@/lib/firebase';
+import { getFirebaseDb } from '@/lib/firebase';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
 
 const ALL_CATEGORIES = [
@@ -94,7 +95,54 @@ const CATEGORY_DOT_COLORS: Record<string, string> = {
   gaming: '#e879f9',
 };
 
-type Template = (typeof templates)[number];
+export interface CatalogTemplate {
+  id: string;
+  name: string;
+  role?: string;
+  roleSlug?: string;
+  category: string;
+  subCategory?: string;
+  subCategoryLabel?: string;
+  aliases?: string[];
+  stack: string;
+  libraries?: string[];
+  theme?: string;
+  tags?: string[];
+  path: string;
+  headline?: string;
+  palette?: { bg: string; fg: string; accent: string };
+  description?: string;
+  platform?: string;
+  framework?: string;
+  rendering?: string;
+  profession?: string;
+  deployment?: Record<string, any>;
+  contributor?: Record<string, any>;
+  source?: { repository?: string };
+}
+
+let fullCatalogPromise: Promise<CatalogTemplate[]> | null = null;
+let loadedFullCatalog: CatalogTemplate[] | null = null;
+
+function fetchFullCatalog(): Promise<CatalogTemplate[]> {
+  if (loadedFullCatalog) return Promise.resolve(loadedFullCatalog);
+  if (!fullCatalogPromise) {
+    fullCatalogPromise = fetch('/data/templates-catalog.json')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<CatalogTemplate[]>;
+      })
+      .then((items) => {
+        loadedFullCatalog = items;
+        return items;
+      })
+      .catch((err) => {
+        fullCatalogPromise = null;
+        throw err;
+      });
+  }
+  return fullCatalogPromise;
+}
 
 function getLuminance(hex: string): number {
   const m = (hex || '').trim().match(/^#([0-9a-f]{6})$/i);
@@ -106,10 +154,18 @@ function getLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+interface PreviewQueueConfig {
+  maxMounted: number;
+  maxHeavy3d: number;
+  stepDelayMs: number;
+  evictOffscreenImmediately: boolean;
+  manualOnly: boolean;
+}
+
 /**
- * Sequential Live Preview Queue (concurrency = 1)
+ * Adaptive Sequential Live Preview Queue (concurrency = 1)
  * Streams visible template iframes one by one as the user scrolls,
- * pacing requests with a short cooldown and capping mounted WebGL contexts.
+ * adapting active memory caps and off-screen eviction to hardware and network capability.
  */
 class LivePreviewQueue {
   private queue: string[] = [];
@@ -122,10 +178,29 @@ class LivePreviewQueue {
   private safetyTimer: ReturnType<typeof setTimeout> | null = null;
   private pacingTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private readonly MAX_MOUNTED = 12;
-  private readonly MAX_HEAVY_3D = 6;
-  private readonly STEP_DELAY_MS = 280;
-  private readonly LOAD_TIMEOUT_MS = 5000;
+  private maxMounted = 8;
+  private maxHeavy3d = 3;
+  private stepDelayMs = 320;
+  private evictOffscreenImmediately = false;
+  private manualOnly = false;
+  private readonly loadTimeoutMs = 5000;
+
+  configure(cfg: PreviewQueueConfig) {
+    this.maxMounted = cfg.maxMounted;
+    this.maxHeavy3d = cfg.maxHeavy3d;
+    this.stepDelayMs = cfg.stepDelayMs;
+    this.evictOffscreenImmediately = cfg.evictOffscreenImmediately;
+    this.manualOnly = cfg.manualOnly;
+
+    if (this.evictOffscreenImmediately) {
+      for (const id of [...this.mountedIds]) {
+        if (!this.visibleIds.has(id) && id !== this.activeLoadingId) {
+          this.removeMounted(id);
+        }
+      }
+    }
+    this.notifyAll();
+  }
 
   subscribe(id: string, fn: () => void): () => void {
     this.listeners.set(id, fn);
@@ -153,10 +228,12 @@ class LivePreviewQueue {
     };
   }
 
-  setVisible(id: string, visible: boolean, is3d = false, priority = false) {
+  setVisible(id: string, visible: boolean, is3d = false, priority = false, forceManual = false) {
     this.heavy3dMap.set(id, is3d);
     if (visible) {
       this.visibleIds.add(id);
+      if (this.manualOnly && !forceManual) return;
+
       if (this.activeLoadingId === id || this.mountedIds.includes(id)) {
         if (this.mountedIds.includes(id)) {
           this.mountedIds = [...this.mountedIds.filter((x) => x !== id), id];
@@ -177,11 +254,24 @@ class LivePreviewQueue {
         this.queue = this.queue.filter((x) => x !== id);
         this.notify(id);
       }
+      if (this.evictOffscreenImmediately) {
+        if (this.activeLoadingId === id) {
+          if (this.safetyTimer) {
+            clearTimeout(this.safetyTimer);
+            this.safetyTimer = null;
+          }
+          this.activeLoadingId = null;
+          this.removeMounted(id);
+          this.pump();
+        } else if (this.mountedIds.includes(id)) {
+          this.removeMounted(id);
+        }
+      }
     }
   }
 
-  prioritize(id: string, is3d = false) {
-    this.setVisible(id, true, is3d, true);
+  prioritize(id: string, is3d = false, forceManual = false) {
+    this.setVisible(id, true, is3d, true, forceManual);
   }
 
   private evictIfNeeded(incomingId: string) {
@@ -189,7 +279,7 @@ class LivePreviewQueue {
 
     if (incomingIs3d) {
       let current3d = this.mountedIds.filter((x) => this.heavy3dMap.get(x));
-      while (current3d.length >= this.MAX_HEAVY_3D) {
+      while (current3d.length >= this.maxHeavy3d) {
         const victim = current3d.find((x) => !this.visibleIds.has(x)) || current3d[0];
         if (!victim) break;
         this.removeMounted(victim);
@@ -197,7 +287,7 @@ class LivePreviewQueue {
       }
     }
 
-    while (this.mountedIds.length >= this.MAX_MOUNTED) {
+    while (this.mountedIds.length >= this.maxMounted) {
       const victim = this.mountedIds.find((x) => !this.visibleIds.has(x)) || this.mountedIds[0];
       if (!victim) break;
       this.removeMounted(victim);
@@ -228,7 +318,7 @@ class LivePreviewQueue {
 
     this.safetyTimer = setTimeout(() => {
       this.finishCurrent(nextId, false);
-    }, this.LOAD_TIMEOUT_MS);
+    }, this.loadTimeoutMs);
   }
 
   markLoaded(id: string) {
@@ -255,7 +345,7 @@ class LivePreviewQueue {
         this.pacingTimer = null;
         this.pump();
       },
-      cleanLoad ? this.STEP_DELAY_MS : 120
+      cleanLoad ? this.stepDelayMs : 120
     );
   }
 
@@ -278,7 +368,123 @@ const previewQueue = new LivePreviewQueue();
 export default function Home() {
   const { user } = useAuth();
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [catalog, setCatalog] = useState<CatalogTemplate[]>(
+    () => (loadedFullCatalog || featuredTemplates) as CatalogTemplate[]
+  );
+  const [catalogStatus, setCatalogStatus] = useState<'featured' | 'loading' | 'ready' | 'error'>(
+    () => (loadedFullCatalog ? 'ready' : 'featured')
+  );
+  const [manualMode, setManualMode] = useState(false);
+
   const catalogRef = useRef<HTMLElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const initialBatchSizeRef = useRef(18);
+
+  const [query, setQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeRole, setActiveRole] = useState('All roles');
+  const [activeStyle, setActiveStyle] = useState('all');
+  const [activeStack, setActiveStack] = useState('All stacks');
+  const [activeStructure, setActiveStructure] = useState('All structures');
+  const [activeCollection, setActiveCollection] = useState('All collections');
+  const [sortBy, setSortBy] = useState('Featured');
+  const [displayCount, setDisplayCount] = useState(18);
+
+  const ensureFullCatalog = useCallback(() => {
+    if (loadedFullCatalog) {
+      setCatalog(loadedFullCatalog);
+      setCatalogStatus('ready');
+      return;
+    }
+    setCatalogStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'));
+    fetchFullCatalog()
+      .then((items) => {
+        setCatalog(items);
+        setCatalogStatus('ready');
+      })
+      .catch(() => {
+        setCatalogStatus('error');
+      });
+  }, []);
+
+  // Configure adaptive queue caps & defer full 834-template JSON until idle after hydration
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const rafCfg = requestAnimationFrame(() => {
+      const vw = window.innerWidth;
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      const cores = navigator.hardwareConcurrency || 4;
+      const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4;
+      const conn = (navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }).connection;
+
+      const isConstrainedNet = Boolean(
+        conn?.saveData ||
+          conn?.effectiveType === 'slow-2g' ||
+          conn?.effectiveType === '2g' ||
+          conn?.effectiveType === '3g'
+      );
+      const isLowEndDevice = vw < 768 || coarse || cores <= 4 || memory <= 4;
+
+      if (isConstrainedNet) {
+        previewQueue.configure({
+          maxMounted: 1,
+          maxHeavy3d: 0,
+          stepDelayMs: 600,
+          evictOffscreenImmediately: true,
+          manualOnly: true,
+        });
+        initialBatchSizeRef.current = 12;
+        setDisplayCount((prev) => Math.min(prev, 12));
+        setManualMode(true);
+      } else if (isLowEndDevice) {
+        previewQueue.configure({
+          maxMounted: 2,
+          maxHeavy3d: 1,
+          stepDelayMs: 550,
+          evictOffscreenImmediately: true,
+          manualOnly: false,
+        });
+        initialBatchSizeRef.current = 12;
+        setDisplayCount((prev) => Math.min(prev, 12));
+      } else {
+        previewQueue.configure({
+          maxMounted: 8,
+          maxHeavy3d: 3,
+          stepDelayMs: 320,
+          evictOffscreenImmediately: false,
+          manualOnly: false,
+        });
+        initialBatchSizeRef.current = 18;
+      }
+    });
+
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    let idleHandle: number | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof w.requestIdleCallback === 'function') {
+      idleHandle = w.requestIdleCallback(() => ensureFullCatalog(), { timeout: 1400 });
+    } else {
+      fallbackTimer = setTimeout(() => ensureFullCatalog(), 350);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafCfg);
+      if (idleHandle !== undefined && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleHandle);
+      }
+      if (fallbackTimer !== undefined) {
+        clearTimeout(fallbackTimer);
+      }
+    };
+  }, [ensureFullCatalog]);
 
   useEffect(() => {
     let cancelled = false;
@@ -293,23 +499,25 @@ export default function Home() {
     }
 
     if (user) {
-      import('firebase/firestore').then(({ collection, getDocs, doc, setDoc }) => {
-        getDocs(collection(db, 'users', user.uid, 'favorites')).then((snap) => {
-          if (cancelled) return;
-          const firestoreFavs = snap.docs.map((d) => d.id);
-          const merged = Array.from(new Set([...localFavs, ...firestoreFavs]));
-          setFavorites(merged);
-          localStorage.setItem('foliohub_favorites', JSON.stringify(merged));
+      Promise.all([getFirebaseDb(), import('firebase/firestore')]).then(
+        ([db, { collection, getDocs, doc, setDoc }]) => {
+          getDocs(collection(db, 'users', user.uid, 'favorites')).then((snap) => {
+            if (cancelled) return;
+            const firestoreFavs = snap.docs.map((d) => d.id);
+            const merged = Array.from(new Set([...localFavs, ...firestoreFavs]));
+            setFavorites(merged);
+            localStorage.setItem('foliohub_favorites', JSON.stringify(merged));
 
-          localFavs.forEach((fav) => {
-            if (!firestoreFavs.includes(fav)) {
-              setDoc(doc(db, 'users', user.uid, 'favorites', fav), {
-                timestamp: new Date().toISOString(),
-              });
-            }
+            localFavs.forEach((fav) => {
+              if (!firestoreFavs.includes(fav)) {
+                setDoc(doc(db, 'users', user.uid, 'favorites', fav), {
+                  timestamp: new Date().toISOString(),
+                });
+              }
+            });
           });
-        });
-      });
+        }
+      );
     } else if (localFavs.length > 0) {
       Promise.resolve().then(() => {
         if (!cancelled) setFavorites(localFavs);
@@ -329,18 +537,20 @@ export default function Home() {
         localStorage.setItem('foliohub_favorites', JSON.stringify(newFavs));
 
         if (user) {
-          import('firebase/firestore').then(({ doc, setDoc, deleteDoc }) => {
-            const docRef = doc(db, 'users', user.uid, 'favorites', templateName);
-            if (isFav) {
-              deleteDoc(docRef);
-            } else {
-              setDoc(docRef, {
-                name: templateName,
-                path: templatePath,
-                timestamp: new Date().toISOString(),
-              });
+          Promise.all([getFirebaseDb(), import('firebase/firestore')]).then(
+            ([db, { doc, setDoc, deleteDoc }]) => {
+              const docRef = doc(db, 'users', user.uid, 'favorites', templateName);
+              if (isFav) {
+                deleteDoc(docRef);
+              } else {
+                setDoc(docRef, {
+                  name: templateName,
+                  path: templatePath,
+                  timestamp: new Date().toISOString(),
+                });
+              }
             }
-          });
+          );
         }
         return newFavs;
       });
@@ -348,87 +558,86 @@ export default function Home() {
     [user]
   );
 
-  const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('All');
-  const [activeRole, setActiveRole] = useState('All roles');
-  const [activeStyle, setActiveStyle] = useState('all');
-  const [activeStack, setActiveStack] = useState('All stacks');
-  const [activeStructure, setActiveStructure] = useState('All structures');
-  const [activeCollection, setActiveCollection] = useState('All collections');
-  const [sortBy, setSortBy] = useState('Featured');
-  const [displayCount, setDisplayCount] = useState(24);
-
   const resetPagination = useCallback(() => {
-    setDisplayCount(24);
+    setDisplayCount(initialBatchSizeRef.current);
     previewQueue.resetAll();
   }, []);
 
   const handleCategoryChange = useCallback(
     (cat: string) => {
+      ensureFullCatalog();
       setActiveCategory(cat);
       setActiveRole('All roles');
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleQueryChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setQuery(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleRoleChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setActiveRole(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleStyleChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setActiveStyle(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleCollectionChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setActiveCollection(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleStackChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setActiveStack(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleStructureChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setActiveStructure(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const handleSortChange = useCallback(
     (value: string) => {
+      ensureFullCatalog();
       setSortBy(value);
       resetPagination();
     },
-    [resetPagination]
+    [ensureFullCatalog, resetPagination]
   );
 
   const scrollToCatalog = useCallback(() => {
+    ensureFullCatalog();
     const el = catalogRef.current;
     if (!el) return;
     if (typeof window !== 'undefined' && window.__pbLenis) {
@@ -436,30 +645,22 @@ export default function Home() {
     } else {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, []);
+  }, [ensureFullCatalog]);
 
   const openExternalUrl = useCallback((url: string) => {
     if (typeof window === 'undefined' || !url) return;
     window.open(url, '_blank', 'noopener,noreferrer');
   }, []);
 
-  const industryCount = useMemo(
-    () => new Set(templates.map((t) => t.category)).size,
-    []
-  );
-
   const visibleCategories = useMemo(() => {
-    const present = new Set(templates.map((t) => t.category));
+    const present = new Set(catalogStats.categories);
     return ALL_CATEGORIES.filter(
       (cat) => cat === 'All' || cat === 'saved' || present.has(cat)
     );
   }, []);
 
   const visibleCollections = useMemo(() => {
-    const presentTags = new Set<string>();
-    for (const t of templates) {
-      for (const tag of t.tags || []) presentTags.add(tag);
-    }
+    const presentTags = new Set(catalogStats.presentTags);
     return COLLECTION_FILTERS.filter((col) => {
       if (col === 'All collections') return true;
       const required = COLLECTION_TAG_MAP[col] || [];
@@ -469,19 +670,19 @@ export default function Home() {
 
   const roleOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const t of templates) {
+    for (const t of catalog) {
       if (activeCategory !== 'All' && activeCategory !== 'saved' && t.category !== activeCategory) {
         continue;
       }
-      const r = t.role || (t as any).roleSlug || '';
+      const r = t.role || t.roleSlug || '';
       if (r) counts.set(r, (counts.get(r) || 0) + 1);
     }
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [activeCategory]);
+  }, [catalog, activeCategory]);
 
-  const filtered = useMemo<Template[]>(() => {
+  const filtered = useMemo<CatalogTemplate[]>(() => {
     const q = query.toLowerCase().trim();
-    const list = templates.filter((t) => {
+    const list = catalog.filter((t) => {
       if (activeCategory === 'saved') {
         if (!favorites.includes(t.name)) return false;
       } else if (activeCategory !== 'All' && t.category !== activeCategory) {
@@ -507,16 +708,16 @@ export default function Home() {
         (activeStructure === 'Single-page' && tags.includes('single-page')) ||
         (activeStructure === 'Multi-page' && tags.includes('multi-page'));
 
-      const aliases = ((t as any).aliases || []) as string[];
-      const libs = ((t as any).libraries || []) as string[];
+      const aliases = t.aliases || [];
+      const libs = t.libraries || [];
       const matchesQuery =
         !q ||
         (t.name || '').toLowerCase().includes(q) ||
-        (t.role || (t as any).profession || '').toLowerCase().includes(q) ||
-        ((t as any).roleSlug || '').toLowerCase().includes(q) ||
-        ((t as any).subCategory || '').toLowerCase().includes(q) ||
-        ((t as any).subCategoryLabel || '').toLowerCase().includes(q) ||
-        ((t as any).headline || '').toLowerCase().includes(q) ||
+        (t.role || t.profession || '').toLowerCase().includes(q) ||
+        (t.roleSlug || '').toLowerCase().includes(q) ||
+        (t.subCategory || '').toLowerCase().includes(q) ||
+        (t.subCategoryLabel || '').toLowerCase().includes(q) ||
+        (t.headline || '').toLowerCase().includes(q) ||
         (t.theme || '').toLowerCase().includes(q) ||
         (t.description || '').toLowerCase().includes(q) ||
         libs.some((l) => l.toLowerCase().includes(q)) ||
@@ -562,6 +763,7 @@ export default function Home() {
     }
     return sorted;
   }, [
+    catalog,
     query,
     activeCategory,
     activeRole,
@@ -572,6 +774,24 @@ export default function Home() {
     sortBy,
     favorites,
   ]);
+
+  // Clean IntersectionObserver for infinite scroll without observer leaks
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    if (displayCount >= filtered.length && catalogStatus === 'ready') return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        ensureFullCatalog();
+        setDisplayCount((prev) => prev + initialBatchSizeRef.current);
+      },
+      { rootMargin: '240px 0px', threshold: 0.05 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [displayCount, filtered.length, catalogStatus, ensureFullCatalog]);
 
   const resetAllFilters = useCallback(() => {
     setQuery('');
@@ -594,6 +814,8 @@ export default function Home() {
     activeStack !== 'All stacks' ||
     activeStructure !== 'All structures';
 
+  const displayedTotalCount = hasActiveFilters ? filtered.length : catalogStats.templateCount;
+
   return (
     <div className="min-h-screen bg-[#09090b] text-[#f4f4f5]">
       <SiteHeader />
@@ -605,9 +827,10 @@ export default function Home() {
             Open-source portfolio templates and live UI components.
           </h1>
           <p className="mt-5 max-w-[60ch] text-base leading-relaxed text-[#a1a1aa] sm:text-lg">
-            Browse {templates.length} deployed portfolio sites across {industryCount} industries
-            alongside {componentsMeta.totalPieces.toLocaleString('en-US')} copyable CSS and
-            JavaScript components. Preview every template live, inspect the source, and deploy for free.
+            Browse {catalogStats.templateCount} deployed portfolio sites across{' '}
+            {catalogStats.industryCount} industries alongside{' '}
+            {componentsMeta.totalPieces.toLocaleString('en-US')} copyable CSS and JavaScript
+            components. Preview every template live, inspect the source, and deploy for free.
           </p>
 
           {/* Max 2 Concrete Verb + Object Actions */}
@@ -635,13 +858,13 @@ export default function Home() {
           <div>
             <dt className="text-xs text-[#71717a]">Deployed portfolios</dt>
             <dd className="mt-1 font-mono text-2xl font-semibold text-[#f4f4f5] tabular-nums">
-              {templates.length}
+              {catalogStats.templateCount}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-[#71717a]">Industries covered</dt>
             <dd className="mt-1 font-mono text-2xl font-semibold text-[#f4f4f5] tabular-nums">
-              {industryCount}
+              {catalogStats.industryCount}
             </dd>
           </div>
           <div>
@@ -660,7 +883,11 @@ export default function Home() {
       </section>
 
       {/* Curved 35mm Film-Roll Opening Showcase */}
-      <FilmRollShowcase templates={templates} onOpenCatalog={scrollToCatalog} />
+      <FilmRollShowcase
+        templates={featuredTemplates}
+        totalCount={catalogStats.templateCount}
+        onOpenCatalog={scrollToCatalog}
+      />
 
       {/* Components Workbench Bridge */}
       <section className="mx-auto max-w-[1400px] px-5 py-14 sm:px-6">
@@ -717,7 +944,9 @@ export default function Home() {
               Portfolio catalog
             </h2>
             <p className="mt-1.5 text-sm text-[#a1a1aa]">
-              Visible cards stream their live deployed sites one by one as you scroll. Click any card to open it.
+              {manualMode
+                ? 'Low-bandwidth mode active. Tap Preview live on any card or click a card to open it.'
+                : 'Visible cards stream their live deployed sites one by one as you scroll. Click any card to open it.'}
             </p>
           </div>
 
@@ -730,6 +959,7 @@ export default function Home() {
             <input
               type="text"
               value={query}
+              onFocus={ensureFullCatalog}
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder="Search profession, role, style, or library..."
               className="w-full rounded-lg border border-[#1f1f24] bg-[#111114] py-2.5 pl-10 pr-4 text-sm text-[#f4f4f5] placeholder-[#71717a] outline-none transition-colors focus:border-[#52525b]"
@@ -793,6 +1023,7 @@ export default function Home() {
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={activeRole}
+              onFocus={ensureFullCatalog}
               onChange={(e) => handleRoleChange(e.target.value)}
               aria-label="Filter by role"
               className="max-w-[210px] cursor-pointer rounded-lg border border-[#1f1f24] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-[#52525b]"
@@ -854,31 +1085,45 @@ export default function Home() {
         {/* Results Count */}
         <div className="flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-[#a1a1aa]">
           <span className="font-mono tabular-nums">
-            Showing {filtered.length} of {templates.length} templates
+            Showing {Math.min(displayCount, displayedTotalCount)} of {displayedTotalCount}{' '}
+            {hasActiveFilters ? `matching (${catalogStats.templateCount} total)` : 'templates'}
           </span>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="cursor-pointer text-[#f4f4f5] underline decoration-[#3f3f48] underline-offset-4 hover:decoration-[#f4f4f5]"
-            >
-              Reset filters
-            </button>
-          )}
+          <div className="flex items-center gap-4">
+            {catalogStatus === 'loading' && (
+              <span className="font-mono text-[#71717a]">Syncing full index...</span>
+            )}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="cursor-pointer text-[#f4f4f5] underline decoration-[#3f3f48] underline-offset-4 hover:decoration-[#f4f4f5]"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Template Grid */}
         {filtered.length === 0 ? (
-          <div className="rounded-xl border border-[#1f1f24] bg-[#111114] py-20 text-center">
-            <p className="text-sm text-[#a1a1aa]">No templates match the active filters.</p>
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="mt-4 cursor-pointer rounded-lg border border-[#27272f] bg-[#17171c] px-4 py-2 text-xs font-medium text-[#f4f4f5] hover:border-[#3f3f4a]"
-            >
-              Clear filters
-            </button>
-          </div>
+          hasActiveFilters && catalogStatus !== 'ready' && catalogStatus !== 'error' ? (
+            <div className="pb-shimmer rounded-xl border border-[#1f1f24] bg-[#111114] px-6 py-16 text-center">
+              <p className="text-sm text-[#a1a1aa]">
+                Searching all {catalogStats.templateCount} templates...
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[#1f1f24] bg-[#111114] py-20 text-center">
+              <p className="text-sm text-[#a1a1aa]">No templates match the active filters.</p>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="mt-4 cursor-pointer rounded-lg border border-[#27272f] bg-[#17171c] px-4 py-2 text-xs font-medium text-[#f4f4f5] hover:border-[#3f3f4a]"
+              >
+                Clear filters
+              </button>
+            </div>
+          )
         ) : (
           <>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -886,6 +1131,7 @@ export default function Home() {
                 <TemplateCard
                   key={t.path || t.id || t.name}
                   template={t}
+                  manualMode={manualMode}
                   onOpenUrl={openExternalUrl}
                   onTagClick={(tag) => handleQueryChange(tag)}
                   isFavorite={favorites.includes(t.name)}
@@ -894,26 +1140,18 @@ export default function Home() {
               ))}
             </div>
 
-            {displayCount < filtered.length && (
-              <div
-                className="py-12 text-center"
-                ref={(node) => {
-                  if (!node) return;
-                  const observer = new IntersectionObserver(
-                    (entries) => {
-                      if (entries[0].isIntersecting) {
-                        setDisplayCount((prev) => Math.min(prev + 24, filtered.length));
-                        observer.disconnect();
-                      }
-                    },
-                    { threshold: 0.1 }
-                  );
-                  observer.observe(node);
-                }}
-              >
-                <span className="font-mono text-xs text-[#71717a]">
-                  Loading more templates...
-                </span>
+            {(displayCount < filtered.length || catalogStatus !== 'ready') && (
+              <div ref={loadMoreRef} className="flex flex-col items-center gap-3 py-12 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    ensureFullCatalog();
+                    setDisplayCount((prev) => prev + initialBatchSizeRef.current);
+                  }}
+                  className="cursor-pointer rounded-lg border border-[#27272f] bg-[#111114] px-4 py-2 font-mono text-xs text-[#d4d4d8] transition-colors hover:border-[#3f3f4a] hover:bg-[#17171c]"
+                >
+                  Load more templates
+                </button>
               </div>
             )}
           </>
@@ -924,7 +1162,7 @@ export default function Home() {
       <footer className="border-t border-[#1f1f24] py-10">
         <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-4 px-5 text-xs text-[#71717a] sm:flex-row sm:px-6">
           <p>
-            Portfolio Builder hosts {templates.length} open-source portfolio templates and{' '}
+            Portfolio Builder hosts {catalogStats.templateCount} open-source portfolio templates and{' '}
             {componentsMeta.totalPieces.toLocaleString('en-US')} UI components.
           </p>
           <div className="flex items-center gap-5">
@@ -959,12 +1197,14 @@ export default function Home() {
 
 function TemplateCard({
   template,
+  manualMode,
   onOpenUrl,
   onTagClick,
   isFavorite,
   toggleFavorite,
 }: {
-  template: Template;
+  template: CatalogTemplate;
+  manualMode: boolean;
   onOpenUrl: (url: string) => void;
   onTagClick: (tag: string) => void;
   isFavorite: boolean;
@@ -1032,7 +1272,7 @@ function TemplateCard({
   }, []);
 
   const qState = previewQueue.getState(cardId);
-  const palette = (template as any).palette || {
+  const palette = template.palette || {
     bg: '#131318',
     fg: '#f4f4f5',
     accent: CATEGORY_DOT_COLORS[template.category] || '#e7b86b',
@@ -1041,8 +1281,10 @@ function TemplateCard({
   const mutedFg = isLight ? 'rgba(24,24,27,0.68)' : 'rgba(244,244,245,0.68)';
   const subtleSurface = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.07)';
   const subtleBorder = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
-  const headline = (template as any).headline || template.name;
+  const navBarTint = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)';
+  const headline = template.headline || template.name;
   const dotColor = CATEGORY_DOT_COLORS[template.category] || '#a1a1aa';
+  const isActivelyLoading = qState.loading && !qState.loaded;
 
   const displayTags = useMemo(() => {
     const priority = tags.filter((t) =>
@@ -1058,7 +1300,7 @@ function TemplateCard({
     <article
       onMouseEnter={() => {
         setHovered(true);
-        if (canStreamIframe) previewQueue.prioritize(cardId, is3d);
+        if (canStreamIframe && !manualMode) previewQueue.prioritize(cardId, is3d);
       }}
       onMouseLeave={() => setHovered(false)}
       onClick={() => onOpenUrl(targetLink)}
@@ -1095,10 +1337,12 @@ function TemplateCard({
       {/* Live 16:9 Scaled Viewport */}
       <div
         ref={previewRef}
-        className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#1f1f24]"
+        className={`relative aspect-[16/9] w-full overflow-hidden border-b border-[#1f1f24] ${
+          isActivelyLoading ? (isLight ? 'pb-shimmer pb-shimmer-light' : 'pb-shimmer') : ''
+        }`}
         style={{ background: palette.bg, color: palette.fg }}
       >
-        {/* Instant Architectural Preview Underlay */}
+        {/* Instant Architectural Skeleton Underlay */}
         <div
           className="absolute inset-0 flex flex-col justify-between p-4"
           style={{
@@ -1106,6 +1350,13 @@ function TemplateCard({
           }}
         >
           <div>
+            <div className="mb-2 flex items-center justify-between opacity-75" aria-hidden="true">
+              <span className="h-1.5 w-12 rounded-full" style={{ background: palette.accent }} />
+              <div className="flex gap-1.5">
+                <span className="h-1.5 w-5 rounded-full" style={{ background: navBarTint }} />
+                <span className="h-1.5 w-5 rounded-full" style={{ background: navBarTint }} />
+              </div>
+            </div>
             <span
               className="block font-mono text-[10px] font-medium"
               style={{ color: palette.accent }}
@@ -1117,7 +1368,7 @@ function TemplateCard({
             </div>
           </div>
 
-          <div className="flex gap-2 opacity-65">
+          <div className="flex gap-2 opacity-65" aria-hidden="true">
             <div
               className="h-9 flex-[2] rounded"
               style={{ background: subtleSurface, border: `1px solid ${subtleBorder}` }}
@@ -1134,19 +1385,35 @@ function TemplateCard({
                 ? 'Source code only'
                 : !embeddable
                   ? 'External live site · click to open'
-                  : qState.loading
+                  : isActivelyLoading
                     ? 'Loading live preview...'
                     : qState.queued
                       ? 'Queued...'
-                      : 'Scroll to preview live'}
+                      : manualMode
+                        ? 'Data saver mode'
+                        : 'Scroll to preview live'}
             </span>
-            <span style={{ color: palette.accent }}>
-              {!embeddable && isAvailable ? 'External ↗' : '1280×720'}
-            </span>
+            {manualMode && canStreamIframe && !qState.mounted && !qState.queued ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  previewQueue.prioritize(cardId, is3d, true);
+                }}
+                className="cursor-pointer rounded px-1.5 py-0.5 font-mono text-[10px] font-medium underline underline-offset-2"
+                style={{ color: palette.accent }}
+              >
+                Preview live
+              </button>
+            ) : (
+              <span style={{ color: palette.accent }}>
+                {!embeddable && isAvailable ? 'External ↗' : '1280×720'}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Sequential 1-by-1 Live Rendered Site (skipped cleanly when external host forbids framing) */}
+        {/* Sequential 1-by-1 Live Rendered Site */}
         {qState.mounted && canStreamIframe && (
           <iframe
             src={previewUrl}
@@ -1198,7 +1465,7 @@ function TemplateCard({
               {template.name}
             </h3>
             <p className="mt-0.5 truncate text-xs text-[#a1a1aa]">
-              {template.role || (template as any).profession} · {template.theme || 'Editorial Theme'}
+              {template.role || template.profession} · {template.theme || 'Editorial Theme'}
             </p>
           </div>
           <button

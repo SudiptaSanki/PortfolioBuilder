@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -48,7 +48,28 @@ export default function ComponentsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [catQuery, setCatQuery] = useState('');
   const [frameReady, setFrameReady] = useState(false);
+  const [workbenchMounted, setWorkbenchMounted] = useState(false);
   const workbenchRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = workbenchRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      const raf = requestAnimationFrame(() => setWorkbenchMounted(true));
+      return () => cancelAnimationFrame(raf);
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setWorkbenchMounted(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '240px 0px', threshold: 0.01 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const iframeSrc = useMemo(() => {
     if (view === 'lab') return '/effects-shelf/index.html?embed=1&v=lab#lab';
@@ -79,6 +100,7 @@ export default function ComponentsPage() {
   }, [catQuery]);
 
   const openCategoryInWorkbench = (categoryName: string) => {
+    setWorkbenchMounted(true);
     setView('shelf');
     setSelectedCategory(categoryName);
     setFrameReady(false);
@@ -93,6 +115,7 @@ export default function ComponentsPage() {
   };
 
   const switchView = (nextView: WorkbenchView) => {
+    setWorkbenchMounted(true);
     setView(nextView);
     if (nextView !== 'shelf') setSelectedCategory(null);
     setFrameReady(false);
@@ -269,20 +292,60 @@ export default function ComponentsPage() {
           {/* Live Workbench Viewport */}
           <div className="relative h-[78vh] min-h-[580px] max-h-[860px] w-full bg-[#09090b]">
             {!frameReady && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#09090b]">
-                <span className="text-sm text-[#a1a1aa]">Loading live component workbench</span>
-                <span className="font-mono text-xs text-[#71717a]">{standaloneUrl}</span>
+              <div
+                className="pb-shimmer pointer-events-none absolute inset-0 z-10 flex flex-col bg-[#09090b]"
+                aria-hidden="true"
+              >
+                {/* Structural Workbench Skeleton */}
+                <div className="flex flex-1 overflow-hidden">
+                  <div className="hidden w-56 shrink-0 flex-col gap-3 border-r border-[#1f1f24] bg-[#0c0c10] p-4 md:flex">
+                    <div className="h-3 w-24 rounded bg-[#1d1d24]" />
+                    <div className="mt-2 h-7 w-full rounded-md bg-[#16161c]" />
+                    {Array.from({ length: 8 }).map((_, idx) => (
+                      <div key={idx} className="h-3.5 w-3/4 rounded bg-[#14141a]" />
+                    ))}
+                  </div>
+                  <div className="flex flex-1 flex-col gap-5 p-5 sm:p-6">
+                    <div className="flex items-center justify-between gap-4 border-b border-[#18181f] pb-4">
+                      <div className="h-8 w-56 rounded-lg bg-[#14141a]" />
+                      <div className="flex gap-2">
+                        <div className="h-8 w-20 rounded-md bg-[#14141a]" />
+                        <div className="h-8 w-24 rounded-md bg-[#1a1a22]" />
+                      </div>
+                    </div>
+                    <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {Array.from({ length: 6 }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          className="flex flex-col justify-between rounded-xl border border-[#1a1a21] bg-[#101015] p-4"
+                        >
+                          <div className="h-24 rounded-lg bg-[#16161d]" />
+                          <div className="mt-3 space-y-2">
+                            <div className="h-3 w-2/3 rounded bg-[#1c1c24]" />
+                            <div className="h-2.5 w-1/2 rounded bg-[#15151b]" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-t border-[#18181f] bg-[#0b0b0f] px-4 py-2 text-xs">
+                  <span className="text-[#a1a1aa]">Loading component workbench...</span>
+                  <span className="font-mono text-[#71717a]">{standaloneUrl}</span>
+                </div>
               </div>
             )}
-            <iframe
-              key={iframeSrc}
-              src={iframeSrc}
-              title="Portfolio Builder UI Component Workbench"
-              onLoad={() => setFrameReady(true)}
-              className={`h-full w-full border-0 transition-opacity duration-300 ${
-                frameReady ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
+            {workbenchMounted && (
+              <iframe
+                key={iframeSrc}
+                src={iframeSrc}
+                title="Portfolio Builder UI Component Workbench"
+                onLoad={() => setFrameReady(true)}
+                className={`h-full w-full border-0 transition-opacity duration-300 ${
+                  frameReady ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            )}
           </div>
         </div>
       </section>
