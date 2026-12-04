@@ -1,10 +1,10 @@
 @echo off
-title Portfolio Builder - Interactive Collection (46)
+title Portfolio Builder - Interactive Collection (47)
 call "%~dp0scripts\_pb-env.bat" ensure
 if errorlevel 1 pause & exit /b 1
 
 set "BASE=http://127.0.0.1:%PB_PORT%"
-echo [PB] Opening all 46 interactive portfolio templates (one tab each)...
+echo [PB] Opening all 47 interactive portfolio templates (one tab each)...
 
 start "" "%BASE%/creative/3d-illustrator/3d-island-voyage-portfolio/index.html"
 ping -n 2 127.0.0.1 >nul
@@ -21,6 +21,8 @@ ping -n 2 127.0.0.1 >nul
 start "" "%BASE%/creative/digital-designer/interactive-messy-desktop/index.html"
 ping -n 2 127.0.0.1 >nul
 start "" "%BASE%/creative/game-artist/8-biome-3d-explorer/index.html"
+ping -n 2 127.0.0.1 >nul
+start "" "%BASE%/creative/game-artist/neon-wireframe/index.html"
 ping -n 2 127.0.0.1 >nul
 start "" "%BASE%/creative/immersive-designer/3d-deep-ocean-immersive/index.html"
 ping -n 2 127.0.0.1 >nul

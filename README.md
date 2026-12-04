@@ -1,6 +1,6 @@
 # Portfolio Builder
 
-Open-source collection of **815 deployed portfolio templates** across **18 industries** and **5,965 copyable CSS & JavaScript UI components** hosted via a weighted multi-provider load balancer.
+Open-source collection of **834 deployed portfolio templates** across **18 industries** and **5,965 copyable CSS & JavaScript UI components** hosted via a weighted multi-provider load balancer.
 
 - **Showcase (Templates + Film-Roll Gallery):** [portfoliobuilders.pages.dev](https://portfoliobuilders.pages.dev)
 - **Components Workbench (Effects Shelf + Page Lab + Symbols):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
@@ -12,7 +12,7 @@ Open-source collection of **815 deployed portfolio templates** across **18 indus
 
 ```text
 PortfolioBuilder/
-├── templates/                      # Canonical 6-level source tree (815 templates)
+├── templates/                      # Canonical 6-level source tree (834 templates)
 │   └── <rendering>/                # static | ssr | edge
 │       └── <stack>/                # html | react | vue | nextjs
 │           └── <category>/         # 18 canonical industries (registry/roles.json)
@@ -38,7 +38,7 @@ PortfolioBuilder/
 ## Quick Commands
 
 ```bash
-# Validate all 815 templates, community manifests, role registry, and asset safety
+# Validate all 834 templates, community manifests, role registry, and asset safety
 npm run validate
 
 # Run architecture & multi-provider resolution tests
