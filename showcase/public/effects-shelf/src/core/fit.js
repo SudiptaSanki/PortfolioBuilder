@@ -38,6 +38,14 @@ export function fitInto(stage, content, opts) {
   var min = opts.min == null ? 0.42 : opts.min;
   content.style.transform = "";
   content.style.transformOrigin = "50% 50%";
+  /* A piece built on a deliberately overflowing reel — a marquee track, a
+     ticker — reports a natural width many times its frame, which would shrink
+     the whole piece to fit a strip nobody sees. Such a piece opts out of the
+     scale and keeps 1:1; its own CSS keeps it inside a narrow stage. */
+  if (content.hasAttribute && (content.hasAttribute("data-nofit") || content.querySelector("[data-nofit]"))) {
+    stage.classList.remove("stage-fit");
+    return 1;
+  }
   var box = contentBox(stage);
   if (box.w < 8 || box.h < 8) return 1;
   var nat = naturalSize(content);

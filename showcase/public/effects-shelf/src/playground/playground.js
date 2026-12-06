@@ -31,6 +31,7 @@ export function fillHeader(m) {
   pgBadges.textContent = "";
   pgBadges.appendChild(badge(m.cat));
   pgBadges.appendChild(badge(m.frame ? "Mobile frame" : (m.js ? "Interactive JS" : "Pure CSS"), "b-eng" + (m.js ? " b-js" : "")));
+  if (m.motion) pgBadges.appendChild(badge("◈ " + m.motion, "b-motion"));
   (m.spec || []).slice(0, 3).forEach(function (s) { pgBadges.appendChild(badge(s)); });
   var idb = badge("#" + m.id, "b-eng");
   pgBadges.appendChild(idb);

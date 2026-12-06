@@ -38,3 +38,17 @@ import "./interaction-craft.js";
 import "./view-craft.js";
 /* editorial collage: torn paper, tape, a postage stamp, a depth stage and a reel seal */
 import "./editorial-collage.js";
+/* scroll & bento craft: a view() curtain, a gyroscope radar, a living blob tile and a keyable heatmap */
+import "./scroll-bento-craft.js";
+/* dotted & colour craft: a dot-matrix button, a stitched ticket toggle, an oklch shadow card and a tone-locked badge */
+import "./dotted-color-craft.js";
+/* harmony & controls: a triad split button, a jewel segmented switcher, a perceptual gradient card and a temperature-anchored tile */
+import "./harmony-combos.js";
+/* motion encyclopedia: the twenty named motion-design effects, one dedicated family each */
+import "./motion-encyclopedia.js";
+/* wave & spine craft: a canvas sine refraction, a 3D book-spine shelf and a champagne-foil ticket button */
+import "./wave-spine-craft.js";
+/* liquid glass & marquee craft: an SDF refracting lens, a four-edge marquee frame button and a solar phase dial */
+import "./liquid-glass-marquee.js";
+/* motion encyclopedia part 2: twenty more named motion-design effects, one dedicated family each */
+import "./motion-encyclopedia-part2.js";

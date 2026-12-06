@@ -58,6 +58,8 @@ export var CAT_CONTROLS = {
   "Interactive Tools": ["radius", "speed", "glow"],
   "Text Effects & Animations": ["radius", "speed", "blur"],
   "Timelines & How It Works": ["radius", "speed", "glow"],
+  "Bento & Pricing": ["tilt", "radius", "glow"],
+  "Scroll & Parallax": ["speed", "radius", "glow"],
   "More pieces": ["radius", "speed", "glow"]
 };
 

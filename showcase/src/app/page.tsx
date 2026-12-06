@@ -895,13 +895,12 @@ export default function Home() {
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
               <h2 className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
-                Components workbench now included
+                Components workbench and studio tools
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#a1a1aa]">
                 Inspect {componentsMeta.totalPieces.toLocaleString('en-US')} copyable pieces across{' '}
-                {componentsMeta.categoryCount} categories, test full-page color combinations in Page
-                Lab ({componentsMeta.paletteCount} curated palettes), and export directly to HTML,
-                CSS, Tailwind, React, Next.js, or vanilla JavaScript.
+                {componentsMeta.categoryCount} categories, test palettes in Page Lab ({componentsMeta.paletteCount}{' '}
+                palettes), or open Shape Forge SVG Studio and 6 browser dev tools.
               </p>
             </div>
 
@@ -913,6 +912,13 @@ export default function Home() {
                 <Layers className="h-4 w-4" />
                 <span>Open components</span>
               </Link>
+              <Link
+                href="/tools/"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#27272f] bg-[#16161b] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] transition-colors hover:border-[#3f3f4a]"
+              >
+                <Shapes className="h-4 w-4 text-[#a1a1aa]" />
+                <span>SVG & Dev Tools</span>
+              </Link>
               <a
                 href="/effects-shelf/index.html#lab"
                 target="_blank"
@@ -921,15 +927,6 @@ export default function Home() {
               >
                 <Palette className="h-4 w-4 text-[#a1a1aa]" />
                 <span>Page Lab</span>
-              </a>
-              <a
-                href="/effects-shelf/index.html#symbols"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-[#27272f] bg-[#16161b] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] transition-colors hover:border-[#3f3f4a]"
-              >
-                <Shapes className="h-4 w-4 text-[#a1a1aa]" />
-                <span>Symbols ({componentsMeta.symbolCount})</span>
               </a>
             </div>
           </div>
@@ -1168,6 +1165,9 @@ export default function Home() {
           <div className="flex items-center gap-5">
             <Link href="/components/" className="hover:text-[#f4f4f5]">
               Components
+            </Link>
+            <Link href="/tools/" className="hover:text-[#f4f4f5]">
+              Tools
             </Link>
             <Link href="/info/" className="hover:text-[#f4f4f5]">
               Overview

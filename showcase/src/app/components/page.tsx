@@ -9,12 +9,13 @@ import {
   Palette,
   Search,
   Shapes,
+  Sparkles,
   X,
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import componentsMeta from '@/data/components-meta.json';
 
-type WorkbenchView = 'shelf' | 'lab' | 'symbols';
+type WorkbenchView = 'shelf' | 'motion' | 'lab' | 'symbols';
 
 const CRAFT_PACKS = [
   {
@@ -72,6 +73,7 @@ export default function ComponentsPage() {
   }, []);
 
   const iframeSrc = useMemo(() => {
+    if (view === 'motion') return '/effects-shelf/index.html?embed=1&v=motion#motion';
     if (view === 'lab') return '/effects-shelf/index.html?embed=1&v=lab#lab';
     if (view === 'symbols') return '/effects-shelf/index.html?embed=1&v=symbols#symbols';
     if (selectedCategory) {
@@ -81,6 +83,7 @@ export default function ComponentsPage() {
   }, [view, selectedCategory]);
 
   const standaloneUrl = useMemo(() => {
+    if (view === 'motion') return '/effects-shelf/index.html#motion';
     if (view === 'lab') return '/effects-shelf/index.html#lab';
     if (view === 'symbols') return '/effects-shelf/index.html#symbols';
     if (selectedCategory) {
@@ -135,8 +138,8 @@ export default function ComponentsPage() {
               </h1>
               <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-[#a1a1aa]">
                 Explore {componentsMeta.totalPieces.toLocaleString('en-US')} live interface pieces across{' '}
-                {componentsMeta.categoryCount} categories, compose full pages with{' '}
-                {componentsMeta.paletteCount} palettes in Page Lab, and copy{' '}
+                {componentsMeta.categoryCount} categories, {componentsMeta.motionCount} documented effects in
+                the Motion Encyclopedia, {componentsMeta.paletteCount} Page Lab palettes, and{' '}
                 {componentsMeta.symbolCount} CC0 vector symbols. Open any piece to tune color, radius,
                 and motion before exporting code.
               </p>
@@ -223,6 +226,18 @@ export default function ComponentsPage() {
               >
                 <Layers className="h-3.5 w-3.5" />
                 <span>Component Shelf</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchView('motion')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  view === 'motion'
+                    ? 'bg-[#f4f4f5] text-[#09090b]'
+                    : 'text-[#a1a1aa] hover:bg-[#19191f] hover:text-[#f4f4f5]'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Motion ({componentsMeta.motionCount})</span>
               </button>
               <button
                 type="button"
@@ -347,6 +362,69 @@ export default function ComponentsPage() {
               />
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Standalone ES-Module Packs & SVG Studio */}
+      <section className="mx-auto max-w-[1400px] px-5 pt-4 pb-8 sm:px-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <a
+            href="/component-packs/portfolio-motion-effects/index.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-[#e7b86b]">ES module pack</span>
+                <ArrowUpRight className="h-4 w-4 text-[#71717a]" />
+              </div>
+              <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">
+                Portfolio Motion Effects
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
+                10 standalone zero-dependency modules: Glass Shatter, Silk Page, Flashlight Mode, Pour Scroll, Pond Ripple, Photo Trail, Sunset Scroll, Follow Text, Book Flip, and Liquid Glass.
+              </p>
+            </div>
+          </a>
+
+          <a
+            href="/component-packs/kinetic-grid-and-orbit-pack/index.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-[#e7b86b]">ES module pack</span>
+                <ArrowUpRight className="h-4 w-4 text-[#71717a]" />
+              </div>
+              <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">
+                Kinetic Grid & Orbit Pack
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
+                6 interactive structural modules: Sliding Puzzle Grid, Gaussian Wave Matrix, SVG Orbit Dial, Random Cell Mask, Blueprint Glow Grid, and Magnetic Cell Repulsion.
+              </p>
+            </div>
+          </a>
+
+          <Link
+            href="/tools/"
+            className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-[#e7b86b]">SVG & Dev Tools</span>
+                <ArrowUpRight className="h-4 w-4 text-[#71717a]" />
+              </div>
+              <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">
+                Shape Forge SVG & 6 Dev Tools
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
+                Generate 32 parametric SVG patterns, tune 9 WebGL shaders, build fluid typography, curves, bento grids, Web Audio foley, and ARIA patterns.
+              </p>
+            </div>
+          </Link>
         </div>
       </section>
 
@@ -484,6 +562,9 @@ export default function ComponentsPage() {
           <div className="flex items-center gap-5">
             <Link href="/" className="hover:text-[#f4f4f5]">
               Templates
+            </Link>
+            <Link href="/tools/" className="hover:text-[#f4f4f5]">
+              Tools
             </Link>
             <Link href="/info/" className="hover:text-[#f4f4f5]">
               Overview

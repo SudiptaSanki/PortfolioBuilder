@@ -1,9 +1,10 @@
 # Portfolio Builder
 
-Open-source collection of **834 deployed portfolio templates** across **18 industries** and **5,965 copyable CSS & JavaScript UI components** hosted via a weighted multi-provider load balancer.
+Open-source collection of **859 deployed portfolio templates** across **18 industries**, **7,357 copyable CSS & JavaScript UI components**, **Shape Forge SVG Studio**, and **6 standalone frontend dev tools** hosted via a weighted multi-provider load balancer.
 
 - **Showcase (Templates + Film-Roll Gallery):** [portfoliobuilders.pages.dev](https://portfoliobuilders.pages.dev)
-- **Components Workbench (Effects Shelf + Page Lab + Symbols):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
+- **Components Workbench (Effects Shelf + Motion Encyclopedia + Packs):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
+- **Interactive Tools (Shape Forge SVG Studio + 6 Dev Tools):** [portfoliobuilders.pages.dev/tools/](https://portfoliobuilders.pages.dev/tools/)
 - **Architecture & Load Balancer Telemetry:** [portfoliobuilders.pages.dev/info/](https://portfoliobuilders.pages.dev/info/)
 - **Production Benchmark & Performance Guide:** [docs/architecture/PRODUCTION-BENCHMARK.md](docs/architecture/PRODUCTION-BENCHMARK.md)
 
@@ -13,14 +14,18 @@ Open-source collection of **834 deployed portfolio templates** across **18 indus
 
 ```text
 PortfolioBuilder/
-├── templates/                      # Canonical 6-level source tree (834 templates)
+├── templates/                      # Canonical 6-level source tree (859 templates)
 │   └── <rendering>/                # static | ssr | edge
 │       └── <stack>/                # html | react | vue | nextjs
 │           └── <category>/         # 18 canonical industries (registry/roles.json)
 │               └── <role>/         # Registered profession role slug
 │                   └── <slug>/     # index.html (+ dist/ or out/), template.json, README.md, run.bat
-├── showcase/                       # Next.js 16 static export showcase (/, /components/, /info/)
-│   └── public/effects-shelf/       # 5,965 live components, Page Lab (204 palettes), 232 CC0 symbols
+├── showcase/                       # Next.js 16 static export showcase (/, /components/, /tools/, /info/)
+│   └── public/
+│       ├── effects-shelf/          # 7,357 live components, 40-effect Motion Encyclopedia, 204 palettes, 232 symbols
+│       ├── component-packs/        # Standalone ES-module packs (Portfolio Motion + Kinetic Grid & Orbit)
+│       ├── svg-studio/             # Shape Forge parametric SVG studio (32 engines, 8 families)
+│       └── dev-tools/              # 6 self-contained tools (Shaders, Fluid Type, Spring, Bento, Foley, ARIA)
 ├── deploy/                         # Isolated per-provider deploy targets
 │   ├── vercel/                     # Next.js ONLY (portfolio4builders.vercel.app/<cat>/<role>/<slug>/)
 │   ├── netlify/                    # Vue, Nuxt, Svelte & Vite SPAs (portfolio4builders.netlify.app)

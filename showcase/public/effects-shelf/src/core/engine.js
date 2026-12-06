@@ -44,6 +44,111 @@ export const GAPT = { sm: "7px", md: "9px", lg: "12px" };
 
 export const FAM = [];
 
+/* ---------------- canonical motion terms ----------------
+   The twenty motion-design effects the Motion Index teaches, mapped to
+   the family that demonstrates each one. The map does two jobs: it puts
+   the industry name into the search index of every family that predates
+   the list, so a search for the term finds the pieces that actually do
+   it, and it labels the card and the playground with the technique. */
+export const MOTION_TERMS = [
+  "Zoom through", "Pop-in", "Liquid transition", "Count-up", "Particles",
+  "Mask transition", "Kinetic typography", "Shape morph", "Parallax", "Glitch",
+  "Burst", "Shape transition", "Typewriter", "Motion trail", "Flip",
+  "Liquid motion", "Line draw", "Overshoot", "Light sweep", "Impact shake",
+  /* part two */
+  "Shatter", "Exploded view", "Text scramble", "Pixelate", "Page curl",
+  "Wave text", "Cube transition", "Kaleidoscope", "Text mask", "Push transition",
+  "Variable font animation", "Motion path", "Blinds transition", "Repeater",
+  "Text on a path", "Stop-motion style", "Wiggle", "Ping-pong loop", "Line boil",
+  "Split screen"
+];
+
+export const MOTION_OF = {
+  /* the twenty dedicated families in motion-encyclopedia.js */
+  "zoom-through": "Zoom through", "pop-in": "Pop-in", "liquid-transition": "Liquid transition",
+  "count-up": "Count-up", "particles": "Particles", "mask-transition": "Mask transition",
+  "kinetic-type": "Kinetic typography", "shape-morph": "Shape morph", "parallax": "Parallax",
+  "glitch": "Glitch", "burst": "Burst", "shape-transition": "Shape transition",
+  "typewriter": "Typewriter", "motion-trail": "Motion trail", "flip": "Flip",
+  "liquid-motion": "Liquid motion", "line-draw": "Line draw", "overshoot": "Overshoot",
+  "light-sweep": "Light sweep", "impact-shake": "Impact shake",
+  /* families that were already doing one of the twenty under another name */
+  "hv-zoom": "Zoom through", "depth-stage": "Parallax", "sm-parallax": "Parallax",
+  "txt-elastic-pop": "Pop-in", "list-stagger": "Pop-in", "pop-origin": "Shape transition",
+  "morph-feedback": "Shape morph", "odometer": "Count-up", "sm-count": "Count-up", "txt-count": "Count-up",
+  "cv-lines": "Particles", "cur-particles": "Particles", "hiw-dotrail": "Motion trail", "chip-arc": "Overshoot",
+  "txt-curtain": "Mask transition", "txt-iris-reveal": "Mask transition", "txt-line-mask": "Mask transition",
+  "hv-curtain": "Mask transition", "wipe": "Mask transition",
+  "tx-glitch": "Glitch", "btn-halo": "Burst", "tx-type": "Typewriter", "txt-type-multi": "Typewriter",
+  "card-flip": "Flip", "gest-flip": "Flip", "txt-flip-3d": "Flip", "txt-slot-flip": "Flip",
+  "bento-blob": "Liquid motion", "bg-mesh": "Liquid motion", "mesh": "Liquid motion",
+  "txt-underline": "Line draw", "hv-trace": "Line draw", "sm-progress": "Line draw",
+  "gest-pull": "Overshoot", "scrub-spring": "Overshoot",
+  "btn-wipe": "Light sweep", "glow-holo": "Light sweep", "card-glass": "Light sweep",
+  "retry-card": "Impact shake",
+  "tx-marquee": "Kinetic typography", "kmarq": "Kinetic typography", "sm-marquee": "Kinetic typography",
+  "tx-wave": "Kinetic typography", "tx-weight": "Kinetic typography",
+  /* the twenty dedicated families in motion-encyclopedia-part2.js */
+  "shatter-glass-fx": "Shatter", "exploded-view-fx": "Exploded view",
+  "text-scramble-fx": "Text scramble", "pixelate-switch-fx": "Pixelate",
+  "page-curl-fx": "Page curl", "wave-text-fx": "Wave text",
+  "cube-transition-fx": "Cube transition", "kaleidoscope-fx": "Kaleidoscope",
+  "text-mask-fx": "Text mask", "push-transition-fx": "Push transition",
+  "variable-font-anim-fx": "Variable font animation", "motion-path-fx": "Motion path",
+  "blinds-transition-fx": "Blinds transition", "repeater-ring-fx": "Repeater",
+  "text-on-path-fx": "Text on a path", "stop-motion-fx": "Stop-motion style",
+  "wiggle-jitter-fx": "Wiggle", "ping-pong-loop-fx": "Ping-pong loop",
+  "line-boil-fx": "Line boil", "split-screen-fx": "Split screen"
+};
+
+/* Extra words a searcher may type for a term the family only partly owns. */
+export const MOTION_TAGS = {
+  "hv-zoom": "z axis dolly portal zoom-thru push in",
+  "depth-stage": "multi-plane depth layers differential scroll",
+  "sm-parallax": "multi-plane depth pointer parallax",
+  "txt-elastic-pop": "spring scale entrance overshoot",
+  "list-stagger": "stagger entrance pop",
+  "pop-origin": "origin morph grow panel",
+  "morph-feedback": "feedback morph pill shape",
+  "odometer": "odometer roll digit reel",
+  "sm-count": "count up statistic",
+  "txt-count": "count up number headline",
+  "cv-lines": "particle network canvas field",
+  "cur-particles": "particle trail ghost follow",
+  "hiw-dotrail": "motion trail dot path",
+  "chip-arc": "spring arc travel overshoot",
+  "txt-curtain": "clip-path curtain wipe",
+  "txt-iris-reveal": "iris circle mask",
+  "txt-line-mask": "line mask reveal",
+  "hv-curtain": "curtain reveal wipe",
+  "wipe": "page transition wipe mask",
+  "tx-glitch": "rgb split scanline corruption",
+  "btn-halo": "radial burst halo",
+  "tx-type": "typewriter caret typing",
+  "txt-type-multi": "typewriter multi line typing",
+  "card-flip": "rotateY backface card flip",
+  "gest-flip": "flip first last invert play shared element",
+  "txt-flip-3d": "rotateX flip word",
+  "txt-slot-flip": "slot reel flip",
+  "bento-blob": "gooey blob merge liquid",
+  "bg-mesh": "blob mesh liquid ambient",
+  "mesh": "aurora mesh liquid ripple",
+  "txt-underline": "line draw dashoffset trace",
+  "hv-trace": "stroke trace border draw",
+  "sm-progress": "progress bar line fill",
+  "gest-pull": "spring pull release overshoot",
+  "scrub-spring": "spring lag settle overshoot",
+  "btn-wipe": "sheen sweep wipe shine",
+  "glow-holo": "holographic sheen specular",
+  "card-glass": "glass glare specular sweep",
+  "retry-card": "error shake recovery",
+  "tx-marquee": "kinetic type marquee ticker",
+  "kmarq": "kinetic split marquee type",
+  "sm-marquee": "marquee ticker type",
+  "tx-wave": "sine wave letters type",
+  "tx-weight": "variable weight type hover"
+};
+
 /* ---- helpers used inside family templates ---- */
 export const R = (v) => RAD[v.sh];
 export const P = (v) => PAD[v.sz];
@@ -176,6 +281,9 @@ export function hashStr(s) {
   return h;
 }
 export function defaultColor(m) {
+  /* a family may name its own opening colour: a curated default reads
+     better than a hash into the category list for a piece with one idea */
+  if (m.kind === "gen" && m.f && m.f.accent) return m.f.accent;
   var list = CAT_PALETTES[m.cat] || CAT_PALETTES["More pieces"];
   var key = m.kind === "gen" ? (m.f.slug + ":" + m.f.seed) : m.id;
   return list[hashStr(key) % list.length];
@@ -257,13 +365,16 @@ export function buildCatalog(components) {
   function pushGen(f, round) {
     var v = variantFor(f, round);
     var id = f.slug + "-" + pad2(round + 1);
+    var motion = MOTION_OF[f.slug] || "";
+    var mtags = MOTION_TAGS[f.slug] || "";
     var m = {
       kind: "gen", f: f, vi: round, id: id, cat: f.cat, name: f.name, note: f.note,
       spec: [TL[v.t], SHL[v.sh] + " corners", SZL[v.sz], MOL[v.mo]],
-      js: !!f.wire, frame: !!f.phone, tall: !!f.tall,
+      js: !!f.wire, frame: !!f.phone, tall: !!f.tall, motion: motion,
       isPortfolio: ["3D & Perspective", "Canvas & Shaders", "Editorial & Type", "Interactive Tools"].indexOf(f.cat) !== -1,
       isCursor: f.cat === "Cursor & Trails", isGlow: f.cat === "Glow & Shades",
       hay: (f.name + " " + f.cat + " " + f.note + " " + id + " " + f.slug + " " + (f.tags || "") + " " +
+        (motion ? motion + " " : "") + (mtags ? mtags + " " : "") +
         TL[v.t] + " " + SHL[v.sh] + " " + SZL[v.sz] + " " + MOL[v.mo] + " " +
         (f.wire ? "interactive js" : "pure css") + " " +
         (["3D & Perspective", "Canvas & Shaders", "Editorial & Type", "Interactive Tools"].indexOf(f.cat) !== -1 ? "portfolio 3d canvas editorial tools" : "")).toLowerCase()

@@ -1,0 +1,242 @@
+/* Accessible combobox / autocomplete — WAI-ARIA APG combobox pattern.
+   Scope: .p-combobox. Local tokens keep the file portable. */
+
+.p-combobox {
+  --pc-bg: #141414;
+  --pc-raised: #1b1b1b;
+  --pc-well: #101010;
+  --pc-line: #2a2a2a;
+  --pc-line-soft: #232323;
+  --pc-ink: #f2f2f2;
+  --pc-dim: #a3a3a3;
+  --pc-faint: #8f8f8f;
+  --pc-emerald: #10b981;
+  --pc-sky: #38bdf8;
+  --pc-sans: "Switzer", "Helvetica Neue", Arial, sans-serif;
+  --pc-mono: "Commit Mono", ui-monospace, monospace;
+
+  position: relative;
+  color: var(--pc-ink);
+  font-family: var(--pc-sans);
+  max-width: 460px;
+}
+.p-combobox *,
+.p-combobox *::before,
+.p-combobox *::after { box-sizing: border-box; }
+
+.p-combobox .pc-label { display: block; font-size: 12.5px; font-weight: 600; color: #e6e6e6; margin-bottom: 5px; }
+
+.p-combobox .pc-sub {
+  margin: 0 0 13px;
+  max-width: 52ch;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--pc-faint);
+}
+.p-combobox .pc-sub code { font-family: var(--pc-mono); font-size: 10px; color: #8fd7c0; }
+
+/* ---------- field ---------- */
+
+.p-combobox .pc-select { position: relative; }
+
+.p-combobox .pc-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 10px 0 12px;
+  background: var(--pc-well);
+  border: 1px solid var(--pc-line);
+  border-radius: 9px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.p-combobox .pc-field:focus-within {
+  border-color: #2f6f5b;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}
+
+.p-combobox .pc-ico { width: 16px; height: 16px; flex: none; color: #9a9a9a; }
+.p-combobox .pc-field:focus-within .pc-ico { color: var(--pc-emerald); }
+
+.p-combobox .pc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--pc-ink);
+  font-family: var(--pc-sans);
+  font-size: 13.5px;
+}
+.p-combobox .pc-input::placeholder { color: #8a8a8a; }
+
+.p-combobox .pc-kbd {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border: 1px solid #303030;
+  border-radius: 5px;
+  color: #9a9a9a;
+  font-family: var(--pc-mono);
+  font-size: 10px;
+}
+
+.p-combobox .pc-clear {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: #232323;
+  border: 0;
+  border-radius: 50%;
+  color: #9a9a9a;
+  cursor: pointer;
+}
+.p-combobox .pc-clear svg { width: 11px; height: 11px; }
+.p-combobox .pc-clear:hover { background: #2e2e2e; color: #f2f2f2; }
+.p-combobox .pc-clear[hidden] { display: none; }
+
+/* ---------- listbox ---------- */
+
+.p-combobox .pc-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 244px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #171717;
+  border: 1px solid #2f2f2f;
+  border-radius: 10px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8);
+  scrollbar-width: thin;
+  scrollbar-color: #333 transparent;
+  animation: pc-pop 0.14s ease both;
+}
+.p-combobox .pc-list[hidden] { display: none; }
+
+.p-combobox .pc-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  color: #bcbcbc;
+  font-size: 12.5px;
+  cursor: pointer;
+  scroll-margin: 6px;
+}
+.p-combobox .pc-opt[aria-selected="true"] {
+  background: #242424;
+  color: #fff;
+  box-shadow: inset 2px 0 0 var(--pc-emerald);
+}
+
+.p-combobox .pc-opt-city { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-combobox .pc-opt-city b { font-weight: 500; color: #e9e9e9; }
+.p-combobox .pc-opt-city mark { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border-radius: 2px; padding: 0 1px; }
+
+.p-combobox .pc-opt-region {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--pc-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8f8f8f;
+}
+.p-combobox .pc-opt[aria-selected="true"] .pc-opt-region { color: #9a9a9a; }
+
+.p-combobox .pc-empty {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 22px 14px;
+  background: #171717;
+  border: 1px solid #2f2f2f;
+  border-radius: 10px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8);
+  text-align: center;
+  font-size: 12px;
+  color: #9a9a9a;
+}
+.p-combobox .pc-empty[hidden] { display: none; }
+.p-combobox .pc-empty b { color: #c9c9c9; font-weight: 500; }
+
+/* ---------- footer ---------- */
+
+.p-combobox .pc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 26px;
+  margin-top: 9px;
+}
+
+.p-combobox .pc-status {
+  margin: 0;
+  font-family: var(--pc-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8f8f8f;
+}
+
+.p-combobox .pc-selected {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  font-size: 10.5px;
+  color: #9ee8cd;
+}
+.p-combobox .pc-selected[hidden] { display: none; }
+.p-combobox .pc-selected b { font-weight: 600; color: #d8fff1; }
+.p-combobox .pc-selected span { font-family: var(--pc-mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: #6fbfa5; }
+
+.p-combobox .pc-hint { margin: 2px 0 0; font-size: 10.5px; color: #9a9a9a; }
+.p-combobox .pc-hint kbd {
+  padding: 1px 4px;
+  border: 1px solid #2f2f2f;
+  border-radius: 3px;
+  font-family: var(--pc-mono);
+  font-size: 9px;
+  color: #9a9a9a;
+}
+
+.p-combobox :focus-visible { outline: 2px solid var(--pc-sky); outline-offset: 2px; }
+.p-combobox .pc-input:focus-visible { outline: none; }
+
+@keyframes pc-pop {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 520px) {
+  .p-combobox .pc-list { max-height: 200px; }
+  .p-combobox .pc-sub { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-combobox .pc-list { animation: none; }
+  .p-combobox .pc-field { transition: none; }
+}

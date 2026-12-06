@@ -313,7 +313,7 @@ export var BASE_CSS = [
 ].join("\n");
 
 /* Written split so a host that rewrites the closing document tags
-   (external hosting overlays injected before closing body tag) cannot
+   (CodeSandbox injects a watermark before the closing body tag) cannot
    land inside this string and break the script. */
 export var CLOSE = "\n</bo" + "dy>\n</ht" + "ml>\n";
 

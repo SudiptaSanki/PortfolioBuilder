@@ -16,6 +16,7 @@ export default function SiteHeader() {
 
   const isTemplates = pathname === '/' || pathname === '';
   const isComponents = pathname.startsWith('/components');
+  const isTools = pathname.startsWith('/tools');
   const isInfo = pathname.startsWith('/info');
 
   const navItems = [
@@ -30,6 +31,12 @@ export default function SiteHeader() {
       label: 'Components',
       count: componentsMeta.totalPieces.toLocaleString('en-US'),
       active: isComponents,
+    },
+    {
+      href: '/tools/',
+      label: 'Tools',
+      count: '7',
+      active: isTools,
     },
     {
       href: '/info/',
@@ -60,12 +67,12 @@ export default function SiteHeader() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Primary" className="hidden items-center gap-0.5 md:flex lg:gap-1">
             {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors ${
+                className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors lg:px-3 ${
                   item.active
                     ? 'bg-[#17171c] font-medium text-[#f4f4f5]'
                     : 'text-[#a1a1aa] hover:bg-[#111114] hover:text-[#f4f4f5]'
@@ -73,7 +80,7 @@ export default function SiteHeader() {
               >
                 <span>{item.label}</span>
                 {item.count && (
-                  <span className="font-mono text-xs text-[#71717a] tabular-nums">
+                  <span className="hidden font-mono text-xs text-[#71717a] tabular-nums lg:inline">
                     {item.count}
                   </span>
                 )}

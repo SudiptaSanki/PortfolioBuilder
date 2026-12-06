@@ -313,6 +313,7 @@ function buildCard(m) {
   meta.appendChild(badge(m.cat));
   meta.appendChild(badge(m.frame ? "Frame" : (m.js ? "JS" : "CSS"), "b-eng" + (m.js ? " b-js" : "")));
   if (m.spec && m.spec[0]) meta.appendChild(badge(m.spec[0]));
+  if (m.motion) meta.appendChild(badge("◈ " + m.motion, "b-motion"));
   titles.appendChild(meta);
   foot.appendChild(titles);
 
@@ -630,5 +631,36 @@ export function initFilters(opts) {
 }
 
 export function hasRendered() { return shelfRendered; }
+
+/* Programmatic search, used by the Motion Index cards: one click filters the
+   shelf to the exact term and leaves the category and type filters clean, so
+   the result is the effect and nothing else. When `first` names a canonical
+   motion term, the pieces that carry that exact motion tag are lifted to the
+   front of the result, so Browse lands on the dedicated family rather than on
+   older pieces that only mention it. Returns the match count. */
+export function searchFor(term, first) {
+  state.term = String(term || "").trim().toLowerCase();
+  state.cat = "All";
+  state.type = "all";
+  state.page = 1;
+  searchInput.value = term || "";
+  document.querySelectorAll(".cat-btn").forEach(function (b) { b.classList.toggle("active", b.dataset.cat === "All"); });
+  document.querySelectorAll(".chip[data-cat]").forEach(function (b) { b.classList.toggle("active", b.dataset.cat === "All"); });
+  document.querySelectorAll("#typePills .fpill").forEach(function (p) { p.classList.toggle("active", p.dataset.type === "all"); });
+  apply();
+  if (first) {
+    var mine = [], tagged = [], rest = [];
+    list.forEach(function (m) {
+      if (m.name === first) mine.push(m);
+      else if (m.motion === first) tagged.push(m);
+      else rest.push(m);
+    });
+    if (mine.length) {
+      list = mine.concat(tagged, rest);
+      render();
+    }
+  }
+  return list.length;
+}
 
 export { apply, render, resetFilters, setCat, gridTop, state, pageSlice, closeSheet };

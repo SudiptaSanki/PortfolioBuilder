@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bento Blueprint — CSS grid &amp; bento layout composer</title>
+<meta name="description" content="Compose asymmetric CSS grid and bento layouts visually, then copy clean HTML, CSS grid or Tailwind classes.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='6' fill='%230E0E0E'/%3E%3Crect x='3' y='3' width='9' height='9' rx='2' fill='%23FF5A36'/%3E%3Crect x='14' y='3' width='9' height='5' rx='1.5' fill='%23F2F2F2'/%3E%3Crect x='14' y='10' width='9' height='13' rx='2' fill='%2338BDF8'/%3E%3Crect x='3' y='14' width='9' height='9' rx='2' fill='%232E2E2E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <rect x="1" y="1" width="11" height="11" rx="2.5" fill="#FF5A36"/>
+        <rect x="14" y="1" width="11" height="6" rx="2" fill="#F2F2F2"/>
+        <rect x="14" y="9" width="11" height="16" rx="2.5" fill="#38BDF8"/>
+        <rect x="1" y="14" width="11" height="11" rx="2.5" fill="#2E2E2E"/>
+      </svg>
+      <span class="brand-text">
+        <strong>Bento Blueprint</strong>
+        <span>CSS grid composer</span>
+      </span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn ghost icon-text" id="undoBtn" disabled>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 2.5 7 6 10.5M2.5 7h7a4 4 0 0 1 0 8H8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Undo</span>
+      </button>
+      <button type="button" class="btn primary" id="exportOpen">
+        Export code
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+
+    <!-- ───────────────────────────── controls rail -->
+    <aside class="panel rail-controls" aria-label="Layout controls">
+      <section class="group">
+        <h2 class="group-title">Canvas</h2>
+        <div class="fields">
+          <div class="field">
+            <div class="field-head"><label for="cols">Columns</label><output class="mono" id="colsVal" for="cols">12</output></div>
+            <input type="range" id="cols" min="2" max="12" step="1" value="12">
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="rows">Rows</label><output class="mono" id="rowsVal" for="rows">5</output></div>
+            <input type="range" id="rows" min="2" max="8" step="1" value="5">
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="gap">Gap</label><output class="mono" id="gapVal" for="gap">16 px</output></div>
+            <input type="range" id="gap" min="0" max="48" step="1" value="16">
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="radius">Radius</label><output class="mono" id="radiusVal" for="radius">16 px</output></div>
+            <input type="range" id="radius" min="0" max="32" step="1" value="16">
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="rowH">Row height</label><output class="mono" id="rowHVal" for="rowH">96 px</output></div>
+            <input type="range" id="rowH" min="72" max="220" step="4" value="96">
+          </div>
+          <div class="field field-switch">
+            <div class="switch-copy">
+              <span id="cqLabel">Container query</span>
+              <small>Export <code>@container</code> breakpoints</small>
+            </div>
+            <button type="button" role="switch" aria-checked="false" aria-labelledby="cqLabel" class="switch" id="cqToggle"><span></span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">Presets</h2>
+        <div class="presets" id="presets"></div>
+      </section>
+    </aside>
+
+    <!-- ───────────────────────────── stage -->
+    <section class="panel stage-panel" aria-label="Grid canvas">
+      <div class="stage-head">
+        <div class="stage-title">
+          <h1 id="presetName">Dashboard 12-Col</h1>
+          <span class="mono meta" id="trackMeta">12 × 5 tracks · 8 slots</span>
+        </div>
+        <div class="segmented" id="bpGroup" role="group" aria-label="Breakpoint preview">
+          <button type="button" data-bp="desktop" aria-pressed="true">Desktop</button>
+          <button type="button" data-bp="tablet" aria-pressed="false">Tablet</button>
+          <button type="button" data-bp="mobile" aria-pressed="false">Mobile</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="canvas-shell" id="canvasShell">
+          <div class="stage-measure">
+            <span class="mono" id="widthLabel">1440 px</span>
+            <span class="mono dim" id="effLabel">12 columns</span>
+          </div>
+          <div class="ruler-row">
+            <span class="ruler-corner mono" aria-hidden="true"></span>
+            <div class="ruler" id="colRuler" aria-hidden="true"></div>
+          </div>
+          <div class="canvas-row">
+            <div class="row-ruler" id="rowRuler" aria-hidden="true"></div>
+            <div class="canvas" id="canvas"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-foot">
+        <p class="status" id="status" role="status" aria-live="polite">Click an empty track to place a slot</p>
+        <div class="shortcuts" aria-hidden="true">
+          <span><kbd>⌘Z</kbd> undo</span>
+          <span><kbd>⌫</kbd> delete</span>
+          <span><kbd>esc</kbd> deselect</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────── inspector -->
+    <aside class="panel rail-inspector" aria-label="Slot inspector">
+      <div class="rail-head">
+        <h2 class="group-title">Slot</h2>
+        <button type="button" class="btn tiny" id="addBtn">+ Add slot</button>
+      </div>
+
+      <div class="inspector-empty" id="inspectorEmpty">
+        <p>Nothing selected. Click a slot on the canvas to edit its span, or place a new one.</p>
+      </div>
+
+      <div class="inspector-body" id="inspectorBody" hidden>
+        <div class="slot-head">
+          <span class="slot-index mono" id="slotIndex">S1</span>
+          <button type="button" class="btn danger tiny" id="deleteBtn">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M3.5 4l.7 9.5h7.6L12.5 4M6.5 6.5v5M9.5 6.5v5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Delete
+          </button>
+        </div>
+
+        <label class="label-field">
+          <span>Slot label</span>
+          <input type="text" id="labelInput" maxlength="28" autocomplete="off" spellcheck="false" placeholder="Hero">
+        </label>
+
+        <div class="axis">
+          <div class="axis-head"><span>Columns</span><span class="mono" id="colRange">1–8 of 12</span></div>
+          <div class="axis-visual" id="colVisual"></div>
+          <div class="steppers">
+            <div class="stepper-wrap">
+              <span>Start</span>
+              <div class="stepper">
+                <button type="button" data-prop="col" data-delta="-1" aria-label="Move slot one column left">−</button>
+                <output class="mono" id="colStartOut">1</output>
+                <button type="button" data-prop="col" data-delta="1" aria-label="Move slot one column right">+</button>
+              </div>
+            </div>
+            <div class="stepper-wrap">
+              <span>Span</span>
+              <div class="stepper">
+                <button type="button" data-prop="cs" data-delta="-1" aria-label="Reduce column span">−</button>
+                <output class="mono" id="colSpanOut">8</output>
+                <button type="button" data-prop="cs" data-delta="1" aria-label="Increase column span">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="axis">
+          <div class="axis-head"><span>Rows</span><span class="mono" id="rowRange">1–2 of 5</span></div>
+          <div class="axis-visual" id="rowVisual"></div>
+          <div class="steppers">
+            <div class="stepper-wrap">
+              <span>Start</span>
+              <div class="stepper">
+                <button type="button" data-prop="row" data-delta="-1" aria-label="Move slot one row up">−</button>
+                <output class="mono" id="rowStartOut">1</output>
+                <button type="button" data-prop="row" data-delta="1" aria-label="Move slot one row down">+</button>
+              </div>
+            </div>
+            <div class="stepper-wrap">
+              <span>Span</span>
+              <div class="stepper">
+                <button type="button" data-prop="rs" data-delta="-1" aria-label="Reduce row span">−</button>
+                <output class="mono" id="rowSpanOut">2</output>
+                <button type="button" data-prop="rs" data-delta="1" aria-label="Increase row span">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subgrid-row">
+          <div class="switch-copy">
+            <span id="subLabel">Subgrid children</span>
+            <small id="subNote">Children snap to the parent tracks</small>
+          </div>
+          <button type="button" role="switch" aria-checked="false" aria-labelledby="subLabel" class="switch" id="subToggle"><span></span></button>
+        </div>
+
+        <div class="order-row">
+          <span>Order</span>
+          <div class="order-btns">
+            <button type="button" class="btn tiny" id="orderBack">Move back</button>
+            <button type="button" class="btn tiny" id="orderFwd">Move forward</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ───────────────────────────── export drawer -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Export code" aria-hidden="true">
+  <header class="drawer-head">
+    <div class="drawer-head-copy">
+      <h2>Export</h2>
+      <p class="mono" id="exportMeta">—</p>
+      <p class="status" id="copyStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="drawer-actions">
+      <button type="button" class="btn primary compact" id="copyBtn">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.4A1.6 1.6 0 0 0 8.9 1.5H4.1A1.6 1.6 0 0 0 2.5 3.1v4.8c0 .9.7 1.6 1.6 1.6h.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>Copy</span>
+      </button>
+      <button type="button" class="icon-btn" id="drawerClose" aria-label="Close export drawer">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Export format">
+    <button type="button" role="tab" id="tab-html" aria-selected="true" aria-controls="codePanel" data-tab="html">HTML + CSS</button>
+    <button type="button" role="tab" id="tab-css" aria-selected="false" aria-controls="codePanel" data-tab="css">CSS grid</button>
+    <button type="button" role="tab" id="tab-tw" aria-selected="false" aria-controls="codePanel" data-tab="tw">Tailwind</button>
+  </div>
+
+  <div class="code-wrap" id="codePanel" role="tabpanel" aria-labelledby="tab-html">
+    <pre class="code" id="codeArea" tabindex="0"><code id="codeText"></code></pre>
+  </div>
+</aside>
+
+<script src="assets/app.js" type="module"></script>
+</body>
+</html>

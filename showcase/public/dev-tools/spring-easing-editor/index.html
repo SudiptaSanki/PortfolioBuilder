@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0E0E0E">
+<title>Spring &amp; Easing Curve Editor</title>
+<meta name="description" content="A spring physics and cubic-bezier workbench that writes real CSS linear(), Web Animations API, and Motion configs. Four live UI targets, scrubbable timeline, zero dependencies.">
+<meta property="og:title" content="Spring &amp; Easing Curve Editor">
+<meta property="og:description" content="Tune stiffness, damping, mass and velocity, then copy production-ready CSS linear(), WAAPI or Motion code.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E0E0E'/%3E%3Cpath d='M5 23c4 0 4-14 8-14s4 10 8 10 3-6 6-6' fill='none' stroke='%23A855F7' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='27' cy='13' r='2' fill='%232EE59D'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles/fonts.css">
+<link rel="stylesheet" href="./styles/app.css">
+</head>
+<body>
+
+<a class="skip-link" href="#bench">Skip to the editor</a>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M4 24c4.5 0 4.5-16 9-16s4.5 11 9 11 3-5.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="27.5" cy="13.5" r="2.4" fill="var(--mint)"/>
+    </svg>
+    <span class="wordmark">Spring &amp; Easing</span>
+    <span class="brand-tag">curve editor</span>
+  </div>
+
+  <div class="top-actions">
+    <span class="engine"><i class="engine-dot" aria-hidden="true"></i><span id="engineLabel">zero dependencies</span></span>
+    <button class="btn btn-quiet" id="copyLink" type="button" aria-label="Copy a link to this curve" title="Copy a link to this curve">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.9.3l1.9-1.9a2.7 2.7 0 0 0-3.8-3.8l-1 1"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.9-.3L3.6 8.2a2.7 2.7 0 0 0 3.8 3.8l1-1"/></svg>
+      <span>Copy link</span>
+    </button>
+    <button class="btn btn-quiet" id="resetAll" type="button" aria-label="Reset to defaults" title="Reset to defaults">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.4A5 5 0 1 1 3 9.6"/><path d="M3 3v3.6h3.6"/></svg>
+      <span>Reset</span>
+    </button>
+  </div>
+</header>
+
+<main class="bench" id="bench">
+
+  <section class="stage" aria-label="Curve and live preview">
+
+    <section class="panel curve-panel" aria-labelledby="curveTitle">
+      <div class="panel-head">
+        <div class="head-text">
+          <h1 class="panel-title" id="curveTitle">Response curve</h1>
+          <p class="panel-sub" id="curveSub">spring · settles in 690 ms</p>
+        </div>
+        <div class="mode-switch" role="tablist" aria-label="Curve model">
+          <button class="mode-btn" id="modeSpring" role="tab" type="button" data-mode="spring" aria-selected="true">Spring</button>
+          <button class="mode-btn" id="modeBezier" role="tab" type="button" data-mode="bezier" aria-selected="false">Cubic bezier</button>
+        </div>
+      </div>
+
+      <div class="graph-wrap" id="graphWrap">
+        <svg class="graph" id="graph" role="group" aria-label="Spring response curve: value over time">
+          <defs>
+            <linearGradient id="curveStroke" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#6D28D9"/>
+              <stop offset="0.55" stop-color="#A855F7"/>
+              <stop offset="1" stop-color="#D8B4FE"/>
+            </linearGradient>
+            <linearGradient id="curveFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#A855F7" stop-opacity="0.22"/>
+              <stop offset="1" stop-color="#A855F7" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g id="gridLayer"></g>
+          <path id="curveFillPath" fill="url(#curveFill)" d=""></path>
+          <path id="compareLine" class="compare-curve" d=""></path>
+          <path id="curveLine" fill="none" stroke="url(#curveStroke)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d=""></path>
+          <g id="handleLayer"></g>
+          <line id="playhead" class="playhead" x1="0" y1="0" x2="0" y2="0"></line>
+          <circle id="playheadDot" class="playhead-dot" r="4.5"></circle>
+        </svg>
+      </div>
+
+      <div class="curve-foot">
+        <span id="curveTrace">overshoot 8.7% · ζ 0.607 · f 2.4 Hz</span>
+        <span class="curve-dur" id="curveDur">690 ms</span>
+      </div>
+    </section>
+
+    <section class="panel timeline" aria-label="Timeline">
+      <button class="play-btn" id="playBtn" type="button" aria-label="Pause preview" title="Play / pause (space)">
+        <svg class="ico-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="0.8"/><rect x="9.4" y="3" width="2.6" height="10" rx="0.8"/></svg>
+        <svg class="ico-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.4 12.4 8 5 12.6Z"/></svg>
+      </button>
+      <button class="tl-btn" id="replayBtn" type="button" title="Replay (R)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 6.6A4.9 4.9 0 1 1 3.2 9.6"/><path d="M3.1 3.2v3.5h3.5"/></svg>
+        <span>Replay</span>
+      </button>
+      <div class="scrub-wrap">
+        <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Scrub preview timeline">
+        <span class="scrub-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+      <span class="time-read" id="timeRead">0.00 / 0.69 s</span>
+      <label class="loop-toggle" title="Loop the preview">
+        <input type="checkbox" id="loopChk" checked>
+        <span>Loop</span>
+      </label>
+    </section>
+
+    <section class="panel preview-panel" aria-labelledby="previewTitle">
+      <div class="panel-head preview-head">
+        <div class="head-text">
+          <h2 class="panel-title small" id="previewTitle">Live targets</h2>
+          <p class="panel-sub">one clock · four properties</p>
+        </div>
+        <div class="compare-pick">
+          <label for="compareSel">Compare</label>
+          <select id="compareSel">
+            <option value="0.25,0.1,0.25,1">Ease</option>
+            <option value="0,0,1,1">Linear</option>
+            <option value="0.4,0,0.2,1" selected>Material</option>
+            <option value="0.34,1.56,0.64,1">Back out</option>
+            <option value="0.65,0,0.35,1">Ease in-out</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="specimens">
+        <figure class="specimen">
+          <figcaption><span class="sp-name">TranslateX</span><span class="sp-read" id="readTranslate">0 px</span></figcaption>
+          <div class="sp-stage">
+            <div class="track-line" id="trackLine"></div>
+            <span class="sp-pill" id="targetTranslate">toast</span>
+          </div>
+        </figure>
+
+        <figure class="specimen">
+          <figcaption><span class="sp-name">Scale</span><span class="sp-read" id="readScale">0.70×</span></figcaption>
+          <div class="sp-stage sp-center">
+            <div class="sp-card" id="targetScale"><strong>Draft saved</strong><span>just now</span></div>
+          </div>
+        </figure>
+
+        <figure class="specimen">
+          <figcaption><span class="sp-name">Drawer</span><span class="sp-read" id="readDrawer">off-canvas</span></figcaption>
+          <div class="sp-stage">
+            <div class="mini-ui">
+              <span class="mini-bar"></span>
+              <span class="mini-block"></span>
+              <span class="mini-block short"></span>
+              <span class="mini-row"></span>
+              <span class="mini-row"></span>
+              <div class="mini-scrim" id="targetScrim"></div>
+              <div class="mini-drawer" id="targetDrawer">
+                <span class="md-title">Filters</span>
+                <span class="md-line"></span><span class="md-line"></span><span class="md-line short"></span>
+                <span class="md-apply">Apply</span>
+              </div>
+            </div>
+          </div>
+        </figure>
+
+        <figure class="specimen">
+          <figcaption><span class="sp-name">RotateY</span><span class="sp-read" id="readRotate">90°</span></figcaption>
+          <div class="sp-stage sp-center flip-stage">
+            <div class="flip-icon" id="targetRotate">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
+            </div>
+          </div>
+        </figure>
+      </div>
+
+      <div class="cmp-block">
+        <div class="cmp-lane">
+          <span class="cmp-tag current">Current</span>
+          <div class="cmp-track"><span class="cmp-pill current" id="cmpCurrent">current</span></div>
+        </div>
+        <div class="cmp-lane">
+          <span class="cmp-tag alternate">Compare</span>
+          <div class="cmp-track"><span class="cmp-pill alternate" id="cmpCompare">compare</span></div>
+        </div>
+      </div>
+    </section>
+
+  </section>
+
+  <aside class="panel rail" aria-label="Curve parameters">
+
+    <div class="rail-block" id="springPresetsBlock">
+      <div class="block-head">
+        <h2>Spring presets</h2>
+        <span class="block-meta">6 tuned</span>
+      </div>
+      <div class="preset-list" id="presetList"></div>
+    </div>
+
+    <div class="rail-block" id="springFieldsBlock">
+      <div class="block-head">
+        <h2>Physics</h2>
+        <span class="block-meta">k · c · m · v₀</span>
+      </div>
+      <div class="field-list" id="fieldList"></div>
+    </div>
+
+    <div class="rail-block" id="bezierBlock" hidden>
+      <div class="block-head">
+        <h2>Bezier presets</h2>
+        <span class="block-meta">unit square</span>
+      </div>
+      <div class="preset-list" id="bezierPresetList"></div>
+    </div>
+
+    <div class="rail-block" id="bezierFieldsBlock" hidden>
+      <div class="block-head">
+        <h2>Control points</h2>
+        <span class="block-meta">x · y</span>
+      </div>
+      <div class="point-grid" id="pointGrid">
+        <label class="point-field"><span>P1 x</span><input id="bx1" type="number" min="0" max="1" step="0.01" value="0.34" inputmode="decimal"></label>
+        <label class="point-field"><span>P1 y</span><input id="by1" type="number" min="-0.6" max="1.6" step="0.01" value="1.2" inputmode="decimal"></label>
+        <label class="point-field"><span>P2 x</span><input id="bx2" type="number" min="0" max="1" step="0.01" value="0.64" inputmode="decimal"></label>
+        <label class="point-field"><span>P2 y</span><input id="by2" type="number" min="-0.6" max="1.6" step="0.01" value="1" inputmode="decimal"></label>
+      </div>
+      <div class="duration-field">
+        <label for="durationInput">Duration</label>
+        <div class="dur-input"><input id="durationInput" type="number" min="100" max="3000" step="10" value="600"><span>ms</span></div>
+      </div>
+      <p class="rail-hint">Drag either handle on the curve. Y may leave 0–1 for overshoot.</p>
+    </div>
+
+    <div class="rail-block" id="traceBlock">
+      <div class="block-head">
+        <h2>Trace</h2>
+        <span class="block-meta" id="traceMeta">spring</span>
+      </div>
+      <dl class="trace-list" id="traceList"></dl>
+    </div>
+
+  </aside>
+
+  <aside class="panel export" aria-label="Export code">
+    <div class="panel-head">
+      <div class="head-text">
+        <h2 class="panel-title small">Export</h2>
+        <p class="panel-sub" id="exportSub">spring · 690 ms</p>
+      </div>
+      <button class="btn btn-copy" id="copyCode" type="button" aria-label="Copy the code below" title="Copy the code below">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5V3.9A1.4 1.4 0 0 0 9.1 2.5H3.9A1.4 1.4 0 0 0 2.5 3.9v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6"/></svg>
+        <span id="copyLabel">Copy</span>
+      </button>
+    </div>
+
+    <div class="export-tabs" role="tablist" aria-label="Export format">
+      <button class="export-tab" role="tab" type="button" data-tab="css" aria-selected="true">CSS</button>
+      <button class="export-tab" role="tab" type="button" data-tab="waapi" aria-selected="false">WAAPI</button>
+      <button class="export-tab" role="tab" type="button" data-tab="motion" aria-selected="false">Motion</button>
+      <button class="export-tab" role="tab" type="button" data-tab="svg" aria-selected="false">SVG</button>
+    </div>
+
+    <div class="code-head">
+      <span id="codeFormat">linear(...)</span>
+      <span id="codeMeta">52 stops</span>
+    </div>
+    <p class="code-note" id="codeNote"></p>
+    <pre class="code-block" id="codeBlock" tabindex="0" aria-live="polite"><code id="code"></code></pre>
+    <div class="export-foot">
+      <span class="foot-dot" aria-hidden="true"></span>
+      <span id="exportCompat">Chrome 113+ · Safari 17.2+ · Firefox 112+</span>
+    </div>
+  </aside>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<footer class="statusbar">
+  <span class="sb-left"><span class="sb-ready" aria-hidden="true"></span><span id="statusText">spring ready</span></span>
+  <span class="sb-keys">
+    <span><kbd>Space</kbd> play</span>
+    <span><kbd>R</kbd> replay</span>
+    <span><kbd>←</kbd><kbd>→</kbd> scrub</span>
+  </span>
+  <span class="sb-right">CSS linear() · WAAPI · Motion</span>
+</footer>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

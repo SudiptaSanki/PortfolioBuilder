@@ -10,6 +10,7 @@ import { setRepaintHook } from "./playground/controls.js";
 import { applyTuning } from "./playground/playground.js";
 import { LAB } from "./lab/lab.js";
 import { initSymbols, open as openSymbols, close as closeSymbols, isOpen as symbolsOpen, symbolCount } from "./symbols/symbols.js";
+import { initMotion, open as openMotion, close as closeMotion, isOpen as motionOpen } from "./motion/motion.js";
 import { initShowcase } from "./home/showcase.js";
 import { initKit, openKit, closeKit, isKitOpen, currentTab as kitTab } from "./kit/kit.js";
 import { kitIds, kitCount, inKit, addKit, removeKit, clearKit } from "./kit/store.js";
@@ -51,6 +52,7 @@ initShowcase();
 initPlayground();
 initKit();
 initSymbols();
+initMotion();
 document.querySelectorAll("[data-sym-count]").forEach(function (el) { el.textContent = symbolCount().toLocaleString("en-US"); });
 
 /* ---------------- deep links ---------------- */
@@ -78,10 +80,18 @@ window.addEventListener("hashchange", function () {
   if (/^#symbols\b/.test(location.hash || "")) {
     if (isPlaygroundOpen()) closePlayground({ keepScroll: true });
     if (LAB.isOpen()) LAB.close();
+    if (motionOpen()) closeMotion();
     openSymbols();
     return;
   }
   if (symbolsOpen()) closeSymbols();
+  if (/^#motion\b/.test(location.hash || "")) {
+    if (isPlaygroundOpen()) closePlayground({ keepScroll: true });
+    if (LAB.isOpen()) LAB.close();
+    openMotion();
+    return;
+  }
+  if (motionOpen()) closeMotion();
   if (/^#lab\b/.test(location.hash || "")) {
     if (isPlaygroundOpen()) closePlayground({ keepScroll: true });
     LAB.open();
@@ -90,6 +100,7 @@ window.addEventListener("hashchange", function () {
   if (LAB.isOpen()) LAB.close();
   var id = pgIdFromHash();
   if (id) {
+    if (motionOpen()) closeMotion();
     if (currentId() !== id) openPlayground(id, { fromHash: true });
   } else if (isPlaygroundOpen()) {
     closePlayground();
@@ -120,7 +131,8 @@ if (bootId && BY_ID[bootId]) {
   jumpToHash();
   if (/^#lab\b/.test(location.hash || "")) LAB.open();
   if (/^#symbols\b/.test(location.hash || "")) openSymbols();
-  if (requestedCat && cats.indexOf(requestedCat) !== -1 && !/^#(lab|symbols)\b/.test(location.hash || "")) {
+  if (/^#motion\b/.test(location.hash || "")) openMotion();
+  if (requestedCat && cats.indexOf(requestedCat) !== -1 && !/^#(lab|symbols|motion)\b/.test(location.hash || "")) {
     var shelfEl = document.getElementById("shelf");
     if (shelfEl && !isEmbedded) shelfEl.scrollIntoView({ behavior: "auto" });
   }
@@ -163,6 +175,18 @@ window.SHELF = {
   },
   go: function (p) { state.page = Math.max(1, Math.min(p, Math.ceil(ALL.length / state.per))); render(); window.scrollTo({ top: 0 }); },
   filtered: function () { return ALL.length; },
+  /* console helpers for the motion index work: how many pieces a term
+     matches, and the ids one family owns */
+  matches: function (term) {
+    var t = String(term || "").toLowerCase();
+    return ALL.filter(function (m) { return m.hay.indexOf(t) !== -1; }).length;
+  },
+  family: function (slug) {
+    return ALL.filter(function (m) { return m.f && m.f.slug === slug; }).map(function (m) { return m.id; });
+  },
+  motion: function (term) {
+    return ALL.filter(function (m) { return m.motion && m.motion.toLowerCase() === String(term || "").toLowerCase(); }).length;
+  },
   state: function () { return state; },
   playground: {
     id: currentId,
