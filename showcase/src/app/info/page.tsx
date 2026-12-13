@@ -87,10 +87,10 @@ export default function InfoPage() {
           </div>
           <div className="flex items-center gap-3">
             <Link
-              href="/"
+              href="/admin/"
               className="rounded-lg border border-[#24242c] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#e4e4e7] hover:border-[#3f3f4a]"
             >
-              Browse templates
+              Admin console
             </Link>
             <Link
               href="/components/"

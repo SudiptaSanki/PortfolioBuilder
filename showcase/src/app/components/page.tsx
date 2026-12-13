@@ -14,59 +14,11 @@ import {
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import componentsMeta from '@/data/components-meta.json';
+import componentsRegistry from '@/data/components-registry.json';
 
 type WorkbenchView = 'shelf' | 'motion' | 'lab' | 'symbols';
 
-const COMPONENT_PACKS = [
-  {
-    name: 'Core UI & Effects',
-    kind: 'Multi-stack · 30 modules',
-    href: '/component-packs/core-ui-and-effects-pack/index.html',
-    detail: '20 core interface primitives and 10 special effects with HTML+CSS+JS, Tailwind, and React JSX exports.',
-  },
-  {
-    name: 'Editorial & Canvas',
-    kind: 'Multi-stack · 30 modules',
-    href: '/component-packs/editorial-webgl-and-layout-pack/index.html',
-    detail: 'Editorial grids, Canvas 2D shaders, and layout systems ready to copy across HTML, Tailwind, or React.',
-  },
-  {
-    name: 'Kinetic & Tactile UI',
-    kind: 'Multi-stack · 30 modules',
-    href: '/component-packs/kinetic-tactile-ui-pack/index.html',
-    detail: 'Tactile controls, pointer-driven surfaces, and spring motion components in three export targets.',
-  },
-  {
-    name: 'Ghost Type & Blueprint',
-    kind: 'Multi-stack · 24 modules',
-    href: '/component-packs/ghost-type-and-blueprint-pack/index.html',
-    detail: 'Technical ghost typography, wireframe overlays, and schematic blueprint grids across HTML, Tailwind, and React.',
-  },
-  {
-    name: 'Winter & Festival Celebration',
-    kind: 'Multi-stack · 30 modules',
-    href: '/component-packs/winter-festival-celebration-pack/index.html',
-    detail: 'Seasonal WebGL snowfall, interactive countdown modules, and celebratory UI banners in three stacks.',
-  },
-  {
-    name: 'Festival & Kinetic Showtime',
-    kind: 'Multi-stack · 24 modules',
-    href: '/component-packs/festival-showtime-pack/index.html',
-    detail: 'Marquee stage timers, cultural lineup grids, and kinetic event cards with multi-stack code copy.',
-  },
-  {
-    name: 'Portfolio Motion Effects',
-    kind: 'ES modules · 10 modules',
-    href: '/component-packs/portfolio-motion-effects/index.html',
-    detail: 'Glass Shatter, Silk Page, Flashlight Mode, Pour Scroll, Pond Ripple, Photo Trail, Book Flip, and Liquid Glass.',
-  },
-  {
-    name: 'Kinetic Grid & Orbit',
-    kind: 'ES modules · 6 modules',
-    href: '/component-packs/kinetic-grid-and-orbit-pack/index.html',
-    detail: 'Sliding Puzzle Grid, Gaussian Wave Matrix, SVG Orbit Dial, Random Cell Mask, Blueprint Glow, and Magnetic Repulsion.',
-  },
-];
+const COMPONENT_PACKS = componentsRegistry.packs;
 
 const CRAFT_PACKS = [
   {
@@ -421,10 +373,10 @@ export default function ComponentsPage() {
         <div className="flex flex-col justify-between gap-4 border-b border-[#1f1f24] pb-5 sm:flex-row sm:items-end">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
-              {componentsMeta.packCount} standalone component packs ({componentsMeta.packModuleCount} modules)
+              {componentsRegistry.packCount} standalone component packs ({componentsRegistry.packModuleCount} modules)
             </h2>
             <p className="mt-1.5 text-sm text-[#a1a1aa]">
-              Six multi-stack packs with HTML+CSS+JS, Tailwind, and React exports alongside two ES-module effect packs.
+              Auto-discovered multi-stack and ES-module component packs ready to preview and copy.
             </p>
           </div>
           <Link
@@ -439,7 +391,7 @@ export default function ComponentsPage() {
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {COMPONENT_PACKS.map((pack) => (
             <a
-              key={pack.href}
+              key={pack.id}
               href={pack.href}
               target="_blank"
               rel="noopener noreferrer"
@@ -447,7 +399,7 @@ export default function ComponentsPage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] text-[#e7b86b]">{pack.kind}</span>
+                  <span className="font-mono text-[11px] text-[#e7b86b]">{pack.kindLabel}</span>
                   <ArrowUpRight className="h-3.5 w-3.5 text-[#71717a]" />
                 </div>
                 <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">{pack.name}</h3>
@@ -598,6 +550,9 @@ export default function ComponentsPage() {
             </Link>
             <Link href="/info/" className="hover:text-[#f4f4f5]">
               Overview
+            </Link>
+            <Link href="/admin/" className="hover:text-[#f4f4f5]">
+              Admin
             </Link>
             <a
               href="https://github.com/SudiptaSanki/PortfolioBuilder"

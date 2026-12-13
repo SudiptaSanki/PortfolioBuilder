@@ -13,37 +13,25 @@ import { useAuth } from '@/context/AuthContext';
 import { getFirebaseDb } from '@/lib/firebase';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
 
-const ALL_CATEGORIES = [
-  'All', 'saved', 'festival', 'technical', 'engineering', 'research', 'educator',
-  'medical', 'wellness-sports', 'agriculture', 'transport-aviation', 'construction-trades',
-  'creative', 'business', 'law-public', 'music', 'retail', 'services', 'startup', 'gaming'
-];
+const CATEGORY_META_MAP: Record<string, { label: string; color: string }> = Object.fromEntries(
+  (catalogStats.categoriesMeta || []).map((c) => [c.id, { label: c.label, color: c.color }])
+);
 
 const CATEGORY_LABELS: Record<string, string> = {
   All: 'All templates',
   saved: 'Saved',
-  festival: 'Festival & Cultural',
-  technical: 'Technical & Software',
-  engineering: 'Engineering',
-  research: 'Science & Research',
-  educator: 'Educators & Training',
-  medical: 'Medical & Healthcare',
-  'wellness-sports': 'Wellness & Sports',
-  agriculture: 'Agriculture & Farming',
-  'transport-aviation': 'Aviation, Rail & Maritime',
-  'construction-trades': 'Construction & Trades',
-  creative: 'Creative & Design',
-  business: 'Business & Finance',
-  'law-public': 'Law & Public Service',
-  music: 'Music & Audio',
-  retail: 'Retail & Shops',
-  services: 'Services & Hospitality',
-  startup: 'Startups & Students',
-  gaming: 'Gaming & Esports',
+  ...Object.fromEntries((catalogStats.categoriesMeta || []).map((c) => [c.id, c.label])),
 };
+
+const ALL_CATEGORIES: string[] = [
+  'All',
+  'saved',
+  ...(catalogStats.categoriesMeta || []).map((c) => c.id),
+];
 
 const COLLECTION_FILTERS = [
   'All collections',
+  'Recently added',
   'Flagship & New Wave',
   'Core Library',
   'Community Hosted',
@@ -72,28 +60,11 @@ const STYLE_FILTERS: Array<{ label: string; tag: string }> = [
 
 const STACK_FILTERS = ['All stacks', 'HTML/CSS/JS', 'React', 'Next.js', 'Vue'];
 const STRUCTURE_FILTERS = ['All structures', 'Single-page', 'Multi-page'];
-const SORT_OPTIONS = ['Featured', 'Name A-Z', 'Name Z-A', 'Category', 'Stack', 'Role A-Z'];
+const SORT_OPTIONS = ['Featured', 'Recently added', 'Name A-Z', 'Name Z-A', 'Category', 'Stack', 'Role A-Z'];
 
-const CATEGORY_DOT_COLORS: Record<string, string> = {
-  festival: '#f59e0b',
-  technical: '#4ade80',
-  engineering: '#38bdf8',
-  research: '#60a5fa',
-  educator: '#818cf8',
-  medical: '#f87171',
-  'wellness-sports': '#fb923c',
-  agriculture: '#84cc16',
-  'transport-aviation': '#22d3ee',
-  'construction-trades': '#d97706',
-  creative: '#f472b6',
-  business: '#facc15',
-  'law-public': '#94a3b8',
-  music: '#c084fc',
-  retail: '#fb7185',
-  services: '#a78bfa',
-  startup: '#2dd4bf',
-  gaming: '#e879f9',
-};
+const CATEGORY_DOT_COLORS: Record<string, string> = Object.fromEntries(
+  Object.entries(CATEGORY_META_MAP).map(([id, meta]) => [id, meta.color])
+);
 
 export interface CatalogTemplate {
   id: string;
@@ -112,6 +83,7 @@ export interface CatalogTemplate {
   headline?: string;
   palette?: { bg: string; fg: string; accent: string };
   description?: string;
+  registeredAt?: string;
   platform?: string;
   framework?: string;
   rendering?: string;
@@ -662,7 +634,7 @@ export default function Home() {
   const visibleCollections = useMemo(() => {
     const presentTags = new Set(catalogStats.presentTags);
     return COLLECTION_FILTERS.filter((col) => {
-      if (col === 'All collections') return true;
+      if (col === 'All collections' || col === 'Recently added') return true;
       const required = COLLECTION_TAG_MAP[col] || [];
       return required.some((tag) => presentTags.has(tag));
     });
@@ -701,7 +673,11 @@ export default function Home() {
       const colTags = COLLECTION_TAG_MAP[activeCollection];
       const matchesCollection =
         activeCollection === 'All collections' ||
-        (colTags ? colTags.some((ct) => tags.includes(ct)) : true);
+        (activeCollection === 'Recently added'
+          ? Boolean(t.registeredAt && t.registeredAt >= catalogStats.recentCutoffDate)
+          : colTags
+            ? colTags.some((ct) => tags.includes(ct))
+            : true);
       const matchesStack = activeStack === 'All stacks' || t.stack === activeStack;
       const matchesStructure =
         activeStructure === 'All structures' ||
@@ -742,6 +718,12 @@ export default function Home() {
         if (aNew !== bNew) return aNew - bNew;
         return (a.name || '').localeCompare(b.name || '');
       });
+    } else if (sortBy === 'Recently added') {
+      sorted.sort(
+        (a, b) =>
+          (b.registeredAt || '').localeCompare(a.registeredAt || '') ||
+          (a.name || '').localeCompare(b.name || '')
+      );
     } else if (sortBy === 'Name A-Z') {
       sorted.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     } else if (sortBy === 'Name Z-A') {
@@ -1172,6 +1154,9 @@ export default function Home() {
             <Link href="/info/" className="hover:text-[#f4f4f5]">
               Overview
             </Link>
+            <Link href="/admin/" className="hover:text-[#f4f4f5]">
+              Admin
+            </Link>
             <a
               href="https://github.com/SudiptaSanki/PortfolioBuilder"
               target="_blank"
@@ -1285,6 +1270,9 @@ function TemplateCard({
   const headline = template.headline || template.name;
   const dotColor = CATEGORY_DOT_COLORS[template.category] || '#a1a1aa';
   const isActivelyLoading = qState.loading && !qState.loaded;
+  const isRecentlyAdded = Boolean(
+    template.registeredAt && template.registeredAt >= catalogStats.recentCutoffDate
+  );
 
   const displayTags = useMemo(() => {
     const priority = tags.filter((t) =>
@@ -1461,9 +1449,16 @@ function TemplateCard({
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold tracking-tight text-[#f4f4f5]">
-              {template.name}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-base font-semibold tracking-tight text-[#f4f4f5]">
+                {template.name}
+              </h3>
+              {isRecentlyAdded && (
+                <span className="shrink-0 rounded border border-[#e7b86b]/40 bg-[#e7b86b]/12 px-1.5 py-0.5 font-mono text-[10px] text-[#e7b86b]">
+                  Recent
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 truncate text-xs text-[#a1a1aa]">
               {template.role || template.profession} · {template.theme || 'Editorial Theme'}
             </p>

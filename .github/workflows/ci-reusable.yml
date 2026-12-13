@@ -1,0 +1,116 @@
+name: Reusable CI Validation & Build
+
+on:
+  workflow_call:
+    inputs:
+      base_ref:
+        description: Base Git ref for changed-file URL and duplicate scans
+        required: false
+        type: string
+        default: origin/develop
+      run_ai_dedup:
+        description: Enable Layer 2 AI semantic review when free-tier or Omni-Router secrets are configured
+        required: false
+        type: boolean
+        default: true
+      upload_report:
+        description: Upload similarity-report.md as a workflow artifact
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  validate:
+    name: Validate, Test, Dedup & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: showcase/package-lock.json
+
+      - name: Restore Duplicate Detection Fingerprint & AI Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            registry/cache/fingerprints.json
+            registry/cache/ai-similarity-cache.json
+          key: dedup-cache-${{ runner.os }}-${{ hashFiles('scripts/similarity/*.js', 'registry/ai-router.config.json') }}-${{ github.sha }}
+          restore-keys: |
+            dedup-cache-${{ runner.os }}-${{ hashFiles('scripts/similarity/*.js', 'registry/ai-router.config.json') }}-
+            dedup-cache-${{ runner.os }}-
+
+      - name: Security Pre-Check (Block Committed Secrets)
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)|service-account.*\.json$' | grep -v '\.env\.example$'; then
+            echo "ERROR: Potential secret or .env file tracked in Git."
+            exit 1
+          fi
+          echo "PASS: No tracked .env or service account files found."
+
+      - name: Validate Templates, Community Manifests & Canonical Layout
+        run: node scripts/validate-templates.js
+
+      - name: Validate Component Packs & Browser Tools
+        run: node scripts/validate-components.js
+
+      - name: Verify Centralized Registry Consistency
+        run: node scripts/build-registry.js --check
+
+      - name: Run Unit, Registry, Similarity & Shard Tests
+        run: npm run test:all
+
+      - name: Verify Changed Contributor-Hosted Live URLs & Framing Headers
+        run: node scripts/validate-urls.js --changed
+
+      - name: Run Hybrid Duplicate Detection & AI Similarity Check
+        env:
+          OMNI_ROUTER_URL: ${{ secrets.OMNI_ROUTER_URL }}
+          OMNI_ROUTER_API_KEY: ${{ secrets.OMNI_ROUTER_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_PROVIDERS_JSON: ${{ secrets.AI_PROVIDERS_JSON }}
+        run: |
+          EXTRA_FLAGS="--fail-on-exact"
+          if [ "${{ inputs.run_ai_dedup }}" != "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --no-ai"
+          fi
+          node scripts/check-duplicates.js --changed --base "${{ inputs.base_ref }}" $EXTRA_FLAGS
+
+      - name: Upload Similarity Report Artifact
+        if: always() && inputs.upload_report == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: similarity-report
+          path: |
+            registry/reports/similarity-report.md
+            registry/reports/similarity-report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Install Showcase Dependencies
+        run: npm --prefix showcase ci
+
+      - name: Dependency Security Audit (Critical Only)
+        run: npm --prefix showcase audit --omit=dev --audit-level=critical
+
+      - name: Lint Showcase (ESLint)
+        run: npm --prefix showcase run lint
+
+      - name: Type Check Showcase (TypeScript)
+        run: npm --prefix showcase run typecheck
+
+      - name: Build Showcase Static Export
+        run: npm --prefix showcase run build

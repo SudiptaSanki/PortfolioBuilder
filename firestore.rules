@@ -2,9 +2,22 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only allow users to read/write their own favorites collection
+    // Allow signed-in users to read/write only their own favorites
     match /users/{userId}/favorites/{templateId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Role-based access control: admin membership documents are managed via
+    // Firebase Console or Admin SDK only; signed-in users may check their own role.
+    match /admins/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    // Admin review decisions for duplicate/similarity candidates
+    match /reviewDecisions/{candidateId} {
+      allow read, write: if request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
   }
 }

@@ -35,7 +35,7 @@ export default function SiteHeader() {
     {
       href: '/tools/',
       label: 'Tools',
-      count: '7',
+      count: String(catalogStats.toolCount),
       active: isTools,
     },
     {

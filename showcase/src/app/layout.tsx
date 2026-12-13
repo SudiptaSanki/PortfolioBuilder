@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SmoothScroll from "@/components/SmoothScroll";
 import { AuthProvider } from "@/context/AuthContext";
+import catalogStats from "@/data/catalog-stats.json";
+import componentsMeta from "@/data/components-meta.json";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,14 +16,19 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const tplCount = catalogStats.templateCount.toLocaleString("en-US");
+const indCount = catalogStats.industryCount;
+const compCount = componentsMeta.totalPieces.toLocaleString("en-US");
+const packCount = catalogStats.packCount;
+const packModCount = catalogStats.packModuleCount.toLocaleString("en-US");
+const toolCount = catalogStats.toolCount;
+
 export const metadata: Metadata = {
-  title: "Portfolio Builder: 917 Live Portfolio Templates, 7,357 UI Components & 8 Packs",
-  description:
-    "Browse 917 deployed open-source portfolio templates across 18 industries, 7,357 copyable CSS and JavaScript components, 8 standalone component packs (184 modules), Shape Forge SVG Studio, and 6 browser dev tools.",
+  title: `Portfolio Builder: ${tplCount} Live Portfolio Templates, ${compCount} UI Components & ${packCount} Packs`,
+  description: `Browse ${tplCount} deployed open-source portfolio templates across ${indCount} industries, ${compCount} copyable CSS and JavaScript components, ${packCount} standalone component packs (${packModCount} modules), and ${toolCount} browser dev and SVG tools.`,
   openGraph: {
     title: "Portfolio Builder: Live Portfolio Templates, UI Components & SVG/Dev Tools",
-    description:
-      "917 open-source portfolio templates, 7,357 live CSS/JS UI components, 8 component packs, Shape Forge SVG Studio, and 6 standalone frontend dev tools.",
+    description: `${tplCount} open-source portfolio templates, ${compCount} live CSS/JS UI components, ${packCount} component packs, and ${toolCount} standalone frontend tools.`,
     type: "website",
   },
 };

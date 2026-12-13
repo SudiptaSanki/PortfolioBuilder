@@ -73,19 +73,20 @@ node scripts/load-balancer.js assign templates/static/html/<category>/<role>/<sl
 
 ## 3. Fast Scaffolding with the CLI
 
-Generate a valid Track 1 or Track 2 manifest and automatically probe your live URL's HTTP status and framing headers:
+Generate a valid Core, Track 1, or Track 2 manifest (with automatic live URL HTTP and iframe header probing for self-hosted tracks):
 
 ```bash
-npm run community:init
+npm run submit:template
 ```
 
-Then verify everything locally before opening a Pull Request:
+For Track 1 / Track 2 directly, `npm run community:init` remains supported as an alias.
+
+Then verify everything locally on a `feature/*` branch created from `develop` before opening a Pull Request targeting `develop`:
 
 ```bash
-npm run validate
+npm run validate:all
 npm run validate:community-urls
-npm run catalog:generate
-npm run test:phase3
+npm run test:all
 ```
 
 ---
