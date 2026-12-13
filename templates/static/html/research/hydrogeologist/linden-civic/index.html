@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linden Civic Observatory — the basin, measured hour by hour</title>
+<meta name="description" content="A public instrument network reading the air, water and canopy of the Linden basin. Live station readings, seasonal dossiers and a watershed simulator.">
+<meta name="theme-color" content="#0d2b26">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230d2b26'/%3E%3Cpath d='M16 5 27 16 16 27 5 16Z' fill='none' stroke='%23e8eef2' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23d97706'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/main.css">
+<script>document.documentElement.classList.replace('no-js','js');</script>
+</head>
+<body data-head="over">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="head-in">
+    <a class="brand" href="index.html" aria-label="Linden Civic Observatory, home">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 2.5 29.5 16 16 29.5 2.5 16Z" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M16 8 24 16l-8 8-8-8Z" stroke="currentColor" stroke-width="1" opacity=".5"/>
+        <circle cx="16" cy="16" r="2.1" fill="#d97706"/>
+      </svg>
+      <span class="brand-txt">
+        <span class="brand-name">Linden Civic Observatory</span>
+        <span class="brand-sub">Basin network · est. 2015</span>
+      </span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary">
+      <a href="stations.html">Network</a>
+      <a href="reports.html">Dossiers</a>
+      <a href="lab.html">Watershed lab</a>
+    </nav>
+    <div class="head-cta">
+      <a class="btn btn--amber" href="stations.html">Live readings
+        <svg class="arw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
+      </a>
+    </div>
+    <button class="burger" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Open menu">
+      <span></span>
+    </button>
+  </div>
+</header>
+
+<div class="drawer" id="drawer" hidden>
+  <nav aria-label="Mobile">
+    <a href="index.html" aria-current="page"><span class="idx">01</span>Observatory</a>
+    <a href="stations.html"><span class="idx">02</span>Network</a>
+    <a href="reports.html"><span class="idx">03</span>Dossiers</a>
+    <a href="lab.html"><span class="idx">04</span>Watershed lab</a>
+  </nav>
+  <div class="drawer-foot">
+    <div>
+      <div style="font-weight:500;color:#e8eef2">Linden basin, Riverside Way</div>
+      <div class="mono" style="margin-top:6px">Readings update every ten minutes</div>
+    </div>
+    <div class="mono">est. 2015 · CC BY 4.0</div>
+  </div>
+</div>
+
+<main id="main">
+
+  <!-- ============ hero: sensor map + telemetry console ============ -->
+  <section class="hero" aria-label="Live basin map">
+    <div class="hero-map">
+      <canvas id="sensorMap" role="img" aria-label="Isometric map of the Linden basin and its sensor stations. Use the station buttons to read each one."></canvas>
+      <div class="hero-tip" aria-hidden="true"></div>
+    </div>
+
+    <div class="hero-in">
+      <div class="hero-copy">
+        <div class="hero-kicker"><span class="live-dot"></span>Live · twelve masts reporting</div>
+        <h1>Linden, measured <em>hour by hour</em></h1>
+        <p class="hero-lede">A public instrument network on the basin's air, water and canopy. Every reading is published, including the ones that make the town look bad.</p>
+        <div class="hero-acts">
+          <a class="btn btn--amber" href="stations.html">Explore the station network
+            <svg class="arw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
+          </a>
+          <a class="btn btn--onDark" href="lab.html">Run the watershed lab</a>
+        </div>
+      </div>
+      <div class="hero-map-legend" aria-hidden="true">
+        <span><i class="warm"></i>Station on watch</span>
+        <span><i></i>Measured contour</span>
+        <span><i class="soft"></i>River stage</span>
+      </div>
+    </div>
+
+    <div class="console" role="region" aria-label="Selected station readings" aria-live="polite">
+      <div class="console-in">
+        <div class="station-id">
+          <div class="st-name"><span class="dot"></span><span id="cName">Riverside Gate</span></div>
+          <div class="st-meta"><b id="cId">LN-01</b> · <span id="cRegion">Riverbend</span> · sent <span id="cTime">22:36</span></div>
+          <p class="st-note" id="cNote">The oldest mast in the network, bolted to the flood gate in 2015. Reads the river before the town does.</p>
+        </div>
+        <div class="readings">
+          <div class="reading" data-key="temp">
+            <span class="reading-label">Air temp</span>
+            <div class="reading-val"><span class="v" data-v>24.1</span><span class="u">°C</span></div>
+            <div class="reading-bar"><i data-bar style="width:60%"></i></div>
+            <div class="reading-delta" data-delta>+0.8 vs 24 h</div>
+          </div>
+          <div class="reading" data-key="pm25">
+            <span class="reading-label">PM2.5</span>
+            <div class="reading-val"><span class="v" data-v>8.2</span><span class="u">µg/m³</span></div>
+            <div class="reading-bar"><i data-bar style="width:27%"></i></div>
+            <div class="reading-delta" data-delta>−0.4 vs 24 h</div>
+          </div>
+          <div class="reading" data-key="rh">
+            <span class="reading-label">Humidity</span>
+            <div class="reading-val"><span class="v" data-v>61</span><span class="u">%</span></div>
+            <div class="reading-bar"><i data-bar style="width:61%"></i></div>
+            <div class="reading-delta" data-delta>+3 vs 24 h</div>
+          </div>
+          <div class="reading" data-key="level">
+            <span class="reading-label">Water level</span>
+            <div class="reading-val"><span class="v" data-v>1.42</span><span class="u">m</span></div>
+            <div class="reading-bar"><i data-bar style="width:55%"></i></div>
+            <div class="reading-delta" data-delta>+0.12 vs 24 h</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ what the network watches ============ -->
+  <section class="sect" aria-labelledby="watch-h">
+    <div class="wrap">
+      <div class="sect-head reveal">
+        <h2 id="watch-h">What the network watches</h2>
+        <p>Every mast carries the same core instruments, so a reading on the ridge can be held against one at the harbour mouth. Volunteers calibrate the set once a month, in the open.</p>
+      </div>
+      <div class="watchers reveal">
+        <div class="watcher">
+          <svg class="glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <path d="M4 22h24M8 22a8 8 0 0 1 16 0"/><path d="M16 14v-3M6 10h4M22 10h4"/>
+          </svg>
+          <h3>Air</h3>
+          <p>Temperature, fine particulate and humidity at breath height, logged every ten minutes.</p>
+          <dl>
+            <div><dt>PM2.5</dt><dd>optical, 1 min</dd></div>
+            <div><dt>Temp</dt><dd>shielded, 10 min</dd></div>
+            <div><dt>Humidity</dt><dd>capacitive</dd></div>
+          </dl>
+        </div>
+        <div class="watcher">
+          <svg class="glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <path d="M4 12c4-5 8 5 12 0s8 5 12 0M4 21c4-5 8 5 12 0s8 5 12 0"/>
+          </svg>
+          <h3>Water</h3>
+          <p>River stage, tide and well level, read from six gauging points across three catchments.</p>
+          <dl>
+            <div><dt>Stage</dt><dd>± 5 mm</dd></div>
+            <div><dt>Well level</dt><dd>vented</dd></div>
+            <div><dt>Rain</dt><dd>tipping bucket</dd></div>
+          </dl>
+        </div>
+        <div class="watcher">
+          <svg class="glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <path d="M16 27v-9M16 18c-6 0-9-3-9-7 5 0 9 3 9 7ZM16 18c6 0 9-3 9-7-5 0-9 3-9 7Z"/>
+          </svg>
+          <h3>Canopy</h3>
+          <p>Leaf cover is measured by hand along four transects, then checked against satellite greenness.</p>
+          <dl>
+            <div><dt>Transects</dt><dd>4 fixed</dd></div>
+            <div><dt>Cadence</dt><dd>seasonal</dd></div>
+            <div><dt>Light</dt><dd>PAR, 10 min</dd></div>
+          </dl>
+        </div>
+        <div class="watcher">
+          <svg class="glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <circle cx="16" cy="16" r="4"/><path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.5 7.5l2 2M22.5 22.5l2 2M24.5 7.5l-2 2M9.5 22.5l-2 2"/>
+          </svg>
+          <h3>Weather</h3>
+          <p>Rain, wind and sun, kept by the same loggers so nothing has to be matched after the fact.</p>
+          <dl>
+            <div><dt>Wind</dt><dd>2 m, vector</dd></div>
+            <div><dt>Rain</dt><dd>0.2 mm tip</dd></div>
+            <div><dt>Radiation</dt><dd>net, 10 min</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ blueprint grid of field bulletins ============ -->
+  <section class="blueprint" aria-labelledby="bul-h">
+    <div class="wrap">
+      <div class="sect-head reveal">
+        <h2 id="bul-h">Field bulletins</h2>
+        <p>Short notes from the masts, written by the people who maintain them. Sheets B-01 to B-06, December 2026.</p>
+      </div>
+
+      <div class="sheet reveal">
+
+        <article class="mod mod--feature">
+          <div class="mod-top"><span>04 Dec 2026</span><span class="ref">Sheet B-01</span></div>
+          <h3>July ran 3.1 °C above the five-year mean</h3>
+          <p>The ridge stayed cool until the last week of the month. The square did not, and the gap between the two is the widest we have recorded since the masts went up.</p>
+          <p>Every mast logged its warmest July since 2015. The distance between the square and the saddle is now the part of the record the town argues about.</p>
+          <div class="mod-facts">
+            <div><span class="mf-v">+3.1<small>°C</small></span><span class="mf-l">July anomaly</span></div>
+            <div><span class="mf-v">11<small>nights</small></span><span class="mf-l">Above 20 °C, square</span></div>
+            <div><span class="mf-v">42<small>mm</small></span><span class="mf-l">Rain in July</span></div>
+          </div>
+          <div class="mod-fig">
+            <svg viewBox="0 24 520 108" fill="none" role="img" aria-label="Monthly temperature anomaly for 2026: January to December, peaking at 3.1 degrees in July.">
+              <g stroke="#c9d6d9" stroke-width="1">
+                <path d="M0 33h520M0 66h520M0 99h520"/>
+              </g>
+              <path d="M0 99h520" stroke="#9fb5b7" stroke-width="1"/>
+              <path d="M8 92 51 89 94 96 137 78 180 82 223 74 266 46 309 34 352 58 395 68 438 76 481 84" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <g fill="#f6f8fa" stroke="#2563eb" stroke-width="1.6">
+                <circle cx="266" cy="46" r="3.4"/><circle cx="309" cy="34" r="3.4"/>
+              </g>
+              <circle cx="309" cy="34" r="5" stroke="#d97706" stroke-width="1.4"/>
+              <g fill="#6a837d" font-family="Commit Mono, monospace" font-size="9">
+                <text x="8" y="124">JAN</text><text x="94" y="124">MAR</text><text x="180" y="124">MAY</text>
+                <text x="266" y="124">JUL</text><text x="352" y="124">SEP</text><text x="438" y="124">NOV</text>
+              </g>
+              <text x="520" y="26" text-anchor="end" fill="#d97706" font-family="Commit Mono, monospace" font-size="9">+3.1 °C · JUL</text>
+            </svg>
+          </div>
+          <div class="mod-foot">
+            <span class="who"><span class="ini">RO</span>Ruth Okonjo</span>
+            <a class="mod-link" href="reports.html#plate-4">Summer dossier</a>
+          </div>
+        </article>
+
+        <article class="mod mod--tall">
+          <div class="mod-top"><span>27 Nov 2026</span><span class="ref">Sheet B-02</span></div>
+          <h3>The north ridge is thinning at its edge</h3>
+          <p>Four transects, measured the same way since 2018. Three are holding. The fourth has lost a fifth of its leaf cover in two seasons, mostly along the quarry road.</p>
+          <div class="mod-fig">
+            <svg viewBox="0 0 300 168" fill="none" role="img" aria-label="Leaf cover on four transects: 82, 79, 77 and 61 percent, the last one down from 74 percent in 2018.">
+              <g stroke="#c9d6d9" stroke-width="1">
+                <path d="M0 20h300M0 60h300M0 100h300M0 140h300"/>
+              </g>
+              <g>
+                <rect x="10" y="34" width="40" height="106" fill="#2563eb" opacity=".9"/>
+                <rect x="86" y="42" width="40" height="98" fill="#2563eb" opacity=".9"/>
+                <rect x="162" y="46" width="40" height="94" fill="#2563eb" opacity=".9"/>
+                <rect x="238" y="70" width="40" height="70" fill="#d97706"/>
+              </g>
+              <g fill="#6a837d" font-family="Commit Mono, monospace" font-size="9">
+                <text x="10" y="155">T1 82</text><text x="86" y="155">T2 79</text><text x="162" y="155">T3 77</text>
+                <text x="238" y="155">T4 61</text>
+              </g>
+              <text x="238" y="62" fill="#b45309" font-family="Commit Mono, monospace" font-size="9">−13</text>
+            </svg>
+          </div>
+          <div class="mod-foot">
+            <span class="who"><span class="ini">MT</span>Mira Tamm</span>
+            <a class="mod-link" href="reports.html#plate-2">Spring dossier</a>
+          </div>
+        </article>
+
+        <article class="mod">
+          <div class="mod-top"><span>19 Nov 2026</span><span class="ref">B-03</span></div>
+          <h3>Silt is moving earlier each spring</h3>
+          <p>The weir clears six days sooner than it did in 2019. Snowmelt is not the reason; the February rain is.</p>
+          <div class="mod-fig">
+            <svg viewBox="0 0 300 96" fill="none" role="img" aria-label="Turbidity after rain at the old mill weir, peaking two hours after the burst.">
+              <path d="M0 74h300" stroke="#9fb5b7" stroke-width="1"/>
+              <path d="M0 72 26 70 44 26 58 55 74 48 92 62 120 58 160 64 210 68 300 70" stroke="#2563eb" stroke-width="1.8" stroke-linejoin="round"/>
+              <circle cx="44" cy="26" r="3" fill="#d97706"/>
+              <text x="52" y="22" fill="#b45309" font-family="Commit Mono, monospace" font-size="9">peaks +2 h</text>
+            </svg>
+          </div>
+          <div class="mod-foot">
+            <span class="who"><span class="ini">AS</span>Ana Silva</span>
+            <a class="mod-link" href="stations.html#st-ln-02">LN-02</a>
+          </div>
+        </article>
+
+        <article class="mod">
+          <div class="mod-top"><span>12 Nov 2026</span><span class="ref">B-04</span></div>
+          <h3>Rain arrives in shorter, harder bursts</h3>
+          <p>Same total for October, spread over eight fewer hours. The drains notice before the fields do.</p>
+          <div class="mod-fig">
+            <svg viewBox="0 0 300 96" fill="none" role="img" aria-label="Rain intensity per hour on the wettest day, with two sharp peaks.">
+              <path d="M0 78h300" stroke="#9fb5b7" stroke-width="1"/>
+              <g stroke="#2563eb" stroke-width="2">
+                <path d="M18 78V58M38 78V62M58 78V70M78 78V44M98 78V30M118 78V38M138 78V66M158 78V72M178 78V56M198 78V40M218 78V52M238 78V68M258 78V74M278 78V64"/>
+              </g>
+              <circle cx="98" cy="30" r="2.6" fill="#d97706"/>
+            </svg>
+          </div>
+          <div class="mod-foot">
+            <span class="who"><span class="ini">JK</span>Jonas Kerr</span>
+            <a class="mod-link" href="stations.html#st-ln-12">LN-12</a>
+          </div>
+        </article>
+
+        <article class="mod">
+          <div class="mod-top"><span>06 Nov 2026</span><span class="ref">B-05</span></div>
+          <h3>Two wells are close to their trigger level</h3>
+          <p>Uplands Spring has dropped 0.31 m since August. Below 0.40 m the town moves to its first restriction.</p>
+          <div class="mod-fig">
+            <svg viewBox="0 0 300 96" fill="none" role="img" aria-label="Well level at Uplands Spring falling from 0.95 to 0.64 metres against a 0.40 metre trigger.">
+              <g stroke="#c9d6d9" stroke-width="1"><path d="M0 24h300M0 52h300"/></g>
+              <path d="M0 24h300" stroke="#d97706" stroke-width="1" stroke-dasharray="4 4"/>
+              <text x="300" y="18" text-anchor="end" fill="#b45309" font-family="Commit Mono, monospace" font-size="9">trigger 0.40 m</text>
+              <path d="M4 30 60 38 116 44 172 54 228 58 296 64" stroke="#2563eb" stroke-width="1.8" stroke-linejoin="round"/>
+              <circle cx="296" cy="64" r="3" fill="#2563eb"/>
+            </svg>
+          </div>
+          <div class="mod-foot">
+            <span class="who"><span class="ini">PD</span>Priya Desai</span>
+            <a class="mod-link" href="stations.html#st-ln-07">LN-07</a>
+          </div>
+        </article>
+
+        <article class="mod mod--wide">
+          <div class="mod-top"><span>30 Nov 2026</span><span class="ref">Sheet B-06</span></div>
+          <h3>Night noise follows the freight timetable, not the road</h3>
+          <p>The yard's sound log and our mast disagree by about nine minutes, which is roughly how long it takes a loaded wagon to clear the bridge. Weekday readings begin at 04:50 and fall away after the 23:10 departure. The town has asked for a shore-power trial; the first figures from it are due in March.</p>
+          <div class="mod-fig">
+            <svg viewBox="0 0 860 110" fill="none" role="img" aria-label="Hourly night noise at the freight yard, highest between five and seven in the morning and after eleven at night.">
+              <path d="M0 90h860" stroke="#9fb5b7" stroke-width="1"/>
+              <g stroke="#2563eb" stroke-width="2.4">
+                <path d="M14 90V84M42 90V82M70 90V78M98 90V70M126 90V58M154 90V50M182 90V46M210 90V54M238 90V70M266 90V78M294 90V80M322 90V76M350 90V74M378 90V76M406 90V80M434 90V82M462 90V80M490 90V78M518 90V76M546 90V74M574 90V78M602 90V82M630 90V84M658 90V80M686 90V72M714 90V64M742 90V56M770 90V44M798 90V52M826 90V70M854 90V86"/>
+              </g>
+              <g fill="#6a837d" font-family="Commit Mono, monospace" font-size="9">
+                <text x="14" y="104">00</text><text x="266" y="104">06</text><text x="546" y="104">12</text><text x="798" y="104">18</text><text x="854" y="104" text-anchor="end">23</text>
+              </g>
+              <path d="M154 40h84" stroke="#d97706" stroke-width="1"/>
+              <text x="246" y="44" fill="#b45309" font-family="Commit Mono, monospace" font-size="9">05:40 spike</text>
+            </svg>
+          </div>
+          <div class="mod-foot">
+            <span class="who"><span class="ini">LN</span>Lena Novak</span>
+            <a class="mod-link" href="reports.html#plate-6">Winter dossier</a>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ figures ============ -->
+  <section class="figures" aria-label="Network in numbers">
+    <div class="wrap">
+      <div class="figures-in reveal">
+        <div class="figure">
+          <span class="fnum">12<small>masts</small></span>
+          <span class="flabel">From the ridge saddle to the harbour mouth, on one basin</span>
+        </div>
+        <div class="figure">
+          <span class="fnum">6,912<small>readings</small></span>
+          <span class="flabel">Logged each day across air, water and canopy</span>
+        </div>
+        <div class="figure">
+          <span class="fnum">3<small>catchments</small></span>
+          <span class="flabel">Each with a published flow and quality record</span>
+        </div>
+        <div class="figure">
+          <span class="fnum">11<small>years</small></span>
+          <span class="flabel">Of continuous record, gaps and all</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ open data ============ -->
+  <section class="sect" aria-labelledby="open-h">
+    <div class="wrap">
+      <div class="close-band reveal">
+        <div>
+          <h2 id="open-h">The record belongs to the basin</h2>
+          <p class="lede">Every series is open under CC BY 4.0, including the hours we missed and the calibrations that moved. Councillors use it. So do the allotment society, two school classes and a hydrologist who has never set foot here.</p>
+        </div>
+        <div class="close-side">
+          <h3>Before you cite us</h3>
+          <ul>
+            <li>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+              Ten-minute values are provisional for 24 hours.
+            </li>
+            <li>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+              Gaps are published as gaps, never filled.
+            </li>
+            <li>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+              Station metadata is versioned with every move.
+            </li>
+          </ul>
+          <a class="btn btn--amber" href="stations.html">Open the network
+            <svg class="arw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="index.html">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 2.5 29.5 16 16 29.5 2.5 16Z" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M16 8 24 16l-8 8-8-8Z" stroke="currentColor" stroke-width="1" opacity=".5"/>
+            <circle cx="16" cy="16" r="2.1" fill="#d97706"/>
+          </svg>
+          <span class="brand-txt"><span class="brand-name">Linden Civic Observatory</span></span>
+        </a>
+        <p>An independent instrument network on the Linden basin, run with the town's university and a standing committee of residents.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Pages</h4>
+        <ul>
+          <li><a href="index.html">Observatory</a></li>
+          <li><a href="stations.html">Station network</a></li>
+          <li><a href="reports.html">Seasonal dossiers</a></li>
+          <li><a href="lab.html">Watershed lab</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Visit</h4>
+        <ul>
+          <li>18 Riverside Way</li>
+          <li>Linden, LD4 2QT</li>
+          <li>Reading room, Tue–Sat</li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Contact</h4>
+        <ul>
+          <li><a href="mailto:desk@lindenobservatory.org">desk@lindenobservatory.org</a></li>
+          <li><a href="mailto:data@lindenobservatory.org">data@lindenobservatory.org</a></li>
+          <li>Volunteer on a transect</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bot">
+      <p>© <span id="year">2026</span> Linden Civic Observatory. Readings shown are a demonstration dataset; station names and geography are invented. Data published under CC BY 4.0.</p>
+      <a class="top" href="#main">Back to top ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+<script src="assets/js/map.js"></script>
+<script src="assets/js/hero.js"></script>
+</body>
+</html>

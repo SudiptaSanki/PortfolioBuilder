@@ -1,0 +1,73 @@
+/* Borealis Railworks — the six classes built at Skarvdal.
+   Figures are design-case values from the works register, not service data. */
+
+export const FLEET = [
+  {
+    id: 'BR-12',
+    parts: ['BG-01', 'PN-01', 'TR-01', 'TM-01'],
+    name: 'Aurora E-12',
+    duty: 'Alpine express',
+    power: '6 400', powerUnit: 'kW', powerNum: 6400,
+    te: 320, mass: 88, axles: 4, length: '19.4 m',
+    status: 'On test', statusKind: 'test',
+    note: 'Twin-section express unit for the 1:37 climb out of Skarvdal. Two pantographs, one per section, so the wire never sees both arcing at once.',
+    art: { axles: 2, len: 212, rake: 18, pan: 2, fans: 4 },
+  },
+  {
+    id: 'BR-09',
+    parts: ['BG-01', 'PN-02', 'TR-01', 'TM-01'],
+    name: 'Nivalis E-9',
+    duty: 'Snowplough pilot',
+    power: '4 200', powerUnit: 'kW', powerNum: 4200,
+    te: 260, mass: 92, axles: 4, length: '17.8 m',
+    status: 'Delivered', statusKind: 'done',
+    note: 'Runs eight metres ahead of the express with a wedge plough and heated rail jets. Built for the four weeks a year the line disappears under drift.',
+    art: { axles: 2, len: 190, rake: 14, pan: 1, fans: 3, plough: true },
+  },
+  {
+    id: 'BR-14',
+    parts: ['BG-02', 'PN-04', 'TR-02', 'TM-02'],
+    name: 'Skarv E-14',
+    duty: 'Heavy freight',
+    power: '7 200', powerUnit: 'kW', powerNum: 7200,
+    te: 420, mass: 126, axles: 6, length: '22.6 m',
+    status: 'In build', statusKind: 'build',
+    note: 'Co-Co freight locomotive, 420 kN at the rail and a rheostatic grid that can hold the whole train on the descent without touching the tread brakes.',
+    art: { axles: 3, len: 236, rake: 16, pan: 1, fans: 5 },
+  },
+  {
+    id: 'BR-07',
+    parts: ['BG-03', 'PN-02', 'TR-03', 'TM-03'],
+    name: 'Fjell E-7',
+    duty: 'Rack assist',
+    power: '2 800', powerUnit: 'kW', powerNum: 2800,
+    te: 210, mass: 78, axles: 4, length: '14.2 m',
+    status: 'Delivered', statusKind: 'done',
+    note: 'Short, heavy and geared for the rack section above Nivfoss. Adhesion is optional where the pinion does the work; the sanders are still fitted for the approach.',
+    art: { axles: 2, len: 172, rake: 20, pan: 1, fans: 2, rack: true, wheelR: 11 },
+  },
+  {
+    id: 'BR-03',
+    parts: ['BG-01', 'PN-02', 'TR-03', 'TM-03'],
+    name: 'Borea E-3',
+    duty: 'Catenary–battery shunter',
+    power: '1 600', powerUnit: 'kW', powerNum: 1600,
+    te: 180, mass: 64, axles: 4, length: '12.6 m',
+    status: 'Delivered', statusKind: 'done',
+    note: 'Works shunter that lifts its pantograph only where there is wire. Battery block in the frame keeps the yard moving through a catenary outage.',
+    art: { axles: 2, len: 158, rake: 22, pan: 1, fans: 2, wheelR: 11 },
+  },
+  {
+    id: 'BR-20',
+    parts: ['BG-04', 'PN-04', 'TR-04', 'TM-04'],
+    name: 'Vetra E-20',
+    duty: 'Banking locomotive',
+    power: '5 600', powerUnit: 'kW', powerNum: 5600,
+    te: 380, mass: 108, axles: 6, length: '21.2 m',
+    status: 'In build', statusKind: 'build',
+    note: 'Couples to the rear at Storegga and pushes. Ballasted frame, two pantographs and a coupler rated for 1 400 kN of buffing load.',
+    art: { axles: 3, len: 224, rake: 16, pan: 2, fans: 4 },
+  },
+];
+
+export const STATUS_LABEL = { build: 'In build', test: 'On test', done: 'Delivered' };

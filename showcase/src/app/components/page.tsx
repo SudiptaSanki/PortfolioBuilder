@@ -17,6 +17,57 @@ import componentsMeta from '@/data/components-meta.json';
 
 type WorkbenchView = 'shelf' | 'motion' | 'lab' | 'symbols';
 
+const COMPONENT_PACKS = [
+  {
+    name: 'Core UI & Effects',
+    kind: 'Multi-stack · 30 modules',
+    href: '/component-packs/core-ui-and-effects-pack/index.html',
+    detail: '20 core interface primitives and 10 special effects with HTML+CSS+JS, Tailwind, and React JSX exports.',
+  },
+  {
+    name: 'Editorial & Canvas',
+    kind: 'Multi-stack · 30 modules',
+    href: '/component-packs/editorial-webgl-and-layout-pack/index.html',
+    detail: 'Editorial grids, Canvas 2D shaders, and layout systems ready to copy across HTML, Tailwind, or React.',
+  },
+  {
+    name: 'Kinetic & Tactile UI',
+    kind: 'Multi-stack · 30 modules',
+    href: '/component-packs/kinetic-tactile-ui-pack/index.html',
+    detail: 'Tactile controls, pointer-driven surfaces, and spring motion components in three export targets.',
+  },
+  {
+    name: 'Ghost Type & Blueprint',
+    kind: 'Multi-stack · 24 modules',
+    href: '/component-packs/ghost-type-and-blueprint-pack/index.html',
+    detail: 'Technical ghost typography, wireframe overlays, and schematic blueprint grids across HTML, Tailwind, and React.',
+  },
+  {
+    name: 'Winter & Festival Celebration',
+    kind: 'Multi-stack · 30 modules',
+    href: '/component-packs/winter-festival-celebration-pack/index.html',
+    detail: 'Seasonal WebGL snowfall, interactive countdown modules, and celebratory UI banners in three stacks.',
+  },
+  {
+    name: 'Festival & Kinetic Showtime',
+    kind: 'Multi-stack · 24 modules',
+    href: '/component-packs/festival-showtime-pack/index.html',
+    detail: 'Marquee stage timers, cultural lineup grids, and kinetic event cards with multi-stack code copy.',
+  },
+  {
+    name: 'Portfolio Motion Effects',
+    kind: 'ES modules · 10 modules',
+    href: '/component-packs/portfolio-motion-effects/index.html',
+    detail: 'Glass Shatter, Silk Page, Flashlight Mode, Pour Scroll, Pond Ripple, Photo Trail, Book Flip, and Liquid Glass.',
+  },
+  {
+    name: 'Kinetic Grid & Orbit',
+    kind: 'ES modules · 6 modules',
+    href: '/component-packs/kinetic-grid-and-orbit-pack/index.html',
+    detail: 'Sliding Puzzle Grid, Gaussian Wave Matrix, SVG Orbit Dial, Random Cell Mask, Blueprint Glow, and Magnetic Repulsion.',
+  },
+];
+
 const CRAFT_PACKS = [
   {
     name: 'Gesture and spring physics',
@@ -365,66 +416,45 @@ export default function ComponentsPage() {
         </div>
       </section>
 
-      {/* Standalone ES-Module Packs & SVG Studio */}
-      <section className="mx-auto max-w-[1400px] px-5 pt-4 pb-8 sm:px-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <a
-            href="/component-packs/portfolio-motion-effects/index.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-[#e7b86b]">ES module pack</span>
-                <ArrowUpRight className="h-4 w-4 text-[#71717a]" />
-              </div>
-              <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">
-                Portfolio Motion Effects
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
-                10 standalone zero-dependency modules: Glass Shatter, Silk Page, Flashlight Mode, Pour Scroll, Pond Ripple, Photo Trail, Sunset Scroll, Follow Text, Book Flip, and Liquid Glass.
-              </p>
-            </div>
-          </a>
-
-          <a
-            href="/component-packs/kinetic-grid-and-orbit-pack/index.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-[#e7b86b]">ES module pack</span>
-                <ArrowUpRight className="h-4 w-4 text-[#71717a]" />
-              </div>
-              <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">
-                Kinetic Grid & Orbit Pack
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
-                6 interactive structural modules: Sliding Puzzle Grid, Gaussian Wave Matrix, SVG Orbit Dial, Random Cell Mask, Blueprint Glow Grid, and Magnetic Cell Repulsion.
-              </p>
-            </div>
-          </a>
-
+      {/* Standalone Component Packs (8 packs / 184 modules) & Tools Bridge */}
+      <section className="mx-auto max-w-[1400px] px-5 pt-6 pb-8 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#1f1f24] pb-5 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
+              {componentsMeta.packCount} standalone component packs ({componentsMeta.packModuleCount} modules)
+            </h2>
+            <p className="mt-1.5 text-sm text-[#a1a1aa]">
+              Six multi-stack packs with HTML+CSS+JS, Tailwind, and React exports alongside two ES-module effect packs.
+            </p>
+          </div>
           <Link
             href="/tools/"
-            className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#27272f] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f4a] hover:bg-[#17171c]"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-[#e7b86b]">SVG & Dev Tools</span>
-                <ArrowUpRight className="h-4 w-4 text-[#71717a]" />
-              </div>
-              <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">
-                Shape Forge SVG & 6 Dev Tools
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
-                Generate 32 parametric SVG patterns, tune 9 WebGL shaders, build fluid typography, curves, bento grids, Web Audio foley, and ARIA patterns.
-              </p>
-            </div>
+            <span>Open Shape Forge SVG & dev tools</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-[#a1a1aa]" />
           </Link>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {COMPONENT_PACKS.map((pack) => (
+            <a
+              key={pack.href}
+              href={pack.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col justify-between rounded-xl border border-[#1f1f24] bg-[#111114] p-5 transition-colors hover:border-[#34343e] hover:bg-[#141418]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-[#e7b86b]">{pack.kind}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#71717a]" />
+                </div>
+                <h3 className="mt-2 text-base font-semibold text-[#f4f4f5]">{pack.name}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">{pack.detail}</p>
+              </div>
+            </a>
+          ))}
         </div>
       </section>
 

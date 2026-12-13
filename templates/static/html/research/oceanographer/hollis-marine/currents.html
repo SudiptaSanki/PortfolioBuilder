@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Currents — Hollis Marine</title>
+<meta name="description" content="Sea-surface current velocity field, tide-harmonic waveforms and survey vessels from Hollis Marine in Penobscot Bay.">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/main.css">
+<link rel="stylesheet" href="assets/css/pages.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html" aria-label="Hollis Marine, home">
+      <svg class="brand-mark" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+        <circle cx="15" cy="15" r="13.5" stroke="rgba(241,245,249,.35)"/>
+        <path d="M2.5 17.5c3-0 3.2-4 6.2-4s3.2 4 6.2 4 3.2-4 6.2-4 3.2 4 6.4 4" stroke="#22D3EE" stroke-width="1.2"/>
+        <path d="M2.5 22c3 0 3.2-3 6.2-3s3.2 3 6.2 3 3.2-3 6.2-3 3.2 3 6.4 3" stroke="rgba(241,245,249,.28)" stroke-width="1"/>
+        <circle cx="15" cy="9.5" r="2.2" fill="#F43F5E"/>
+      </svg>
+      <span class="brand-word">Hollis<span>Marine</span></span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="buoys.html">Buoys</a>
+      <a href="currents.html" aria-current="page">Currents</a>
+      <a href="deploy.html">Deploy</a>
+    </nav>
+    <div class="nav-end">
+      <span class="live"><i></i>47 platforms reporting</span>
+      <a class="btn btn-sm btn-coral" href="deploy.html">Plan a deployment</a>
+      <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navDrawer">
+        <svg viewBox="0 0 18 14" aria-hidden="true"><line x1="0" y1="1" x2="18" y2="1"/><line x1="0" y1="7" x2="18" y2="7"/><line x1="0" y1="13" x2="12" y2="13"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="drawer" id="navDrawer" aria-hidden="true" aria-label="Site menu">
+  <div class="drawer-top">
+    <span class="mono" style="color:var(--paper-dim)">Hollis Marine / Currents</span>
+    <button class="drawer-close" type="button" data-close-drawer aria-label="Close menu">
+      <svg viewBox="0 0 15 15" aria-hidden="true"><line x1="1" y1="1" x2="14" y2="14"/><line x1="14" y1="1" x2="1" y2="14"/></svg>
+    </button>
+  </div>
+  <nav class="drawer-nav" aria-label="Menu">
+    <a href="index.html"><span>01</span>Index</a>
+    <a href="buoys.html"><span>02</span>Buoys</a>
+    <a href="currents.html" aria-current="page"><span>03</span>Currents</a>
+    <a href="deploy.html"><span>04</span>Deploy</a>
+  </nav>
+  <div class="drawer-foot">
+    <span class="mono">Rockland, Maine · 44.1035° N 69.1089° W</span>
+    <a class="mail" href="mailto:hello@hollismarine.com">hello@hollismarine.com</a>
+    <span class="mono">+1 207 555 0148 · Mon–Fri 07:00–17:00 ET</span>
+  </div>
+</div>
+
+<div class="crumbs">
+  <ol aria-label="Breadcrumb">
+    <li><a href="index.html">Index</a></li>
+    <li><span aria-current="page">Currents</span></li>
+  </ol>
+</div>
+
+<main id="main">
+
+  <section class="masthead">
+    <div>
+      <p class="eyebrow">03 / Currents</p>
+      <h1>The surface moves before the water does.</h1>
+      <div class="masthead-stats">
+        <div><b>1.42 <small style="font-size:11px;color:var(--paper-dim)">kn</small></b><span>Mean flood</span></div>
+        <div><b>2.61 <small style="font-size:11px;color:var(--paper-dim)">kn</small></b><span>Spring peak</span></div>
+        <div><b>12</b><span>Surface stations</span></div>
+      </div>
+    </div>
+    <div class="masthead-side">
+      <p class="lede">A twenty-six by thirteen cell field over the outer bay, rebuilt from ADCP profiles every twelve minutes. Hover a cell for velocity and set, or use the arrow keys.</p>
+      <p class="mono" style="color:var(--paper-dim)">Field HM-04 · 09:40 UTC · 44.40–43.90° N</p>
+    </div>
+  </section>
+
+  <section class="heat-band" aria-label="Sea-surface current velocity field">
+    <div class="heat-toolbar">
+      <div class="seg" role="group" aria-label="Colour the field by">
+        <button type="button" data-heat-mode="speed" aria-pressed="true">Speed</button>
+        <button type="button" data-heat-mode="direction" aria-pressed="false">Direction</button>
+      </div>
+      <span class="live"><i></i>Nowcast 09:40 UTC</span>
+      <button class="chip" type="button" id="heatPause" aria-pressed="false">Pause drift</button>
+      <span class="mono">600 kHz ADCP · 1 m bins</span>
+    </div>
+
+    <div class="heat-wrap" id="heatWrap">
+      <canvas id="heatCanvas" tabindex="0" role="application" aria-label="Current field, 26 by 13 cells. Hover or use arrow keys to read velocity and direction."></canvas>
+      <div class="heat-cursor" id="heatCursor" aria-hidden="true"></div>
+      <div class="heat-readout">
+        <span class="mono">Cell <span id="heatCell">G-17</span> · surface 2 m</span>
+        <b id="heatSpeed">1.86<small>kn</small></b>
+        <span class="sub" id="heatDir">204° SSW</span>
+        <span class="sub" id="heatSst">11.4 °C</span>
+        <span class="sub" id="heatSub">43.950° N 68.931° W</span>
+      </div>
+    </div>
+
+    <div class="heat-legend">
+      <span id="legendL">0.0 kn — slack</span>
+      <div class="heat-scale" id="heatScale"></div>
+      <span id="legendR">2.6 kn — spring flood</span>
+      <span class="heat-note">26 × 13 cells · 12 min refresh</span>
+    </div>
+
+    <div class="current-readout-row">
+      <div><b>2.61 kn</b><span>Peak spring flood</span><small>Outer bay, 11 Nov</small></div>
+      <div><b>0.18 kn</b><span>Minimum, neap</span><small>Inner channel</small></div>
+      <div><b>204°</b><span>Dominant ebb set</span><small>South-southwest</small></div>
+      <div><b>12 min</b><span>Field rebuild</span><small>47 platforms feeding</small></div>
+    </div>
+  </section>
+
+  <section class="ascii-band on-mist" aria-label="Tide harmonic waveform">
+    <div class="section-head" data-reveal>
+      <div>
+        <p class="eyebrow">04 / Harmonics</p>
+        <h2>Four letters explain the tide.</h2>
+      </div>
+      <p class="lede">M2 and S2 alone account for most of the range in this bay. Add N2 and the monthly inequality appears; drop O1 and the diurnal wobble goes with it. Switch them on and off to see what the water does.</p>
+    </div>
+
+    <div class="ascii-grid" data-reveal="40">
+      <div class="ascii-controls">
+        <div class="constituents" role="group" aria-label="Tide constituents">
+          <button type="button" data-const="M2" aria-pressed="true"><b>M2</b><span class="bar" style="--w:100%"></span><i>1.42 m</i></button>
+          <button type="button" data-const="S2" aria-pressed="true"><b>S2</b><span class="bar" style="--w:30%"></span><i>0.42 m</i></button>
+          <button type="button" data-const="N2" aria-pressed="true"><b>N2</b><span class="bar" style="--w:20%"></span><i>0.28 m</i></button>
+          <button type="button" data-const="K1" aria-pressed="true"><b>K1</b><span class="bar" style="--w:11%"></span><i>0.16 m</i></button>
+          <button type="button" data-const="O1" aria-pressed="false"><b>O1</b><span class="bar" style="--w:8%"></span><i>0.11 m</i></button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-sm btn-ghost" type="button" id="asciiReplay" style="border-color:var(--line-light)">Replay reveal</button>
+          <span class="mono" style="font-size:8px;color:var(--ink-3)">24 h · <span id="asciiCols">72 columns</span></span>
+        </div>
+      </div>
+
+      <div class="ascii-figure">
+        <div class="ascii-top"><span>HM-04 · tide harmonics, hour 00–24</span><span>Amplitude <b>m</b></span></div>
+        <pre class="ascii" id="asciiOut" aria-hidden="true"></pre>
+        <div class="ascii-foot"><span>Predicted range <b id="asciiRange">3.42 m</b></span><span>Dominant <b id="asciiDominant">M2 · 1.42 m</b></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lens-band" id="lens">
+    <div class="section-head" data-reveal>
+      <div>
+        <p class="eyebrow">05 / The lens</p>
+        <h2>A fourth-order Fresnel lens, still turning.</h2>
+      </div>
+      <p class="lede">The Owls Head light was automated in 1989. The lens stayed. We borrowed its geometry for the badge, and its eyes are not shy.</p>
+    </div>
+
+    <div class="lens-grid" data-reveal="40">
+      <div class="lens-stage">
+        <div class="lens-badge" id="lensBadge">
+          <div class="lens-beam" aria-hidden="true"></div>
+          <svg viewBox="0 0 320 320" role="img" aria-label="Fresnel lens badge whose eyes follow your pointer.">
+            <defs>
+              <radialGradient id="lensBg" cx=".38" cy=".32" r=".8">
+                <stop offset="0" stop-color="#123c50"/>
+                <stop offset=".62" stop-color="#082333"/>
+                <stop offset="1" stop-color="#04121c"/>
+              </radialGradient>
+              <linearGradient id="lensEye" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#f8fafc"/>
+                <stop offset="1" stop-color="#cbd5e1"/>
+              </linearGradient>
+            </defs>
+            <circle cx="160" cy="160" r="152" fill="url(#lensBg)" stroke="rgba(241,245,249,.18)"/>
+            <circle cx="160" cy="160" r="138" fill="none" stroke="rgba(34,211,238,.35)" stroke-width="1"/>
+            <g class="lens-ring">
+              <circle cx="160" cy="160" r="118" fill="none" stroke="rgba(34,211,238,.28)" stroke-dasharray="2 7"/>
+              <circle cx="160" cy="160" r="96" fill="none" stroke="rgba(241,245,249,.18)"/>
+              <circle cx="160" cy="160" r="80" fill="none" stroke="rgba(34,211,238,.24)"/>
+              <g stroke="rgba(241,245,249,.3)" stroke-width="1">
+                <path d="M160 8v14M160 298v14M8 160h14M298 160h14"/>
+                <path d="M52 52l10 10M258 258l10 10M258 52l-10 10M52 258l10-10"/>
+              </g>
+              <g stroke="rgba(34,211,238,.35)" stroke-width="1">
+                <path d="M160 26v10M160 284v10M26 160h10M284 160h10"/>
+              </g>
+            </g>
+            <!-- Fresnel prism bands -->
+            <g stroke="rgba(34,211,238,.16)" stroke-width="1">
+              <path d="M70 120h180M62 140h196M58 180h204M70 200h180"/>
+            </g>
+            <!-- the eyes -->
+            <g data-eye class="lens-eye" style="transform-box:fill-box;transform-origin:center">
+              <ellipse cx="128" cy="152" rx="30" ry="21" fill="url(#lensEye)" stroke="#0b1d2a" stroke-width="1.4"/>
+              <g data-pupil>
+                <circle cx="128" cy="152" r="10" fill="#0b1d2a"/>
+                <circle cx="124" cy="148" r="3" fill="#f1f5f9"/>
+              </g>
+              <path d="M100 140c8-12 48-12 56 0" stroke="#0b1d2a" stroke-width="2" fill="none" opacity=".7"/>
+            </g>
+            <g data-eye class="lens-eye" style="transform-box:fill-box;transform-origin:center">
+              <ellipse cx="192" cy="152" rx="30" ry="21" fill="url(#lensEye)" stroke="#0b1d2a" stroke-width="1.4"/>
+              <g data-pupil>
+                <circle cx="192" cy="152" r="10" fill="#0b1d2a"/>
+                <circle cx="188" cy="148" r="3" fill="#f1f5f9"/>
+              </g>
+              <path d="M164 140c8-12 48-12 56 0" stroke="#0b1d2a" stroke-width="2" fill="none" opacity=".7"/>
+            </g>
+            <!-- coral nose and mouth marks -->
+            <path d="M160 176v10" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
+            <path d="M146 200c8 7 20 7 28 0" stroke="rgba(241,245,249,.55)" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <g font-family="Commit Mono, monospace" font-size="8" fill="rgba(241,245,249,.45)" letter-spacing="2">
+              <text x="160" y="240" text-anchor="middle">OWLS HEAD</text>
+              <text x="160" y="254" text-anchor="middle" fill="rgba(34,211,238,.7)">Oc 4s · 12 NM</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="lens-copy">
+        <h2 style="font-size:clamp(26px,3.2vw,40px)">The lens follows your pointer. The water follows the moon.</h2>
+        <p>Fourth-order Fresnel, two bullseyes, one flash every four seconds. On a clear night it carries twelve nautical miles; in fog the horn does the work and the lens just keeps turning.</p>
+        <p>The badge is drawn from the light's own elevation sheet. Move the pointer and the pupils track it, the way a keeper's did when he heard a bell outside the harbour.</p>
+        <div class="lens-reads">
+          <div><b>12 nm</b><span>Nominal range</span></div>
+          <div><b>Oc 4s</b><span>Character</span></div>
+          <div><b>2</b><span>Bullseyes</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="glossary-band on-mist" aria-label="Glossary">
+    <div class="section-head" data-reveal>
+      <div>
+        <p class="eyebrow">06 / Glossary</p>
+        <h2>Words we use on the dock.</h2>
+      </div>
+      <p class="lede">Hover for the short answer, click for the longer one. If a term is doing real work, it gets a definition rather than a footnote.</p>
+    </div>
+
+    <div class="glossary" data-reveal="40">
+      <div class="term-block">
+        <h3>Shelf break</h3>
+        <p>Where the bottom stops being a floor and becomes a slope. Our deep moorings sit just <span class="term" data-term="shelfbreak">outside the shelf break</span>, where the cold pool keeps the water still enough to trust.</p>
+      </div>
+      <div class="term-block">
+        <h3>Tide harmonics</h3>
+        <p>The tide is not one wave; it is a stack of them. The largest, <span class="term" data-term="m2">M2</span>, is the moon passing overhead twice a day, and it does most of the work in Penobscot Bay.</p>
+      </div>
+      <div class="term-block">
+        <h3>Current profiling</h3>
+        <p>We measure flow in slices, not averages. An <span class="term" data-term="adcp">ADCP</span> gives us a column of velocities from the seabed to the surface, one metre at a time.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="vessels-band" aria-label="Survey vessels">
+    <div class="car-head" data-reveal>
+      <div>
+        <p class="eyebrow">07 / Vessels</p>
+        <h2>The boats that carry the gear.</h2>
+      </div>
+      <div class="car-ctrl">
+        <span class="car-count" id="carCount"><b>01</b> / 04</span>
+        <button class="car-btn" type="button" id="carPrev" aria-label="Previous vessel">
+          <svg viewBox="0 0 15 10" fill="none" aria-hidden="true"><path d="M14 5H1M6 1L1 5l5 4" stroke="currentColor" stroke-width="1.3"/></svg>
+        </button>
+        <button class="car-btn" type="button" id="carNext" aria-label="Next vessel">
+          <svg viewBox="0 0 15 10" fill="none" aria-hidden="true"><path d="M1 5h13M9 1l5 4-5 4" stroke="currentColor" stroke-width="1.3"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="car-viewport" tabindex="0" aria-roledescription="carousel" aria-label="Survey vessels">
+      <div class="car-track">
+        <article class="vessel">
+          <div class="vessel-art">
+            <svg viewBox="0 0 300 120" fill="none" role="img" aria-label="RV Hollis Sound, a 34-foot survey launch with a wheelhouse and multibeam transducer.">
+              <path d="M30 78h244l-18 20H48z" fill="rgba(241,245,249,.08)" stroke="#94a3b8" stroke-width="1.4"/>
+              <path d="M34 78h236l-6-10H40z" fill="#0c2536" stroke="#94a3b8" stroke-width="1.2"/>
+              <path d="M88 68V44h58v24" fill="rgba(241,245,249,.1)" stroke="#cbd5e1" stroke-width="1.3"/>
+              <path d="M96 50h18v10H96zM120 50h18v10h-18z" fill="#0e7490" opacity=".7"/>
+              <path d="M117 44V26M108 26h20" stroke="#cbd5e1" stroke-width="1.2"/>
+              <circle cx="117" cy="23" r="2.4" fill="#22d3ee"/>
+              <path d="M150 68v-8h26v8" fill="rgba(241,245,249,.1)" stroke="#94a3b8"/>
+              <path d="M176 60l24-14" stroke="#94a3b8" stroke-width="1.4"/>
+              <path d="M196 44l6 4" stroke="#f43f5e" stroke-width="2"/>
+              <path d="M60 92h14M220 92h14" stroke="#64748b" stroke-width="2"/>
+              <path d="M124 98v10M132 98v10" stroke="#64748b" stroke-width="1.6"/>
+              <path d="M30 78h-8" stroke="#94a3b8"/>
+            </svg>
+          </div>
+          <div class="vessel-body">
+            <span class="mono">Survey launch · 2018</span>
+            <h3>RV Hollis Sound</h3>
+            <p>34-foot alloy launch. Multibeam on the keel, side-scan on a winch, and a cabin small enough that everyone gets wet on the way out.</p>
+            <div class="vessel-specs"><span>LOA <b>10.4 m</b></span><span>Crew <b>3</b></span><span>Draft <b>1.1 m</b></span></div>
+          </div>
+        </article>
+
+        <article class="vessel">
+          <div class="vessel-art">
+            <svg viewBox="0 0 300 120" fill="none" role="img" aria-label="RIB Cormorant, a rigid inflatable boat with twin outboards.">
+              <path d="M28 82c0-14 14-22 34-22h150c22 0 34 10 38 22-6 12-22 16-44 16H70c-26 0-42-4-42-16z" fill="rgba(34,211,238,.10)" stroke="#22d3ee" stroke-width="1.4"/>
+              <path d="M44 76h212" stroke="rgba(241,245,249,.3)"/>
+              <path d="M100 72V56h40v16" fill="rgba(241,245,249,.08)" stroke="#cbd5e1" stroke-width="1.2"/>
+              <path d="M108 48h24l-4 8h-16z" fill="#0e7490" opacity=".8"/>
+              <path d="M146 62h22" stroke="#94a3b8" stroke-width="1.4"/>
+              <path d="M248 70v16M256 70v16" stroke="#cbd5e1" stroke-width="3"/>
+              <path d="M60 92h24M96 92h24" stroke="#64748b" stroke-width="1.4"/>
+              <path d="M112 44v-8" stroke="#22d3ee" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <div class="vessel-body">
+            <span class="mono">RIB · twin outboard</span>
+            <h3>Cormorant</h3>
+            <p>Seven metres of tube and impatience. Used for buoy swaps in a sea that would keep the launch at the dock.</p>
+            <div class="vessel-specs"><span>LOA <b>7.2 m</b></span><span>Crew <b>2</b></span><span>Speed <b>32 kn</b></span></div>
+          </div>
+        </article>
+
+        <article class="vessel">
+          <div class="vessel-art">
+            <svg viewBox="0 0 300 120" fill="none" role="img" aria-label="SV Petrel, a sailing survey yacht with a furled mainsail.">
+              <path d="M46 84h196l-22 18H70z" fill="rgba(241,245,249,.08)" stroke="#94a3b8" stroke-width="1.4"/>
+              <path d="M54 84c30-4 180-4 186 0" stroke="#cbd5e1" stroke-width="1"/>
+              <path d="M150 82V20" stroke="#cbd5e1" stroke-width="1.6"/>
+              <path d="M150 26l-52 46h52" fill="rgba(34,211,238,.10)" stroke="#22d3ee" stroke-width="1.2"/>
+              <path d="M150 30l44 42h-44" fill="rgba(241,245,249,.06)" stroke="#94a3b8" stroke-width="1"/>
+              <path d="M150 20l-8 6h16z" fill="#f43f5e"/>
+              <path d="M120 90v8M180 90v8" stroke="#64748b" stroke-width="1.4"/>
+              <path d="M246 84v-22" stroke="#94a3b8"/><circle cx="246" cy="58" r="2" fill="#22d3ee"/>
+            </svg>
+          </div>
+          <div class="vessel-body">
+            <span class="mono">Sailing survey · 2015</span>
+            <h3>SV Petrel</h3>
+            <p>A quiet hull for acoustic work. No engine noise means the hydrophone hears the bay instead of the boat.</p>
+            <div class="vessel-specs"><span>LOA <b>12.8 m</b></span><span>Crew <b>4</b></span><span>Range <b>600 nm</b></span></div>
+          </div>
+        </article>
+
+        <article class="vessel">
+          <div class="vessel-art">
+            <svg viewBox="0 0 300 120" fill="none" role="img" aria-label="ASV Tern, an autonomous solar trimaran.">
+              <path d="M40 86h84l-8 14H48z" fill="rgba(34,211,238,.12)" stroke="#22d3ee" stroke-width="1.2"/>
+              <path d="M176 86h84l-8 14h-68z" fill="rgba(34,211,238,.12)" stroke="#22d3ee" stroke-width="1.2"/>
+              <path d="M120 80h60l-6 20h-48z" fill="rgba(241,245,249,.08)" stroke="#cbd5e1" stroke-width="1.2"/>
+              <path d="M104 86h92M96 74h108" stroke="#94a3b8" stroke-width="1.4"/>
+              <path d="M124 74h40v-6h-40z" fill="#0e7490"/>
+              <path d="M126 74h36" stroke="#22d3ee" stroke-width="1"/>
+              <path d="M150 68V44" stroke="#cbd5e1" stroke-width="1.4"/>
+              <path d="M134 52h32" stroke="#94a3b8"/>
+              <circle cx="150" cy="41" r="2.2" fill="#f43f5e"/>
+              <path d="M118 80v6M182 80v6" stroke="#64748b" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <div class="vessel-body">
+            <span class="mono">Autonomous trimaran · 2024</span>
+            <h3>ASV Tern</h3>
+            <p>Solar on the crossbeams, a battery under the deck, and a flight plan filed by someone in the shed. Runs the shallow transects nobody wants to do at 04:00.</p>
+            <div class="vessel-specs"><span>LOA <b>4.8 m</b></span><span>Endurance <b>14 d</b></span><span>Speed <b>4 kn</b></span></div>
+          </div>
+        </article>
+
+        <article class="vessel">
+          <div class="vessel-art">
+            <svg viewBox="0 0 300 120" fill="none" role="img" aria-label="RV Granite, a steel research vessel with two deck levels and a stern crane.">
+              <path d="M20 82h262l-24 22H44z" fill="rgba(241,245,249,.07)" stroke="#cbd5e1" stroke-width="1.5"/>
+              <path d="M28 82h248l-8-14H36z" fill="#0c2536" stroke="#94a3b8" stroke-width="1.2"/>
+              <path d="M92 68V46h96v22" fill="rgba(241,245,249,.1)" stroke="#cbd5e1" stroke-width="1.3"/>
+              <path d="M100 52h80" stroke="#94a3b8"/>
+              <path d="M120 46V30h40v16" fill="rgba(34,211,238,.08)" stroke="#94a3b8" stroke-width="1.2"/>
+              <path d="M128 36h24" stroke="#0e7490" stroke-width="4"/>
+              <path d="M140 30V18M132 18h16" stroke="#cbd5e1" stroke-width="1.2"/>
+              <path d="M228 68l24-26" stroke="#94a3b8" stroke-width="1.6"/>
+              <path d="M248 42v10" stroke="#f43f5e" stroke-width="1.6"/>
+              <path d="M214 68v-12" stroke="#94a3b8" stroke-width="1.2"/>
+              <path d="M62 92h24M198 92h26" stroke="#64748b" stroke-width="2"/>
+              <path d="M20 82h-6" stroke="#cbd5e1"/>
+            </svg>
+          </div>
+          <div class="vessel-body">
+            <span class="mono">Research vessel · 2012</span>
+            <h3>RV Granite</h3>
+            <p>Steel, slow and unbothered by weather. Carries the deep moorings, the sediment traps and a crane that has lifted worse things than a lander.</p>
+            <div class="vessel-specs"><span>LOA <b>26.4 m</b></span><span>Crew <b>9</b></span><span>Day rate <b>on request</b></span></div>
+          </div>
+        </article>
+
+        <article class="vessel">
+          <div class="vessel-art">
+            <svg viewBox="0 0 300 120" fill="none" role="img" aria-label="RIB Kittiwake, a small dive-support boat with a dive flag.">
+              <path d="M62 84c0-12 12-18 30-18h112c20 0 30 8 34 18-8 10-20 14-40 14H98c-22 0-36-4-36-14z" fill="rgba(244,63,94,.09)" stroke="#fda4af" stroke-width="1.3"/>
+              <path d="M78 80h164" stroke="rgba(241,245,249,.28)"/>
+              <path d="M116 74V60h30v14" fill="rgba(241,245,249,.08)" stroke="#cbd5e1" stroke-width="1.2"/>
+              <path d="M124 52v-16" stroke="#cbd5e1" stroke-width="1.2"/>
+              <path d="M124 36h16v12h-16z" fill="#f43f5e"/>
+              <path d="M124 36l16 12" stroke="#f1f5f9" stroke-width="1.2"/>
+              <path d="M214 72v14" stroke="#cbd5e1" stroke-width="3"/>
+              <path d="M92 94h22" stroke="#64748b" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <div class="vessel-body">
+            <span class="mono">RIB · dive support</span>
+            <h3>Kittiwake</h3>
+            <p>Small enough to launch from a slip. Keeps the copper anodes clean and the phrase "it's only a quick dive" honest.</p>
+            <div class="vessel-specs"><span>LOA <b>5.6 m</b></span><span>Crew <b>2</b></span><span>Divers <b>3</b></span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+    <div class="car-dots" id="carDots" aria-hidden="true"></div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-top">
+    <div>
+      <p class="eyebrow" style="color:var(--paper-dim)">Hollis Marine · Rockland, Maine</p>
+      <h2 style="margin-top:16px">The chart is only as good as the <em>last</em> measurement.</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:30px">
+        <a class="btn btn-coral" href="deploy.html">Plan a deployment
+          <svg viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5h11M8 1l4 4-4 4" stroke="currentColor" stroke-width="1.3"/></svg>
+        </a>
+        <a class="btn btn-ghost" href="buoys.html">Meet the fleet</a>
+      </div>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h3>Studio</h3>
+        <ul>
+          <li><a href="index.html#practice">Practice</a></li>
+          <li><a href="buoys.html">Buoy fleet</a></li>
+          <li><a href="currents.html">Currents</a></li>
+          <li><a href="deploy.html">Deployments</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Find us</h3>
+        <ul>
+          <li><a href="mailto:hello@hollismarine.com">hello@hollismarine.com</a></li>
+          <li><a href="tel:+12075550148">+1 207 555 0148</a></li>
+          <li><a href="https://maps.google.com/?q=Rockland+Maine" rel="noopener">18 Tillson Ave, Rockland ME</a></li>
+          <li><a href="deploy.html">Duty line, 24/7</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© <span data-year>2026</span> Hollis Marine LLC · All depths in metres</span>
+    <span class="coord"><span>44.1035° N</span><span>69.1089° W</span><span>Built by hand, no trackers</span></span>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
+<script src="assets/js/currents.js"></script>
+</body>
+</html>

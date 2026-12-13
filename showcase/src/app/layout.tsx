@@ -15,13 +15,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Portfolio Builder: 859 Live Portfolio Templates, 7,357 UI Components & 7 Tools",
+  title: "Portfolio Builder: 917 Live Portfolio Templates, 7,357 UI Components & 8 Packs",
   description:
-    "Browse 859 deployed open-source portfolio templates across 18 industries, 7,357 copyable CSS and JavaScript components, Shape Forge SVG Studio, and 6 browser dev tools.",
+    "Browse 917 deployed open-source portfolio templates across 18 industries, 7,357 copyable CSS and JavaScript components, 8 standalone component packs (184 modules), Shape Forge SVG Studio, and 6 browser dev tools.",
   openGraph: {
     title: "Portfolio Builder: Live Portfolio Templates, UI Components & SVG/Dev Tools",
     description:
-      "859 open-source portfolio templates, 7,357 live CSS/JS UI components, Shape Forge SVG Studio, and 6 standalone frontend dev tools.",
+      "917 open-source portfolio templates, 7,357 live CSS/JS UI components, 8 component packs, Shape Forge SVG Studio, and 6 standalone frontend dev tools.",
     type: "website",
   },
 };

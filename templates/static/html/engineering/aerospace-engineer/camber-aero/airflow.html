@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airflow — Camber Aero</title>
+<meta name="description" content="Pressure coefficient over the CA-18 wing as a 432-cell heat map, tunnel streaklines in ASCII, and the nose pod that watches where you look. Sample data from four summers of testing.">
+<meta name="theme-color" content="#081122">
+<meta property="og:title" content="Airflow — Camber Aero">
+<meta property="og:description" content="Cp across the chord, 432 cells. Streaklines from the tunnel, drawn in characters. The nose pod follows the pointer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23081122'/%3E%3Cpath d='M4 20c6-8 18-8 24 0' fill='none' stroke='%23F2F6FA' stroke-width='2'/%3E%3Cpath d='M4 24h24' stroke='%23F97316' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body data-page="airflow" data-audio="tunnel">
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="brand" href="index.html" aria-label="Camber Aero, home">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <path d="M3.5 18.5C9 11 19 11 24.5 18.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M3.5 22.5h21" stroke="#F97316" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M14 6.5v8.2" stroke="#22D3EE" stroke-width="1.1" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-txt"><b>Camber</b><i>Aero</i></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="airframes.html">Airframes</a>
+      <a href="airflow.html" aria-current="page">Airflow</a>
+      <a href="flight.html">Flight test</a>
+    </nav>
+    <div class="hdr-act">
+      <button class="snd" type="button" data-sound aria-pressed="false" aria-label="Cockpit tone off">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+          <path d="M2 9.5V6.5M5.4 12V4M8.8 14V2" class="b1"/><path d="M12.2 11V5" class="b2"/><path d="M15.4 9V7" class="b3"/>
+        </svg>
+      </button>
+      <a class="btn btn--sm" href="flight.html">Book a flight test
+        <svg viewBox="0 0 13 11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 5.5h11M7.5 1.5 12 5.5l-4.5 4"/></svg>
+      </a>
+      <button class="burger" type="button" data-menu aria-expanded="false" aria-controls="drawer" aria-label="Open menu"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<div class="drawer" id="drawer" data-drawer data-open="false" aria-hidden="true">
+  <div class="drawer-top">
+    <a class="brand" href="index.html" aria-label="Camber Aero, home">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <path d="M3.5 18.5C9 11 19 11 24.5 18.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M3.5 22.5h21" stroke="#F97316" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-txt"><b>Camber</b><i>Aero</i></span>
+    </a>
+    <button class="drawer-close" type="button" data-menu-close aria-label="Close menu">&times;</button>
+  </div>
+  <nav class="drawer-nav" aria-label="Site">
+    <a href="index.html"><i>01</i>Works</a>
+    <a href="airframes.html"><i>02</i>Airframes</a>
+    <a href="airflow.html"><i>03</i>Airflow</a>
+    <a href="flight.html"><i>04</i>Flight test</a>
+  </nav>
+  <div class="drawer-foot mono">
+    <span>Werk 4, Hahnweide · Kirchheim unter Teck</span>
+    <span>+49 7021 44 08 12</span>
+    <span>works@camber-aero.example</span>
+  </div>
+</div>
+
+<main id="main">
+
+  <section class="shell phead">
+    <div class="phead-top">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="index.html">Works</a><span class="sep">/</span><span aria-current="page">Airflow</span>
+      </nav>
+      <span class="mono" style="color:var(--dim)">Run 14 · 110 km/h · Re 2.1 × 10⁶</span>
+    </div>
+    <h1>What the wing does at 110 km/h.</h1>
+    <div class="sub">
+      <p class="lede">Pressure coefficient over the CA-18 upper skin, 36 chord stations by 12 span stations. Move across the grid to read a cell. The numbers are from the type-test run, scaled to the reference chord.</p>
+      <div class="facts">
+        <div><b>432</b><span>Cells</span></div>
+        <div><b>−1.42</b><span>Peak Cp</span></div>
+        <div><b>0.28</b><span>Laminar to</span></div>
+        <div><b>2.1e6</b><span>Reynolds</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== heat map ===================== -->
+  <section class="shell sect" aria-labelledby="cp-title" style="padding-top:clamp(24px,3vw,40px)">
+    <div class="sect-head">
+      <p class="kick"><span class="n">01</span>Pressure coefficient</p>
+      <div class="row">
+        <h2 class="disp" id="cp-title">Suction is cyan. Push is orange.</h2>
+        <div class="pop-wrap">
+          <button class="pop-btn" type="button" data-pop-btn aria-expanded="false" aria-controls="pop-cp"><i></i>What is Cp</button>
+          <div class="pop" id="pop-cp" data-pop data-open="false" role="dialog" aria-label="About pressure coefficient">
+            <button class="x" type="button" data-pop-close aria-label="Close">&times;</button>
+            <h4>Cp, in one paragraph</h4>
+            <p>Cp compares the local pressure to the free stream. Negative Cp is suction on the upper skin; positive is pressure under the wing. The gap between the two is lift.</p>
+            <table>
+              <tr><td>−1.42</td><td>Suction peak, x/c 0.02</td></tr>
+              <tr><td>−0.30</td><td>Mid-chord, upper</td></tr>
+              <tr><td>0.00</td><td>Free stream</td></tr>
+              <tr><td>+0.62</td><td>Stagnation, lower nose</td></tr>
+            </table>
+            <p style="font-size:11px;color:#63748C">Values are sample data from run 14, not a live feed.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart">
+      <div class="chart-hd">
+        <div class="t"><b>CA-18 Hochwald</b><span data-heat-read>Hover a cell · x/c 0.00 · η 0.00</span></div>
+        <div class="seg" role="group" aria-label="Pressure surface">
+          <button type="button" data-layer="upper" aria-pressed="true">Upper</button>
+          <button type="button" data-layer="lower" aria-pressed="false">Lower</button>
+          <button type="button" data-layer="delta" aria-pressed="false">Δ Cp</button>
+        </div>
+      </div>
+      <div class="heat-wrap">
+        <div class="heat-y"><span>9.0</span><span>6.0</span><span>3.0</span><span>0</span></div>
+        <div class="heat" data-heat role="grid" aria-label="Pressure coefficient grid, 36 chord stations by 12 span stations"></div>
+        <div class="heat-x"><span>x/c 0</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.0</span></div>
+      </div>
+      <div class="heat-legend">
+        <b>−2.0</b>
+        <div class="ramp"></div>
+        <b>+1.0</b>
+        <span style="margin-left:10px">Cp</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ascii ===================== -->
+  <section class="shell sect" aria-labelledby="ascii-title" style="padding-top:0">
+    <div class="sect-head">
+      <p class="kick"><span class="n">02</span>Tunnel streaklines</p>
+      <div class="row">
+        <h2 class="disp" id="ascii-title">The flow, printed one character at a time.</h2>
+        <span class="mono" style="color:var(--dim)" data-ascii-dims>100 × 20 characters · 13 streaklines</span>
+      </div>
+    </div>
+    <div class="ascii">
+      <pre data-ascii aria-label="ASCII streakline plot of flow over the airfoil"></pre>
+      <div class="scan" data-scan></div>
+      <div class="ascii-ft">
+        <button class="btn btn--ghost btn--sm" type="button" data-ascii-replay>Replay the run</button>
+        <div class="scrub"><input type="range" min="0" max="100" value="100" data-ascii-scrub aria-label="Reveal the plot"></div>
+        <span class="mono" data-ascii-pct>100 % swept</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== pod + carousel ===================== -->
+  <section class="shell sect" aria-labelledby="pod-title" style="padding-top:0">
+    <div class="split split--2">
+      <div style="display:grid;gap:16px">
+        <div>
+          <p class="kick"><span class="n">03</span>Nose pod</p>
+          <h2 class="disp" id="pod-title" style="font-size:clamp(26px,3.6vw,44px);margin-top:12px">Two lenses that follow the pointer.</h2>
+        </div>
+        <div class="pod">
+          <div class="pod-stage">
+            <svg viewBox="0 0 320 170" data-pod aria-label="Nose pod with two camera lenses that track the pointer">
+              <defs>
+                <linearGradient id="podSkin" x1="0" y1="0" x2="0.3" y2="1">
+                  <stop offset="0" stop-color="#21405E"/><stop offset=".6" stop-color="#122641"/><stop offset="1" stop-color="#0A1729"/>
+                </linearGradient>
+                <radialGradient id="lens1" cx=".4" cy=".35" r=".7">
+                  <stop offset="0" stop-color="#22D3EE" stop-opacity=".5"/><stop offset=".65" stop-color="#062A3A"/><stop offset="1" stop-color="#04121E"/>
+                </radialGradient>
+              </defs>
+              <path d="M28 92 C40 62 74 48 118 46 C168 44 226 52 268 66 C286 72 296 80 296 86 C296 94 282 100 260 104 C210 113 140 116 96 110 C60 105 36 100 28 92 Z"
+                fill="url(#podSkin)" stroke="#CFE3F2" stroke-opacity=".55" stroke-width="1.4"/>
+              <path d="M28 92 C40 62 74 48 118 46" fill="none" stroke="#F97316" stroke-opacity=".9" stroke-width="1.8"/>
+              <path d="M120 50 C158 49 200 54 234 63" fill="none" stroke="#F2F6FA" stroke-opacity=".22" stroke-width="3"/>
+              <path d="M96 110 C150 116 214 112 260 104" fill="none" stroke="#22D3EE" stroke-opacity=".45" stroke-width="1"/>
+              <g data-eye="left" transform="translate(150 80)">
+                <circle r="21" fill="#04121E" stroke="#CFE3F2" stroke-opacity=".55" stroke-width="1.4"/>
+                <circle r="17" fill="url(#lens1)"/>
+                <g data-pupil>
+                  <circle r="6.4" fill="#081122" stroke="#22D3EE" stroke-opacity=".8" stroke-width="1"/>
+                  <circle cx="-2" cy="-2" r="1.7" fill="#F2F6FA" fill-opacity=".85"/>
+                </g>
+                <circle r="21" fill="none" stroke="#F2F6FA" stroke-opacity=".14" stroke-width="4"/>
+              </g>
+              <g data-eye="right" transform="translate(214 84)">
+                <circle r="15" fill="#04121E" stroke="#CFE3F2" stroke-opacity=".5" stroke-width="1.2"/>
+                <circle r="12" fill="url(#lens1)"/>
+                <g data-pupil>
+                  <circle r="4.6" fill="#081122" stroke="#22D3EE" stroke-opacity=".8" stroke-width="1"/>
+                  <circle cx="-1.4" cy="-1.4" r="1.2" fill="#F2F6FA" fill-opacity=".85"/>
+                </g>
+                <circle r="15" fill="none" stroke="#F2F6FA" stroke-opacity=".12" stroke-width="3"/>
+              </g>
+              <path d="M300 84 l14 0" stroke="#CFE3F2" stroke-opacity=".5" stroke-width="1.4"/>
+              <circle cx="316" cy="84" r="2.4" fill="#F97316"/>
+            </svg>
+          </div>
+          <div class="pod-ft">
+            <span class="read" data-pod-read>AZ <b>+0.0°</b> · EL <b>+0.0°</b></span>
+            <button class="lock" type="button" data-lock aria-pressed="false"><i></i>Lock tracking</button>
+          </div>
+        </div>
+        <p class="small" style="max-width:52ch">The pod carries the forward camera and the heated pitot. Its lenses track whatever is on screen, which is exactly what they do in flight — they keep the horizon in the same place while the ship moves under it.</p>
+      </div>
+
+      <div style="display:grid;gap:16px;align-content:start">
+        <div>
+          <p class="kick"><span class="n">04</span>Field notes</p>
+          <h2 class="disp" style="font-size:clamp(26px,3.6vw,44px);margin-top:12px">Four things we learned on the ridge.</h2>
+        </div>
+        <div class="carousel" data-carousel>
+          <div class="car-vp">
+            <div class="car-track" data-car-track>
+              <article class="car-slide">
+                <div class="idx"><span>Note 01 / 04</span><em>Ridge</em></div>
+                <h3>The ridge does not care about your wing loading.</h3>
+                <p>On a west wind of 18 kt the Albtrauf lifts everything. What decides the day is how long you can hold 110 km/h without the wing going soft at the tips.</p>
+                <div class="stat"><div><b>18 kt</b><span>Wind</span></div><div><b>2.4 m/s</b><span>Mean lift</span></div><div><b>410 km</b><span>Best out-and-return</span></div></div>
+              </article>
+              <article class="car-slide">
+                <div class="idx"><span>Note 02 / 04</span><em>Thermals</em></div>
+                <h3>0.4 m/s is enough if the core is narrow.</h3>
+                <p>A weak core under 60 m wide is where the 18 m span earns its money. The 15 m ship turns tighter but loses the climb in the sink band around it.</p>
+                <div class="stat"><div><b>0.4 m/s</b><span>Threshold</span></div><div><b>60 m</b><span>Core width</span></div><div><b>38°</b><span>Bank</span></div></div>
+              </article>
+              <article class="car-slide">
+                <div class="idx"><span>Note 03 / 04</span><em>Ballast</em></div>
+                <h3>Water is a decision you make at 900 m, not on the ground.</h3>
+                <p>The bags go in for the first climb and come out when the sky turns blue. 180 kg changes the best glide speed by 12 km/h and the sink by 0.1 m/s.</p>
+                <div class="stat"><div><b>180 kg</b><span>Capacity</span></div><div><b>+12 km/h</b><span>Best glide shift</span></div><div><b>0.1 m/s</b><span>Sink penalty</span></div></div>
+              </article>
+              <article class="car-slide">
+                <div class="idx"><span>Note 04 / 04</span><em>Landing</em></div>
+                <h3>It lands at 68 km/h with the flaperons full down.</h3>
+                <p>Full flap, 68 km/h, and a runway of 400 m is comfortable. The gear takes 3 g without the wheel box moving, which is why we still use steel there.</p>
+                <div class="stat"><div><b>68 km/h</b><span>Landing</span></div><div><b>400 m</b><span>Runway</span></div><div><b>3 g</b><span>Gear design</span></div></div>
+              </article>
+            </div>
+          </div>
+          <div class="car-ft">
+            <div class="dots" data-car-dots></div>
+            <div class="arrows">
+              <button type="button" data-car-prev aria-label="Previous note"><svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 5H1M5 1 1 5l4 4"/></svg></button>
+              <button type="button" data-car-next aria-label="Next note"><svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 5h11M7 1l4 4-4 4"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ice sect" aria-labelledby="method-title">
+    <div class="shell">
+      <div class="sect-head">
+        <p class="kick"><span class="n">05</span>Method</p>
+        <div class="row">
+          <h2 class="disp" id="method-title">Read the sheet, then fly the ship.</h2>
+        </div>
+      </div>
+      <div class="split">
+        <div style="display:grid;gap:16px">
+          <p class="body-c">The heat map is a pressure-coefficient field from run 14 of the 2024 test series, moved to a 1.10 m reference chord and 110 km/h. The tunnel plot beside it is the same field advected through a potential-flow solver, which is honest about the shape and flattering about the stall.</p>
+          <p class="body-c">Both are here to show the shape of the flow, not to certify a number. The certified numbers live in the ledger on the works page, and they were measured in air with a pilot in the seat.</p>
+        </div>
+        <div style="display:grid;gap:12px;align-content:start">
+          <a class="btn btn--ink" href="flight.html" style="justify-self:start">Book a flight test
+            <svg viewBox="0 0 13 11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 5.5h11M7.5 1.5 12 5.5l-4.5 4"/></svg>
+          </a>
+          <a class="link mono" href="airframes.html" style="justify-self:start">Back to the catalogue →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="ftr shell">
+  <div class="ftr-grid">
+    <div class="ftr-brand">
+      <a class="brand" href="index.html" aria-label="Camber Aero, home">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+          <path d="M3.5 18.5C9 11 19 11 24.5 18.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M3.5 22.5h21" stroke="#F97316" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-txt"><b>Camber</b><i>Aero</i></span>
+      </a>
+      <p>Composite sailplane works on the Swabian Jura. Wings, winglets and fuselages, laid up by hand since 1974.</p>
+    </div>
+    <div class="ftr-col">
+      <h4>Airframes</h4>
+      <a href="airframes.html">Wings</a>
+      <a href="airframes.html">Winglets</a>
+      <a href="airframes.html">Fuselages</a>
+      <a href="airframes.html">Spare parts</a>
+    </div>
+    <div class="ftr-col">
+      <h4>Works</h4>
+      <a href="airflow.html">Airflow</a>
+      <a href="flight.html">Flight test</a>
+      <a href="flight.html">Service &amp; repair</a>
+      <a href="index.html">Cure log</a>
+    </div>
+    <div class="ftr-col">
+      <h4>Contact</h4>
+      <span>Werk 4, Hahnweide</span>
+      <span>Kirchheim unter Teck</span>
+      <span>+49 7021 44 08 12</span>
+      <span>works@camber-aero.example</span>
+    </div>
+  </div>
+  <div class="ftr-word" aria-hidden="true">CAMBER</div>
+  <div class="ftr-bot">
+    <span>© 2026 Camber Aero GmbH · Amtsgericht Stuttgart HRB 204118</span>
+    <span>Type-tested to CS-22 · sample data on this site</span>
+  </div>
+</footer>
+
+<div class="tip" data-tip aria-hidden="true"></div>
+<div class="toasts" data-toasts role="status" aria-live="polite"></div>
+
+<script type="module" src="assets/js/site.js"></script>
+</body>
+</html>
