@@ -3,15 +3,27 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUpRight, Layers, Palette, Search, Shapes, Star } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Layers, Palette, Search, Shapes, Star, X } from 'lucide-react';
 import catalogStats from '@/data/catalog-stats.json';
 import featuredTemplates from '@/data/featured-templates.json';
 import componentsMeta from '@/data/components-meta.json';
 import SiteHeader from '@/components/SiteHeader';
 import FilmRollShowcase from '@/components/FilmRollShowcase';
+import HeroSearchBar from '@/components/HeroSearchBar';
 import { useAuth } from '@/context/AuthContext';
 import { getFirebaseDb } from '@/lib/firebase';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
+import {
+  fetchFullCatalog,
+  getLoadedCatalog,
+  getLoadedSearchIndex,
+} from '@/lib/catalogLoader';
+import {
+  createSearchIndex,
+  runSmartSearch,
+  type SearchIndex,
+  type SearchMatch,
+} from '@/lib/smartSearch';
 
 const CATEGORY_META_MAP: Record<string, { label: string; color: string }> = Object.fromEntries(
   (catalogStats.categoriesMeta || []).map((c) => [c.id, { label: c.label, color: c.color }])
@@ -60,7 +72,7 @@ const STYLE_FILTERS: Array<{ label: string; tag: string }> = [
 
 const STACK_FILTERS = ['All stacks', 'HTML/CSS/JS', 'React', 'Next.js', 'Vue'];
 const STRUCTURE_FILTERS = ['All structures', 'Single-page', 'Multi-page'];
-const SORT_OPTIONS = ['Featured', 'Recently added', 'Name A-Z', 'Name Z-A', 'Category', 'Stack', 'Role A-Z'];
+const SORT_OPTIONS = ['Best match', 'Featured', 'Recently added', 'Name A-Z', 'Name Z-A', 'Category', 'Stack', 'Role A-Z'];
 
 const CATEGORY_DOT_COLORS: Record<string, string> = Object.fromEntries(
   Object.entries(CATEGORY_META_MAP).map(([id, meta]) => [id, meta.color])
@@ -83,6 +95,10 @@ export interface CatalogTemplate {
   headline?: string;
   palette?: { bg: string; fg: string; accent: string };
   description?: string;
+  tone?: string;
+  colors?: string[];
+  styles?: string[];
+  keywords?: string[];
   registeredAt?: string;
   platform?: string;
   framework?: string;
@@ -91,29 +107,6 @@ export interface CatalogTemplate {
   deployment?: Record<string, any>;
   contributor?: Record<string, any>;
   source?: { repository?: string };
-}
-
-let fullCatalogPromise: Promise<CatalogTemplate[]> | null = null;
-let loadedFullCatalog: CatalogTemplate[] | null = null;
-
-function fetchFullCatalog(): Promise<CatalogTemplate[]> {
-  if (loadedFullCatalog) return Promise.resolve(loadedFullCatalog);
-  if (!fullCatalogPromise) {
-    fullCatalogPromise = fetch('/data/templates-catalog.json')
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<CatalogTemplate[]>;
-      })
-      .then((items) => {
-        loadedFullCatalog = items;
-        return items;
-      })
-      .catch((err) => {
-        fullCatalogPromise = null;
-        throw err;
-      });
-  }
-  return fullCatalogPromise;
 }
 
 function getLuminance(hex: string): number {
@@ -341,10 +334,10 @@ export default function Home() {
   const { user } = useAuth();
   const [favorites, setFavorites] = useState<string[]>([]);
   const [catalog, setCatalog] = useState<CatalogTemplate[]>(
-    () => (loadedFullCatalog || featuredTemplates) as CatalogTemplate[]
+    () => (getLoadedCatalog() || featuredTemplates) as CatalogTemplate[]
   );
   const [catalogStatus, setCatalogStatus] = useState<'featured' | 'loading' | 'ready' | 'error'>(
-    () => (loadedFullCatalog ? 'ready' : 'featured')
+    () => (getLoadedCatalog() ? 'ready' : 'featured')
   );
   const [manualMode, setManualMode] = useState(false);
 
@@ -362,16 +355,26 @@ export default function Home() {
   const [sortBy, setSortBy] = useState('Featured');
   const [displayCount, setDisplayCount] = useState(18);
 
+  const searchIndex = useMemo<SearchIndex<CatalogTemplate>>(() => {
+    const loaded = getLoadedCatalog();
+    const sharedIdx = getLoadedSearchIndex();
+    if (loaded && sharedIdx && catalog === loaded) {
+      return sharedIdx as SearchIndex<CatalogTemplate>;
+    }
+    return createSearchIndex(catalog);
+  }, [catalog]);
+
   const ensureFullCatalog = useCallback(() => {
-    if (loadedFullCatalog) {
-      setCatalog(loadedFullCatalog);
+    const existing = getLoadedCatalog();
+    if (existing) {
+      setCatalog(existing as CatalogTemplate[]);
       setCatalogStatus('ready');
       return;
     }
     setCatalogStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'));
     fetchFullCatalog()
       .then((items) => {
-        setCatalog(items);
+        setCatalog(items as CatalogTemplate[]);
         setCatalogStatus('ready');
       })
       .catch(() => {
@@ -613,11 +616,49 @@ export default function Home() {
     const el = catalogRef.current;
     if (!el) return;
     if (typeof window !== 'undefined' && window.__pbLenis) {
-      window.__pbLenis.scrollTo(el, { offset: -64, duration: 1.0 });
+      window.__pbLenis.scrollTo(el, { offset: -64, duration: 0.9 });
     } else {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [ensureFullCatalog]);
+
+  const applySearchAndScroll = useCallback(
+    (value: string) => {
+      ensureFullCatalog();
+      setQuery(value);
+      if (value.trim()) {
+        setSortBy('Best match');
+      }
+      resetPagination();
+      const el = catalogRef.current;
+      if (el) {
+        if (typeof window !== 'undefined' && window.__pbLenis) {
+          window.__pbLenis.scrollTo(el, { offset: -64, duration: 0.85 });
+        } else {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    },
+    [ensureFullCatalog, resetPagination]
+  );
+
+  // Sync ?q= URL parameter and global Cmd+K modal search dispatch
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const initialQ = params.get('q');
+    if (initialQ && initialQ.trim()) {
+      Promise.resolve().then(() => {
+        applySearchAndScroll(initialQ.trim());
+      });
+    }
+    const onGlobalSearch = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail ?? '';
+      applySearchAndScroll(detail);
+    };
+    window.addEventListener('pb:apply-search', onGlobalSearch);
+    return () => window.removeEventListener('pb:apply-search', onGlobalSearch);
+  }, [applySearchAndScroll]);
 
   const openExternalUrl = useCallback((url: string) => {
     if (typeof window === 'undefined' || !url) return;
@@ -652,9 +693,13 @@ export default function Home() {
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [catalog, activeCategory]);
 
-  const filtered = useMemo<CatalogTemplate[]>(() => {
-    const q = query.toLowerCase().trim();
-    const list = catalog.filter((t) => {
+  const searchResult = useMemo(
+    () => runSmartSearch(searchIndex, query),
+    [searchIndex, query]
+  );
+
+  const passesFacets = useCallback(
+    (t: CatalogTemplate) => {
       if (activeCategory === 'saved') {
         if (!favorites.includes(t.name)) return false;
       } else if (activeCategory !== 'All' && t.category !== activeCategory) {
@@ -684,23 +729,30 @@ export default function Home() {
         (activeStructure === 'Single-page' && tags.includes('single-page')) ||
         (activeStructure === 'Multi-page' && tags.includes('multi-page'));
 
-      const aliases = t.aliases || [];
-      const libs = t.libraries || [];
-      const matchesQuery =
-        !q ||
-        (t.name || '').toLowerCase().includes(q) ||
-        (t.role || t.profession || '').toLowerCase().includes(q) ||
-        (t.roleSlug || '').toLowerCase().includes(q) ||
-        (t.subCategory || '').toLowerCase().includes(q) ||
-        (t.subCategoryLabel || '').toLowerCase().includes(q) ||
-        (t.headline || '').toLowerCase().includes(q) ||
-        (t.theme || '').toLowerCase().includes(q) ||
-        (t.description || '').toLowerCase().includes(q) ||
-        libs.some((l) => l.toLowerCase().includes(q)) ||
-        aliases.some((a) => a.toLowerCase().includes(q)) ||
-        tags.some((tag) => tag.toLowerCase().includes(q));
-      return matchesCollection && matchesStack && matchesStructure && matchesQuery;
-    });
+      return matchesCollection && matchesStack && matchesStructure;
+    },
+    [
+      activeCategory,
+      activeRole,
+      activeStyle,
+      activeCollection,
+      activeStack,
+      activeStructure,
+      favorites,
+    ]
+  );
+
+  const filtered = useMemo<CatalogTemplate[]>(() => {
+    const hasQuery = Boolean(query.trim());
+    let list: CatalogTemplate[];
+
+    if (hasQuery) {
+      list = searchResult.strictMatches
+        .map((m) => m.item)
+        .filter(passesFacets);
+    } else {
+      list = catalog.filter(passesFacets);
+    }
 
     const catOrder = [
       'creative', 'technical', 'gaming', 'transport-aviation', 'startup', 'festival',
@@ -708,7 +760,13 @@ export default function Home() {
       'construction-trades', 'business', 'law-public', 'music', 'retail', 'services',
     ];
     const sorted = [...list];
-    if (sortBy === 'Featured') {
+
+    // When a search query is active, preserve harsh semantic relevance by default
+    if (hasQuery && (sortBy === 'Best match' || sortBy === 'Featured')) {
+      return sorted;
+    }
+
+    if (sortBy === 'Featured' || sortBy === 'Best match') {
       sorted.sort((a, b) => {
         const aFlag = (a.tags || []).includes('flagship') ? 0 : 1;
         const bFlag = (b.tags || []).includes('flagship') ? 0 : 1;
@@ -744,18 +802,12 @@ export default function Home() {
       sorted.sort((a, b) => (a.role || '').localeCompare(b.role || ''));
     }
     return sorted;
-  }, [
-    catalog,
-    query,
-    activeCategory,
-    activeRole,
-    activeStyle,
-    activeStack,
-    activeStructure,
-    activeCollection,
-    sortBy,
-    favorites,
-  ]);
+  }, [catalog, query, searchResult, passesFacets, sortBy]);
+
+  const partialFilteredMatches = useMemo<SearchMatch<CatalogTemplate>[]>(() => {
+    if (searchResult.mode !== 'no-exact-combo') return [];
+    return searchResult.partialMatches.filter((m) => passesFacets(m.item));
+  }, [searchResult, passesFacets]);
 
   // Clean IntersectionObserver for infinite scroll without observer leaks
   useEffect(() => {
@@ -812,22 +864,34 @@ export default function Home() {
             Browse {catalogStats.templateCount} deployed portfolio sites across{' '}
             {catalogStats.industryCount} industries alongside{' '}
             {componentsMeta.totalPieces.toLocaleString('en-US')} copyable CSS and JavaScript
-            components. Preview every template live, inspect the source, and deploy for free.
+            components. Search by color, design aesthetic, or profession, preview live, and deploy for free.
           </p>
 
+          {/* Prominent Smart Search Bar above the fold */}
+          <HeroSearchBar
+            query={query}
+            totalCount={catalogStats.templateCount}
+            catalog={catalog}
+            searchIndex={searchIndex}
+            catalogLoading={catalogStatus === 'loading'}
+            onFocusLoad={ensureFullCatalog}
+            onQueryChange={handleQueryChange}
+            onSubmitToCatalog={applySearchAndScroll}
+          />
+
           {/* Max 2 Concrete Verb + Object Actions */}
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={scrollToCatalog}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#f4f4f5] px-5 py-2.5 text-sm font-medium text-[#09090b] transition-colors hover:bg-white"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#27272f] bg-[#111114] px-4 py-2 text-xs font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f4a] hover:bg-[#17171c] sm:text-sm"
             >
-              <span>Browse templates</span>
-              <ArrowDown className="h-4 w-4" />
+              <span>Browse all {catalogStats.templateCount}</span>
+              <ArrowDown className="h-4 w-4 text-[#a1a1aa]" />
             </button>
             <Link
               href="/components/"
-              className="inline-flex items-center gap-2 rounded-lg border border-[#27272f] bg-[#111114] px-5 py-2.5 text-sm font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f4a] hover:bg-[#17171c]"
+              className="inline-flex items-center gap-2 rounded-lg border border-[#27272f] bg-[#111114] px-4 py-2 text-xs font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f4a] hover:bg-[#17171c] sm:text-sm"
             >
               <span>Explore components</span>
               <ArrowUpRight className="h-4 w-4 text-[#a1a1aa]" />
@@ -929,20 +993,33 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Search Input */}
-          <div className="relative w-full md:w-[420px]">
+          {/* Highlighted Catalog Search Input */}
+          <div className="relative w-full md:w-[460px]">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717a]"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#e7b86b]"
               aria-hidden="true"
             />
             <input
               type="text"
               value={query}
               onFocus={ensureFullCatalog}
-              onChange={(e) => handleQueryChange(e.target.value)}
-              placeholder="Search profession, role, style, or library..."
-              className="w-full rounded-lg border border-[#1f1f24] bg-[#111114] py-2.5 pl-10 pr-4 text-sm text-[#f4f4f5] placeholder-[#71717a] outline-none transition-colors focus:border-[#52525b]"
+              onChange={(e) => {
+                handleQueryChange(e.target.value);
+                if (e.target.value.trim()) setSortBy('Best match');
+              }}
+              placeholder="Search style, color, role, or stack (e.g. y2k gaming, cream doctor)..."
+              className="w-full rounded-xl border border-[#2f2f3c] bg-[#14141a] py-3 pl-10 pr-10 text-sm text-[#f4f4f5] placeholder-[#71717a] outline-none transition-colors focus:border-[#e7b86b]"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => handleQueryChange('')}
+                aria-label="Clear catalog search"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#71717a] hover:bg-[#1f1f28] hover:text-[#f4f4f5]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -1061,11 +1138,48 @@ export default function Home() {
           </div>
         </div>
 
+        {/* Search Semantic Diagnostic Strip */}
+        {query.trim().length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242430] bg-[#111116] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-[#a1a1aa]">
+              {searchResult.corrections.length > 0 && (
+                <span className="text-[#f4f4f5]">
+                  Corrected{' '}
+                  {searchResult.corrections.map((c) => (
+                    <span key={`${c.from}-${c.to}`} className="font-mono text-[#e7b86b]">
+                      &ldquo;{c.from}&rdquo; to &ldquo;{c.to}&rdquo;
+                    </span>
+                  ))}
+                  <span className="mx-1.5 text-[#3f3f4a]">·</span>
+                </span>
+              )}
+              <span>Interpreted intent:</span>
+              {searchResult.terms.map((t) => (
+                <button
+                  key={t.canonical}
+                  type="button"
+                  onClick={() => handleQueryChange(t.canonical)}
+                  className="cursor-pointer rounded border border-[#2c2c38] bg-[#181820] px-2 py-0.5 font-mono text-[11px] text-[#e4e4e7] hover:border-[#e7b86b]"
+                >
+                  {t.canonical} ({t.matchCount})
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => handleQueryChange('')}
+              className="cursor-pointer font-mono text-[11px] text-[#a1a1aa] underline decoration-[#3f3f48] underline-offset-4 hover:text-[#f4f4f5]"
+            >
+              Clear search
+            </button>
+          </div>
+        )}
+
         {/* Results Count */}
         <div className="flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-[#a1a1aa]">
           <span className="font-mono tabular-nums">
             Showing {Math.min(displayCount, displayedTotalCount)} of {displayedTotalCount}{' '}
-            {hasActiveFilters ? `matching (${catalogStats.templateCount} total)` : 'templates'}
+            {hasActiveFilters ? `strict matching (${catalogStats.templateCount} total)` : 'templates'}
           </span>
           <div className="flex items-center gap-4">
             {catalogStatus === 'loading' && (
@@ -1090,6 +1204,66 @@ export default function Home() {
               <p className="text-sm text-[#a1a1aa]">
                 Searching all {catalogStats.templateCount} templates...
               </p>
+            </div>
+          ) : searchResult.mode === 'no-exact-combo' ? (
+            <div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-6 py-8">
+                <p className="text-sm font-medium text-[#f4f4f5]">
+                  No templates combine all terms:{' '}
+                  <span className="font-mono text-[#e7b86b]">
+                    {searchResult.terms.map((t) => t.canonical).join(' + ')}
+                  </span>
+                </p>
+                <p className="mt-1.5 text-xs text-[#a1a1aa]">
+                  Strict search rejects weak unrelated matches. Pick one term below to filter exact matches, or inspect the labeled partial matches underneath.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {searchResult.terms.map((t) => (
+                    <button
+                      key={t.canonical}
+                      type="button"
+                      onClick={() => handleQueryChange(t.canonical)}
+                      className="cursor-pointer rounded-lg border border-[#32323e] bg-[#15151b] px-3 py-1.5 font-mono text-xs text-[#f4f4f5] hover:border-[#e7b86b]"
+                    >
+                      Search &ldquo;{t.canonical}&rdquo; ({t.matchCount})
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="cursor-pointer rounded-lg border border-[#24242c] px-3 py-1.5 text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
+                  >
+                    Clear search
+                  </button>
+                </div>
+              </div>
+
+              {partialFilteredMatches.length > 0 && (
+                <div className="mt-8">
+                  <div className="mb-4 flex items-center justify-between border-b border-[#1f1f24] pb-3">
+                    <h3 className="text-sm font-medium text-[#d4d4d8]">
+                      Closest partial matches (missing one or more search terms)
+                    </h3>
+                    <span className="font-mono text-xs text-[#71717a] tabular-nums">
+                      {partialFilteredMatches.length} shown
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    {partialFilteredMatches.map((m) => (
+                      <TemplateCard
+                        key={m.item.path || m.item.id || m.item.name}
+                        template={m.item}
+                        manualMode={manualMode}
+                        missingConcepts={m.missingConcepts}
+                        onOpenUrl={openExternalUrl}
+                        onTagClick={(tag) => handleQueryChange(tag)}
+                        isFavorite={favorites.includes(m.item.name)}
+                        toggleFavorite={() => toggleFavorite(m.item.name, m.item.path || '')}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-xl border border-[#1f1f24] bg-[#111114] py-20 text-center">
@@ -1183,6 +1357,7 @@ export default function Home() {
 function TemplateCard({
   template,
   manualMode,
+  missingConcepts,
   onOpenUrl,
   onTagClick,
   isFavorite,
@@ -1190,6 +1365,7 @@ function TemplateCard({
 }: {
   template: CatalogTemplate;
   manualMode: boolean;
+  missingConcepts?: string[];
   onOpenUrl: (url: string) => void;
   onTagClick: (tag: string) => void;
   isFavorite: boolean;
@@ -1483,6 +1659,14 @@ function TemplateCard({
         <p className="mt-3 line-clamp-2 flex-1 text-xs leading-relaxed text-[#a1a1aa]">
           {template.description || 'Production-ready static portfolio template ready for deployment.'}
         </p>
+
+        {missingConcepts && missingConcepts.length > 0 && (
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11px]">
+            <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
+              Partial · missing {missingConcepts.join(', ')}
+            </span>
+          </div>
+        )}
 
         {isCommunity && (
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1b1b21] pt-2.5 text-[11px] text-[#a1a1aa]">

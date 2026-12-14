@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const { extractSearchProfile } = require('./extract-search-profile');
 
 const repoRoot = path.resolve(__dirname, '..');
 const templatesRoot = path.join(repoRoot, 'templates');
@@ -167,97 +168,6 @@ function buildGitCreationDateMap() {
     // Graceful fallback when running outside a full git clone (e.g. shallow archive)
   }
   return dateByFile;
-}
-
-function extractVisualMeta(templateDir, data) {
-  const defaultAccent = CATEGORY_FALLBACK_ACCENTS[data.category] || '#6c7af7';
-  let bg = normalizeHex(data.palette?.bg || '');
-  let fg = normalizeHex(data.palette?.fg || '');
-  let accent = normalizeHex(data.palette?.accent || '');
-  let headline = data.headline || '';
-
-  if (templateDir && fs.existsSync(templateDir)) {
-    try {
-      const idxPath = path.join(templateDir, 'index.html');
-      const html = fs.existsSync(idxPath) ? fs.readFileSync(idxPath, 'utf8') : '';
-
-      if (!bg) {
-        const themeColorMatch =
-          html.match(/<meta[^>]+name=["']theme-color["'][^>]+content=["'](#[0-9a-fA-F]{3,6})["']/i) ||
-          html.match(/<meta[^>]+content=["'](#[0-9a-fA-F]{3,6})["'][^>]+name=["']theme-color["']/i);
-        if (themeColorMatch) bg = normalizeHex(themeColorMatch[1]);
-      }
-
-      if (!headline) {
-        const h1Match = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
-        const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
-        const h1Text = h1Match
-          ? decodeHtmlEntities(h1Match[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
-          : '';
-        const titleText = titleMatch
-          ? decodeHtmlEntities(titleMatch[1].replace(/\s+/g, ' ').trim())
-          : '';
-
-        if (h1Text && h1Text.length >= 6 && h1Text.length <= 85 && !/sr-only/i.test(h1Match[0])) {
-          headline = h1Text;
-        } else if (titleText) {
-          headline = titleText.slice(0, 80);
-        }
-      }
-
-      let cssText = '';
-      for (const relCss of [
-        'style.css',
-        path.join('css', 'style.css'),
-        path.join('css', 'styles.css'),
-        path.join('css', 'main.css'),
-        path.join('styles', 'base.css'),
-        path.join('assets', 'css', 'main.css'),
-        path.join('assets', 'css', 'base.css'),
-        path.join('src', 'styles', 'main.css'),
-      ]) {
-        const cp = path.join(templateDir, relCss);
-        if (fs.existsSync(cp)) {
-          cssText += '\n' + fs.readFileSync(cp, 'utf8').slice(0, 6000);
-        }
-      }
-
-      if (cssText) {
-        if (!bg) {
-          const bgMatch = cssText.match(/--(?:bg|paper|cream|ground|surface|bg-1|bg-primary|color-bg|canvas)\s*:\s*(#[0-9a-fA-F]{3,6})/i);
-          if (bgMatch) bg = normalizeHex(bgMatch[1]);
-        }
-        if (!fg) {
-          const fgMatch = cssText.match(/--(?:text|ink|fg|text-primary|color-text|ink-1)\s*:\s*(#[0-9a-fA-F]{3,6})/i);
-          if (fgMatch) fg = normalizeHex(fgMatch[1]);
-        }
-        if (!accent) {
-          const accMatch = cssText.match(/--(?:accent|acc|gold|brass|primary|highlight|brand|accent-1)\s*:\s*(#[0-9a-fA-F]{3,6})/i);
-          if (accMatch) accent = normalizeHex(accMatch[1]);
-        }
-      }
-    } catch {
-      // Fallback cleanly to defaults
-    }
-  }
-
-  bg = bg || '#131318';
-  const isLight = hexLuminance(bg) > 0.45;
-  if (!fg) {
-    fg = isLight ? '#18181b' : '#f4f4f5';
-  } else {
-    const bgLum = hexLuminance(bg);
-    const fgLum = hexLuminance(fg);
-    if (Math.abs(bgLum - fgLum) < 0.25) {
-      fg = isLight ? '#18181b' : '#f4f4f5';
-    }
-  }
-  accent = accent || defaultAccent;
-
-  return {
-    palette: { bg, fg, accent },
-    headline: headline || data.name || '',
-  };
 }
 
 function discoverComponentPacks(timestampCache, gitDates, todayIso) {
@@ -436,6 +346,10 @@ function toCompactEntry(entry) {
   if (Array.isArray(entry.aliases) && entry.aliases.length > 0) compact.aliases = entry.aliases;
   if (Array.isArray(entry.libraries) && entry.libraries.length > 0) compact.libraries = entry.libraries;
   if (entry.description) compact.description = entry.description;
+  if (entry.tone) compact.tone = entry.tone;
+  if (Array.isArray(entry.colors) && entry.colors.length > 0) compact.colors = entry.colors;
+  if (Array.isArray(entry.styles) && entry.styles.length > 0) compact.styles = entry.styles;
+  if (Array.isArray(entry.keywords) && entry.keywords.length > 0) compact.keywords = entry.keywords;
   if (entry.source) compact.source = entry.source;
 
   const contrib = entry.contributor || {};
@@ -535,7 +449,11 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
     const extraTags = isCommunity ? ['community'] : [];
     const mergedTags = Array.from(new Set([...baseTags, ...defaultTags, ...extraTags]));
 
-    const { palette, headline } = extractVisualMeta(templateDir, data);
+    const { palette, headline, searchProfile } = extractSearchProfile(
+      templateDir,
+      data,
+      CATEGORY_FALLBACK_ACCENTS[data.category] || '#6c7af7'
+    );
 
     const stackDefault =
       data.framework === 'html'
@@ -576,6 +494,10 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
       path: relPath,
       headline,
       palette,
+      tone: searchProfile.tone,
+      colors: searchProfile.colors,
+      styles: searchProfile.styles,
+      keywords: searchProfile.keywords,
       description: data.description || '',
       registeredAt,
       platform: dep.provider || 'github-pages',

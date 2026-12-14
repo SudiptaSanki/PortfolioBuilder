@@ -1,18 +1,39 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { Menu, Search, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
+import SearchCommandModal from '@/components/SearchCommandModal';
 
 export default function SiteHeader() {
   const pathname = usePathname() || '/';
   const { user, login, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        const isEditable = (e.target as HTMLElement | null)?.isContentEditable;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || isEditable) return;
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const isTemplates = pathname === '/' || pathname === '';
   const isComponents = pathname.startsWith('/components');
@@ -90,7 +111,20 @@ export default function SiteHeader() {
         </div>
 
         {/* Right Actions */}
-        <div className="hidden shrink-0 items-center gap-3 md:flex lg:gap-4">
+        <div className="hidden shrink-0 items-center gap-2.5 md:flex lg:gap-3.5">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search templates (Ctrl+K)"
+            className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-[#2c2c38] bg-[#131318] px-2.5 py-1.5 text-xs text-[#d4d4d8] transition-colors hover:border-[#e7b86b]/70 hover:text-[#f4f4f5] xl:px-3"
+          >
+            <Search className="h-3.5 w-3.5 text-[#e7b86b]" aria-hidden="true" />
+            <span className="hidden xl:inline">Search templates</span>
+            <kbd className="hidden rounded border border-[#2a2a34] bg-[#1a1a22] px-1.5 py-0.5 font-mono text-[10px] text-[#71717a] lg:inline">
+              ⌘K
+            </kbd>
+          </button>
+
           <a
             href="https://github.com/SudiptaSanki/PortfolioBuilder"
             target="_blank"
@@ -140,16 +174,26 @@ export default function SiteHeader() {
           )}
         </div>
 
-        {/* Mobile menu trigger */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((v) => !v)}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={mobileOpen}
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-[#1f1f24] bg-[#111114] text-[#e4e4e7] md:hidden"
-        >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
+        {/* Mobile actions: Search + menu trigger */}
+        <div className="flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search templates"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-[#2c2c38] bg-[#131318] text-[#e7b86b]"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-[#1f1f24] bg-[#111114] text-[#e4e4e7]"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Nav Drawer */}
@@ -211,6 +255,7 @@ export default function SiteHeader() {
           </div>
         </div>
       )}
+      <SearchCommandModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </header>
   );
 }
