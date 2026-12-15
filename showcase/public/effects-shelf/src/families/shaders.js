@@ -43,12 +43,19 @@ var cv = box.querySelector("canvas");
 if (!cv) return;
 var DPR = Math.min(window.devicePixelRatio || 1, 1.5);
 var W = 2, H = 2, raf = 0, live = true, gl = null, prog = null, uRes = null, uTime = null, uAcc = null, uMouse = null;
-var mouse = [0.5, 0.5], t0 = (window.performance || Date).now();
+var mouse = [0.5, 0.5], elapsed = 0, lastNow = (window.performance || Date).now();
 function accent() {
-  var s = (getComputedStyle(root).getPropertyValue("--accent") || "").trim();
-  var m = /^#?([0-9a-f]{6})$/i.exec(s);
-  var h = m ? m[1] : "1d4ed8";
+  var s = (getComputedStyle(root).getPropertyValue("--accent") || getComputedStyle(document.documentElement).getPropertyValue("--accent") || "").trim();
+  var rm = /^rgb\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)/i.exec(s);
+  if (rm) return [+rm[1]/255, +rm[2]/255, +rm[3]/255];
+  var h = s.replace("#", "");
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  if (!/^[0-9a-f]{6}$/i.test(h)) h = "1d4ed8";
   return [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255];
+}
+function speedFactor() {
+  var f = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor"));
+  return isFinite(f) && f > 0 ? f : 1;
 }
 function size() {
   var r = box.getBoundingClientRect();
@@ -92,7 +99,11 @@ if (!ok) {
 }
 ${paint2d ? 'function paint(ctx, w, h, t, a) {' + paint2d + '}' : 'function paint() {}'}
 function frame() {
-  var t = ((window.performance || Date).now() - t0) / 1000;
+  var now = (window.performance || Date).now();
+  var dt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
+  lastNow = now;
+  elapsed += dt * speedFactor();
+  var t = elapsed;
   if (ok) {
     var a = accent();
     gl.uniform1f(uTime, t);
@@ -105,16 +116,18 @@ function frame() {
 }
 function loop() {
   raf = 0;
-  if (!live) return;
+  if (!live || !box.isConnected) return;
   frame();
   raf = window.requestAnimationFrame(loop);
 }
 var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function start() {
+  lastNow = (window.performance || Date).now();
   if (reduce) { size(); frame(); return; }
   if (!raf && live) { size(); raf = window.requestAnimationFrame(loop); }
 }
 function stop() { if (raf) { window.cancelAnimationFrame(raf); raf = 0; } }
+root.addEventListener("pg:tune", function () { if (box.isConnected) frame(); });
 box.addEventListener("pointermove", function (e) {
   var r = cv.getBoundingClientRect();
   mouse = [(e.clientX - r.left) / Math.max(1, r.width), 1 - (e.clientY - r.top) / Math.max(1, r.height)];
@@ -128,7 +141,7 @@ if (window.IntersectionObserver) {
 if (window.ResizeObserver) new window.ResizeObserver(function () { size(); }).observe(box);
 size();
 start();
-box.addEventListener("click", function () { t0 = (window.performance || Date).now(); start(); });`;
+box.addEventListener("click", function () { elapsed = 0; lastNow = (window.performance || Date).now(); start(); });`;
 }
 
 /* ---------- 1 · domain-warped liquid marble (GLSL) ---------- */

@@ -273,6 +273,15 @@ export function wireCurated(id, root) {
         return { x: Math.random() * 320, y: Math.random() * 140, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6 };
       });
       var nmx = -99, nmy = -99;
+      function parseAcc(el, fb) {
+        var s = (getComputedStyle(el).getPropertyValue("--accent") || "").trim() || fb;
+        var rm = /^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)/i.exec(s);
+        if (rm) return { css: s, rgb: rm[1] + "," + rm[2] + "," + rm[3] };
+        var h = s.replace("#", "");
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        if (!/^[0-9a-f]{6}$/i.test(h)) h = fb.replace("#", "");
+        return { css: "#" + h, rgb: parseInt(h.slice(0, 2), 16) + "," + parseInt(h.slice(2, 4), 16) + "," + parseInt(h.slice(4, 6), 16) };
+      }
       nCv.addEventListener("mousemove", function (e) {
         var r = nCv.getBoundingClientRect();
         nmx = (e.clientX - r.left) * (320 / r.width);
@@ -280,19 +289,23 @@ export function wireCurated(id, root) {
       });
       nCv.addEventListener("mouseleave", function () { nmx = -99; nmy = -99; });
       (function tickNet() {
+        if (!nCv.isConnected) return;
+        var acc = parseAcc(root, "#60a5fa");
+        var spd = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor")); spd = isFinite(spd) && spd > 0 ? spd : 1;
+        var gf = parseFloat(getComputedStyle(root).getPropertyValue("--glow-factor")); gf = isFinite(gf) ? Math.max(0.15, Math.min(1.6, gf)) : 1;
         nCtx.clearRect(0, 0, 320, 140);
         pts.forEach(function (p) {
-          p.x += p.vx; p.y += p.vy;
+          p.x += p.vx * spd; p.y += p.vy * spd;
           if (p.x < 0 || p.x > 320) p.vx *= -1;
           if (p.y < 0 || p.y > 140) p.vy *= -1;
           var dx = p.x - nmx, dy = p.y - nmy, d = Math.hypot(dx, dy);
-          if (d < 65 && d > 1) { p.x += (dx / d) * 1.4; p.y += (dy / d) * 1.4; }
-          nCtx.fillStyle = "#60a5fa"; nCtx.beginPath(); nCtx.arc(p.x, p.y, 2, 0, Math.PI * 2); nCtx.fill();
+          if (d < 65 && d > 1) { p.x += (dx / d) * 1.4 * spd; p.y += (dy / d) * 1.4 * spd; }
+          nCtx.fillStyle = acc.css; nCtx.beginPath(); nCtx.arc(p.x, p.y, 2, 0, Math.PI * 2); nCtx.fill();
         });
         for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
           var dist = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
           if (dist < 68) {
-            nCtx.strokeStyle = "rgba(96,165,250," + (1 - dist / 68) * 0.55 + ")";
+            nCtx.strokeStyle = "rgba(" + acc.rgb + "," + Math.min(1, (1 - dist / 68) * 0.55 * gf).toFixed(3) + ")";
             nCtx.beginPath(); nCtx.moveTo(pts[i].x, pts[i].y); nCtx.lineTo(pts[j].x, pts[j].y); nCtx.stroke();
           }
         }
@@ -302,26 +315,32 @@ export function wireCurated(id, root) {
     case "canvas-wave-oscilloscope":
       var oCv = q(".es-osc-cv"), oCtx = oCv.getContext("2d"), oRng = q(".es-osc-rng"), ot = 0;
       (function drawOsc() {
+        if (!oCv.isConnected) return;
         var freq = Number(oRng.value);
+        var cs = getComputedStyle(root);
+        var oCol = (cs.getPropertyValue("--accent") || "").trim() || "#60a5fa";
+        var spd = parseFloat(cs.getPropertyValue("--speed-factor")); spd = isFinite(spd) && spd > 0 ? spd : 1;
         oCtx.clearRect(0, 0, 320, 104);
-        oCtx.strokeStyle = "#60a5fa"; oCtx.lineWidth = 2; oCtx.beginPath();
+        oCtx.strokeStyle = oCol; oCtx.lineWidth = 2; oCtx.beginPath();
         for (var x = 0; x <= 320; x += 3) {
           var y = 52 + Math.sin(x * 0.025 * freq + ot) * 24 * Math.sin(x / 320 * Math.PI);
           x === 0 ? oCtx.moveTo(x, y) : oCtx.lineTo(x, y);
         }
-        oCtx.stroke(); ot += 0.06; requestAnimationFrame(drawOsc);
+        oCtx.stroke(); ot += 0.06 * spd; requestAnimationFrame(drawOsc);
       })();
       break;
     case "canvas-kaleido-grid":
       var rCv = q(".es-rose-cv"), rCtx = rCv.getContext("2d"), twist = 0.25;
       function renderRose() {
+        if (!rCv.isConnected) return;
+        var rCol = (getComputedStyle(root).getPropertyValue("--accent") || "").trim() || "#1d4ed8";
         rCtx.clearRect(0, 0, 220, 136);
         rCtx.save(); rCtx.translate(110, 68);
         for (var i = 0; i < 12; i++) {
           rCtx.rotate((Math.PI * 2) / 12);
           rCtx.beginPath();
           rCtx.ellipse(26, 0, 22, 8 + twist * 12, twist, 0, Math.PI * 2);
-          rCtx.strokeStyle = i % 2 ? "#1d4ed8" : "#17191f";
+          rCtx.strokeStyle = i % 2 ? rCol : "#17191f";
           rCtx.lineWidth = 1.4; rCtx.stroke();
         }
         rCtx.restore();
@@ -331,6 +350,7 @@ export function wireCurated(id, root) {
         twist = ((e.clientX - r.left) / r.width) * 1.4;
         renderRose();
       });
+      root.addEventListener("pg:tune", renderRose);
       renderRose();
       break;
     case "canvas-grain-spotlight":

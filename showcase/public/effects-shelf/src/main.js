@@ -1,6 +1,6 @@
 import { COMPONENTS } from "./families/index.js";
 import { ALL, BY_ID, TOTAL, FAM, CURATED, buildCatalog, cats } from "./core/engine.js";
-import { initFilters, apply, render, resetFilters, state } from "./core/filters.js";
+import { initFilters, apply, render, resetFilters, setCat, state } from "./core/filters.js";
 import {
   initPlayground, openPlayground, closePlayground, pgIdFromHash,
   currentId, currentFlavour, currentTab, currentTune, currentColor, codeCache
@@ -118,21 +118,20 @@ if (isEmbedded) {
   var scEl = document.getElementById("showcase");
   if (scEl) scEl.style.display = "none";
 }
-if (requestedCat && cats.indexOf(requestedCat) !== -1) {
-  state.cat = requestedCat;
-  state.page = 1;
-}
+var hasRequestedCat = !!(requestedCat && cats.indexOf(requestedCat) !== -1);
 var bootId = pgIdFromHash();
 if (bootId && BY_ID[bootId]) {
+  if (hasRequestedCat) setCat(requestedCat, { force: true, noScroll: true });
   document.body.classList.add("pg-standalone");
   openPlayground(bootId, { fromHash: true, standalone: true });
 } else {
-  apply();
+  if (hasRequestedCat) setCat(requestedCat, { force: true, noScroll: true });
+  else apply();
   jumpToHash();
   if (/^#lab\b/.test(location.hash || "")) LAB.open();
   if (/^#symbols\b/.test(location.hash || "")) openSymbols();
   if (/^#motion\b/.test(location.hash || "")) openMotion();
-  if (requestedCat && cats.indexOf(requestedCat) !== -1 && !/^#(lab|symbols|motion)\b/.test(location.hash || "")) {
+  if (hasRequestedCat && !/^#(lab|symbols|motion)\b/.test(location.hash || "")) {
     var shelfEl = document.getElementById("shelf");
     if (shelfEl && !isEmbedded) shelfEl.scrollIntoView({ behavior: "auto" });
   }

@@ -4,11 +4,15 @@ import { resolveVars, tuneCss, tuneTailwind } from "../core/live-tokens.js";
 /* One resolved export bundle for a piece: the palette is baked into the
    HTML and CSS, and the tuning (radius, speed, glow, blur) is applied to
    the CSS and the Tailwind markup. Every exporter reads this shape. */
-export function exportContent(m, pal, t) {
+export function exportContent(m, pal, t, opts) {
   var c = content(m);
+  opts = opts || {};
   return {
     html: resolveVars(c.html, pal),
-    css: tuneCss(c.rawCss, pal, t),
+    css: tuneCss(c.rawCss, pal, t, {
+      customColor: !!opts.customColor,
+      hasCanvas: /<canvas/i.test(c.html || "")
+    }),
     js: c.js,
     tw: c.tw ? tuneTailwind(resolveVars(c.tw, pal), t) : null
   };

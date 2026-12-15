@@ -168,15 +168,30 @@ var reduced = false;
 try { reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (err) {}
 box.dataset.mode = reduced ? "still" : "live";
 
+var lastAccKey = "", elapsedMs = 0, lastFrameMs = (window.performance || Date).now();
 function accent() {
   var s = "";
   try { s = (getComputedStyle(box).getPropertyValue("--accent") || "").trim(); } catch (err) {}
+  var rm = /^rgb\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)/i.exec(s);
+  if (rm) return [+rm[1], +rm[2], +rm[3]];
   var h = s.replace("#", "");
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   if (h.length !== 6) return [125, 211, 252];
   var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
   if (r !== r || g !== g || b !== b) return [125, 211, 252];
   return [r, g, b];
 }
+function refreshPalette() {
+  if (!W || !H) return;
+  var a = accent(), key = a.join(",");
+  if (key !== lastAccKey) {
+    lastAccKey = key;
+    paintBase();
+    paintBlur();
+    if (reduced || !live) paint(elapsedMs);
+  }
+}
+root.addEventListener("pg:tune", refreshPalette);
 function clampCentre() {
   cx = Math.max(rW + 2, Math.min(W - rW - 2, cx));
   cy = Math.max(rH + 2, Math.min(H - rH - 2, cy));
@@ -388,7 +403,12 @@ function frame() {
   if (!box.isConnected) { stop(); return; }
   frames += 1;
   box.dataset.frames = String(frames);
-  var t = (window.performance || Date).now();
+  var now = (window.performance || Date).now();
+  var spd = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor"));
+  spd = isFinite(spd) && spd > 0 ? spd : 1;
+  elapsedMs += Math.min(100, Math.max(0, now - lastFrameMs)) * spd;
+  lastFrameMs = now;
+  var t = elapsedMs;
   if (!follow && !dragging) {
     tx = W / 2 + Math.sin(t / 2600) * W * 0.045;
     ty = H / 2 + Math.cos(t / 3100) * H * 0.05;

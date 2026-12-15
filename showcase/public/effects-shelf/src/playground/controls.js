@@ -1,5 +1,5 @@
 import { content } from "../core/engine.js";
-import { splitTop, scaleGlowLayers, scaleRadii, scaleShadowBlur, scaleTimes } from "../core/live-tokens.js";
+import { splitTop, extractShadowBlur, scaleGlowLayers, scaleRadii, scaleShadowBlur, scaleTimes } from "../core/live-tokens.js";
 import { toast } from "../core/ui.js";
 import { PG, pgColor, pgHex, pgPresets, pgControls, pgControlsSec, PRESETS, CTRL_DEFS, CAT_CONTROLS, currentPal } from "./state.js";
 
@@ -17,24 +17,44 @@ export function setRepaintHook(fn) { if (typeof fn === "function") repaint = fn;
 export function baseMetrics(m) {
   if (m.metrics) return m.metrics;
   var css = content(m).rawCss;
-  var rad = 0, mrad, re = /border-radius\s*:\s*([0-9.]+)px/g;
+  var rad = 0, pillOnly = false, mrad;
+  var re = /border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*([^;}]+)/gi;
   while ((mrad = re.exec(css))) {
-    var n = parseFloat(mrad[1]);
-    if (n > 0 && n < 120) { rad = n; break; }
+    var nums = mrad[1].match(/([0-9]*\.?[0-9]+)(px|rem|em)\b/gi) || [];
+    for (var ri = 0; ri < nums.length; ri++) {
+      var parsed = /([0-9]*\.?[0-9]+)(px|rem|em)/i.exec(nums[ri]);
+      if (!parsed) continue;
+      var n = parseFloat(parsed[1]);
+      var u = parsed[2].toLowerCase();
+      var px = u === "px" ? n : n * 16;
+      if (px > 0 && px < 120) { rad = Math.round(px * 10) / 10; break; }
+      if (px >= 120) pillOnly = true;
+    }
+    if (rad) break;
   }
-  if (!rad) rad = 12;
+  if (!rad) rad = pillOnly ? 24 : 12;
   var dur = 0.34, mdur;
-  var durRe = /(?:animation|transition)(?:-duration)?\s*:\s*([^;}]+)/g;
+  var durRe = /(?:animation|transition)(?:-duration)?\s*:\s*([^;}]+)/gi;
   while ((mdur = durRe.exec(css))) {
-    var t = /([0-9]*\.?[0-9]+)s\b/.exec(mdur[1]);
-    if (t) { var d = parseFloat(t[1]); if (d >= 0.05) { dur = d; break; } }
+    var t = /([0-9]*\.?[0-9]+)(ms|s)\b/i.exec(mdur[1]);
+    if (t) {
+      var d = t[2].toLowerCase() === "ms" ? parseFloat(t[1]) / 1000 : parseFloat(t[1]);
+      if (d >= 0.05) { dur = d; break; }
+    }
   }
   var blur = 16, mblur;
-  var shRe = /box-shadow\s*:\s*([^;}]+)/g;
+  var shRe = /(?:box-shadow|text-shadow)\s*:\s*([^;}]+)/gi;
   while ((mblur = shRe.exec(css))) {
-    var seg = splitTop(mblur[1])[0] || "";
-    var lens = seg.match(/(-?[0-9.]+)px/g) || [];
-    if (lens.length >= 3) { var b = Math.abs(parseFloat(lens[2])); if (b > 0) { blur = b; break; } }
+    var segs = splitTop(mblur[1]);
+    for (var si = 0; si < segs.length; si++) {
+      var b = extractShadowBlur(segs[si]);
+      if (b > 0) { blur = b; break; }
+    }
+    if (blur !== 16) break;
+  }
+  if (blur === 16) {
+    var fb = /blur\(\s*([0-9]*\.?[0-9]+)px\s*\)/i.exec(css);
+    if (fb && parseFloat(fb[1]) > 0) blur = parseFloat(fb[1]);
   }
   m.metrics = { radius: rad, dur: dur, blur: blur };
   return m.metrics;
@@ -61,17 +81,17 @@ export function buildPresets() {
 }
 
 export function ctrlApplies(key, m) {
-  var c = content(m), css = c.rawCss, html = c.html;
+  var c = content(m), css = c.rawCss, html = c.html, js = c.js || "";
   switch (key) {
     case "radius":
-      return /border-radius\s*:\s*(?!999px)(?!50%)[0-9.]+px/.test(css);
+      return scaleRadii(css, 0.5) !== css;
     case "speed":
-      return /(?:animation|transition)(?:-duration)?[^;}]*[0-9.]+m?s\b/.test(css);
+      return scaleTimes(css, 2) !== css || /<canvas/i.test(html) || /requestAnimationFrame|setInterval|\.animate\(/.test(js);
     case "glow":
-      return /--accent-glow|--accent-soft/.test(css) ||
-        scaleGlowLayers(css, 100) !== css || /<canvas/i.test(html);
+      return /--accent-glow|--accent-soft|box-shadow|text-shadow|drop-shadow|filter\s*:\s*[^;}]*blur\(/i.test(css) ||
+        scaleGlowLayers(css, 100) !== css || /<canvas/i.test(html) || m.isGlow;
     case "blur":
-      return /box-shadow|text-shadow|backdrop-filter|blur\(/.test(css) || /<canvas/i.test(html);
+      return scaleShadowBlur(css, 2) !== css || /<canvas/i.test(html);
     case "tilt":
       return true;
     default:

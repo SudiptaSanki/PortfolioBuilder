@@ -328,6 +328,10 @@ export function tokenCss(tk, pal) {
     "  --lab-surface-2:" + tk.surface2 + ";\n" +
     "  /* 10% — accent / brand: CTAs, highlights, glows, active states */\n" +
     "  --lab-accent:" + tk.accent + ";\n" +
+    "  --lab-accent-dark:" + tk.accentDark + ";\n" +
+    "  --lab-accent-soft:" + tk.accentSoft + ";\n" +
+    "  --lab-accent-glow:" + tk.accentGlow + ";\n" +
+    "  --lab-accent-ink:" + tk.accentInk + ";\n" +
     "  /* readable type on those surfaces */\n" +
     "  --lab-text:" + tk.text + ";\n" +
     "  --lab-muted:" + tk.muted + ";\n" +

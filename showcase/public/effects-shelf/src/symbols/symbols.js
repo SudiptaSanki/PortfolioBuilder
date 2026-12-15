@@ -50,7 +50,10 @@ function catOf(id) {
 }
 function cssVar(name, fallback) {
   var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : fallback;
+  if (/^#[0-9a-f]{3}$/i.test(v)) {
+    return "#" + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+  }
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
 }
 function tintValue() {
   if (state.tint === "auto") return cssVar("--ink", "#17191f");
@@ -194,7 +197,7 @@ function filtered() {
 
 /* ---------------- render ---------------- */
 function tileSize() {
-  return Math.max(20, Math.min(42, Math.round(state.size * 0.72)));
+  return Math.max(16, Math.min(64, Math.round(state.size * 0.78)));
 }
 
 function tileMarkup(item) {

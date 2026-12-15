@@ -143,7 +143,7 @@ function setCat(cat, opts) {
   document.querySelectorAll(".chip[data-cat]").forEach(function (b) { b.classList.toggle("active", b.dataset.cat === cat); });
   apply();
   closeSheet();
-  gridTop();
+  if (!opts.noScroll) gridTop();
 }
 
 /* ---------------- search ---------------- */
