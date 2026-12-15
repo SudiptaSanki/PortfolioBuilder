@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
+import catalogStats from '@/data/catalog-stats.json';
 
 interface FilmRollShowcaseProps {
   templates: any[];
@@ -11,18 +12,7 @@ interface FilmRollShowcaseProps {
   onOpenCatalog: () => void;
 }
 
-const FEATURED_REEL_IDS = [
-  'vektor-telemetry-infrastructure',
-  'kora-analog-darkroom-studio',
-  'solenne-alabaster-interiors',
-  'aether-reach-3d-world',
-  'prism-webgl-product-studio',
-  'alder-aerial-flight-corridor',
-  'obsidian-kinetic-motion-studio',
-  'sato-16mm-film-director',
-  'holt-industrial-spatial-studio',
-  'meridian-interaction-spring-lab',
-];
+const FEATURED_REEL_IDS: string[] = catalogStats.featuredReelIds || [];
 
 const SPROCKET_COUNT = 10;
 

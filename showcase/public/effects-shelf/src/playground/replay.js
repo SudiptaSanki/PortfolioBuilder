@@ -1,5 +1,5 @@
 import { previewContent } from "../exporters/index.js";
-import { setPaletteVars, tuneCss } from "../core/live-tokens.js";
+import { setPaletteVars, tuneCss, scopeCssToRoot } from "../core/live-tokens.js";
 import { wireCurated } from "./wire-demo.js";
 import { PG, pgCanvas, pgStage, pgStyle, currentPal } from "./state.js";
 
@@ -55,10 +55,16 @@ export function rebuildPreview() {
 }
 
 export function previewCss(pal) {
-  var css = tuneCss(PG.raw.rawCss, pal, PG.tune);
-  if (/<canvas/i.test(PG.raw.html)) {
+  var hasCanvas = /<canvas/i.test(PG.raw.html);
+  var css = tuneCss(PG.raw.rawCss, pal, PG.tune, {
+    customColor: PG.color !== PG.defColor,
+    hasCanvas: hasCanvas
+  });
+  css = scopeCssToRoot(css, "#pgCanvas");
+  if (hasCanvas) {
     var r = Math.round((PG.tune.glow / 100) * 18 * PG.tune.blur);
-    if (r > 0) css += "\n.pg-canvas canvas{filter:drop-shadow(0 0 " + r + "px " + pal.ag + ")}";
+    if (r > 0) css += "\n#pgCanvas canvas{filter:drop-shadow(0 0 " + r + "px " + pal.ag + ")}";
+    else css += "\n#pgCanvas canvas{filter:none}";
   }
   return css;
 }

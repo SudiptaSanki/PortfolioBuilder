@@ -26,7 +26,7 @@ export var previewPane = pgPanel.querySelector(".pg-previewpane");
 export var sidePane = pgPanel.querySelector(".pg-side");
 export var pgStyle = document.createElement("style");
 pgStyle.id = "pgStyle";
-document.head.appendChild(pgStyle);
+(pg || document.body || document.head).appendChild(pgStyle);
 
 export var PRESETS = ["#1d4ed8", "#4338ca", "#6d28d9", "#0e7490", "#0f766e", "#047857", "#b45309", "#be123c", "#db2777", "#17191f"];
 
@@ -60,6 +60,9 @@ export var CAT_CONTROLS = {
   "Timelines & How It Works": ["radius", "speed", "glow"],
   "Bento & Pricing": ["tilt", "radius", "glow"],
   "Scroll & Parallax": ["speed", "radius", "glow"],
+  "Customer Designs": ["radius", "speed", "glow"],
+  "Backgrounds & Meshes": ["glow", "blur", "speed"],
+  "Overlays & Command": ["radius", "blur", "speed"],
   "More pieces": ["radius", "speed", "glow"]
 };
 

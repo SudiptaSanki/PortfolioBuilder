@@ -46,11 +46,32 @@ export function applyTuning() {
   setPaletteVars(pgCanvas, pal);
   /* the same tokens the table documents are published on the preview root */
   var met = baseMetrics(PG.m);
+  var spd = Math.max(0.05, PG.tune.spd || 1);
   pgCanvas.style.setProperty("--radius", (Math.round(met.radius * PG.tune.rf * 10) / 10) + "px");
-  pgCanvas.style.setProperty("--speed", fmtSec(met.dur * PG.tune.spd));
+  pgCanvas.style.setProperty("--speed", fmtSec(met.dur / spd));
+  pgCanvas.style.setProperty("--speed-factor", String(spd));
+  pgCanvas.style.setProperty("--glow-factor", (PG.tune.glow / 70).toFixed(3));
   pgCanvas.style.setProperty("--blur", (Math.round(met.blur * PG.tune.blur * 10) / 10) + "px");
   pgCanvas.style.setProperty("--tilt", PG.tune.tilt + "deg");
   pgStyle.textContent = previewCss(pal);
+  /* Sync JS Web Animations API timelines without double-scaling CSS animations */
+  if (typeof pgCanvas.getAnimations === "function") {
+    pgCanvas.getAnimations({ subtree: true }).forEach(function (anim) {
+      if (typeof CSSAnimation !== "undefined" && anim instanceof CSSAnimation) return;
+      try { anim.playbackRate = spd; } catch (e) {}
+    });
+  }
+  /* Give immediate 3D perspective feedback when dragging the Tilt depth slider */
+  if (PG.tune.tilt > 0) {
+    pgCanvas.style.transform = "perspective(1000px) rotateX(" + (PG.tune.tilt * 0.35).toFixed(2) +
+      "deg) rotateY(" + (-PG.tune.tilt * 0.45).toFixed(2) + "deg)";
+  } else if (pgCanvas.style.transform) {
+    pgCanvas.style.transform = "";
+  }
+  /* Notify mounted JS/canvas demos so offscreen-buffered or still canvases repaint live */
+  try {
+    pgCanvas.dispatchEvent(new CustomEvent("pg:tune", { detail: { pal: pal, tune: PG.tune } }));
+  } catch (e) {}
   syncColor();
   renderTokens(pal);
   renderCode(pal);
@@ -75,7 +96,7 @@ export function renderTokens(pal) {
     rows.push(["--radius", (Math.round(met.radius * PG.tune.rf * 10) / 10) + "px", met.radius + "px"]);
   }
   if (PG.ctrlKeys.indexOf("speed") !== -1) {
-    rows.push(["--speed", fmtSec(met.dur * PG.tune.spd), fmtSec(met.dur)]);
+    rows.push(["--speed", fmtSec(met.dur / Math.max(0.05, PG.tune.spd || 1)), fmtSec(met.dur)]);
   }
   if (PG.ctrlKeys.indexOf("blur") !== -1) {
     rows.push(["--blur", (Math.round(met.blur * PG.tune.blur * 10) / 10) + "px", met.blur + "px"]);
@@ -105,7 +126,7 @@ export function renderTokens(pal) {
 
 export function codeParts(pal) {
   if (!PG.m) return [];
-  var ex = exportContent(PG.m, pal, PG.tune);
+  var ex = exportContent(PG.m, pal, PG.tune, { customColor: PG.color !== PG.defColor });
   var parts = [
     ["HTML", ex.html],
     ["CSS", ex.css + "\n\n" + varsBlock(pal)],
@@ -307,7 +328,12 @@ export function bindTilt() {
   }
   function release() {
     if (tiltRAF) { cancelAnimationFrame(tiltRAF); tiltRAF = 0; }
-    pgCanvas.style.transform = "";
+    if (PG.m && PG.tune.tilt > 0) {
+      pgCanvas.style.transform = "perspective(1000px) rotateX(" + (PG.tune.tilt * 0.35).toFixed(2) +
+        "deg) rotateY(" + (-PG.tune.tilt * 0.45).toFixed(2) + "deg)";
+    } else {
+      pgCanvas.style.transform = "";
+    }
   }
   /* pointer events cover a mouse and a finger alike, so the tilt
      slider is a real control on a phone too. */

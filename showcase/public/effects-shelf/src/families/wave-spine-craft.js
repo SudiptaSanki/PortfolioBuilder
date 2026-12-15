@@ -245,6 +245,7 @@ function paint(ms) {
   ctx.lineWidth = Math.max(1, DPR);
   ctx.stroke();
 }
+var elapsedMs = 0, lastWaveMs = (window.performance || Date).now();
 function frame() {
   raf = 0;
   if (!box.isConnected) { stop(); return; }
@@ -252,9 +253,17 @@ function frame() {
      can never be mistaken for a running animation */
   frames += 1;
   box.dataset.frames = String(frames);
-  paint((window.performance || Date).now());
+  var now = (window.performance || Date).now();
+  var spd = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor"));
+  spd = isFinite(spd) && spd > 0 ? spd : 1;
+  elapsedMs += Math.min(100, Math.max(0, now - lastWaveMs)) * spd;
+  lastWaveMs = now;
+  paint(elapsedMs);
   if (live && !reduced) raf = window.requestAnimationFrame(frame);
 }
+root.addEventListener("pg:tune", function () {
+  if (box.isConnected && (reduced || !live)) paint(elapsedMs);
+});
 function onscreen() {
   var r = plate.getBoundingClientRect();
   var vh = window.innerHeight || 800;

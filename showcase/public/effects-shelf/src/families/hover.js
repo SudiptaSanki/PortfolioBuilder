@@ -254,23 +254,25 @@ F({
 var pts = [], raf = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
 function size(){ cv.width = box.clientWidth * dpr; cv.height = box.clientHeight * dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
 size();
-function accent(){ return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#1d4ed8"; }
+function accent(){ return getComputedStyle(root).getPropertyValue("--accent").trim() || getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#1d4ed8"; }
+function readSpd(){ var s = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor")); return isFinite(s) && s > 0 ? s : 1; }
+function readGlow(){ var g = parseFloat(getComputedStyle(root).getPropertyValue("--glow-factor")); return isFinite(g) ? Math.max(0.15, Math.min(1.6, g)) : 1; }
 box.addEventListener("mousemove", function(e){
   var r = box.getBoundingClientRect();
   pts.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
   if(pts.length > 42) pts.shift();
 });
 function frame(){
-  raf = requestAnimationFrame(frame);
   if(!box.isConnected){ cancelAnimationFrame(raf); return; }
-  var now = performance.now();
-  pts = pts.filter(function(p){ return now - p.t < 900; });
+  raf = requestAnimationFrame(frame);
+  var now = performance.now(), ttl = 900 / readSpd(), gf = readGlow();
+  pts = pts.filter(function(p){ return now - p.t < ttl; });
   ctx.clearRect(0, 0, box.clientWidth, box.clientHeight);
   var col = accent();
   for(var i = 0; i < pts.length; i++){
     var p = pts[i], k = i / pts.length;
     var r = 1 + k * 5;
-    ctx.globalAlpha = k * .85;
+    ctx.globalAlpha = Math.min(1, k * .85 * gf);
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
   }

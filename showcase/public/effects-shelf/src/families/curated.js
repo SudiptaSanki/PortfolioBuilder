@@ -1330,6 +1330,7 @@ cv.addEventListener("mousemove", function (e) {
 });
 cv.addEventListener("mouseleave", function () { mx = -99; my = -99; });
 (function tick() {
+  var col = (getComputedStyle(cv).getPropertyValue("--accent") || "").trim() || "#60a5fa";
   ctx.clearRect(0, 0, 320, 140);
   pts.forEach(function (p) {
     p.x += p.vx; p.y += p.vy;
@@ -1337,13 +1338,15 @@ cv.addEventListener("mouseleave", function () { mx = -99; my = -99; });
     if (p.y < 0 || p.y > 140) p.vy *= -1;
     var dx = p.x - mx, dy = p.y - my, d = Math.hypot(dx, dy);
     if (d < 65 && d > 1) { p.x += (dx / d) * 1.4; p.y += (dy / d) * 1.4; }
-    ctx.fillStyle = "#60a5fa"; ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI*2); ctx.fill();
   });
   for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
     var dist = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
     if (dist < 68) {
-      ctx.strokeStyle = "rgba(96,165,250," + (1 - dist / 68) * 0.55 + ")";
+      ctx.globalAlpha = (1 - dist / 68) * 0.55;
+      ctx.strokeStyle = col;
       ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
   }
   requestAnimationFrame(tick);
@@ -1364,7 +1367,7 @@ cv.addEventListener("mouseleave", function () { mx = -99; my = -99; });
 (function draw() {
   var freq = Number(rng.value);
   ctx.clearRect(0, 0, 320, 104);
-  ctx.strokeStyle = "#60a5fa"; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.strokeStyle = (getComputedStyle(cv).getPropertyValue("--accent") || "").trim() || "#60a5fa"; ctx.lineWidth = 2; ctx.beginPath();
   for (var x = 0; x <= 320; x += 3) {
     var y = 52 + Math.sin(x * 0.025 * freq + t) * 24 * Math.sin(x / 320 * Math.PI);
     x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
@@ -1382,13 +1385,14 @@ cv.addEventListener("mouseleave", function () { mx = -99; my = -99; });
 .es-rose-cv{border-radius:10px;background:#fffdf6;border:1px solid #d5c69e;cursor:pointer}`,
   js:`var cv = document.querySelector(".es-rose-cv"), ctx = cv.getContext("2d"), twist = 0.25, petals = 12;
 function renderRose() {
+  var col = (getComputedStyle(cv).getPropertyValue("--accent") || "").trim() || "#1d4ed8";
   ctx.clearRect(0, 0, 220, 136);
   ctx.save(); ctx.translate(110, 68);
   for (var i = 0; i < petals; i++) {
     ctx.rotate((Math.PI * 2) / petals);
     ctx.beginPath();
     ctx.ellipse(26, 0, 22, 8 + twist * 12, twist, 0, Math.PI * 2);
-    ctx.strokeStyle = i % 2 ? "#1d4ed8" : "#17191f";
+    ctx.strokeStyle = i % 2 ? col : "#17191f";
     ctx.lineWidth = 1.4; ctx.stroke();
   }
   ctx.restore();

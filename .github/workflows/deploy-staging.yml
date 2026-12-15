@@ -1,0 +1,69 @@
+name: Deploy Staging (develop)
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "deploy-staging"
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: CI Validation & Build
+    uses: ./.github/workflows/ci-reusable.yml
+    with:
+      base_ref: origin/main
+      run_ai_dedup: false
+      upload_report: false
+    secrets: inherit
+
+  deploy_staging:
+    name: Deploy Showcase to Staging (Cloudflare Pages)
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.portfoliobuilders.pages.dev
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare Credentials
+        id: check_creds
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping CLI staging deploy: Cloudflare Pages Git integration handles branch previews automatically, or add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy via CI."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.check_creds.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: showcase/package-lock.json
+
+      - name: Install & Build Showcase
+        if: steps.check_creds.outputs.ready == 'true'
+        run: |
+          npm --prefix showcase ci
+          npm run build
+
+      - name: Deploy Staging Preview
+        if: steps.check_creds.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy showcase/out --project-name=portfoliobuilders --branch=staging

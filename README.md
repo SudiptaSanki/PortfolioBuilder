@@ -6,6 +6,8 @@ Open-source collection of **917 deployed portfolio templates** across **18 indus
 - **Components Workbench (Effects Shelf + Motion Encyclopedia + 8 Packs):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
 - **Interactive Tools (Shape Forge SVG Studio + 6 Dev Tools):** [portfoliobuilders.pages.dev/tools/](https://portfoliobuilders.pages.dev/tools/)
 - **Architecture & Load Balancer Telemetry:** [portfoliobuilders.pages.dev/info/](https://portfoliobuilders.pages.dev/info/)
+- **Admin & Review Console (RBAC):** [portfoliobuilders.pages.dev/admin/](https://portfoliobuilders.pages.dev/admin/)
+- **Git Workflow & Release Policy:** [docs/architecture/GIT-WORKFLOW-AND-RELEASES.md](docs/architecture/GIT-WORKFLOW-AND-RELEASES.md)
 - **Production Benchmark & Performance Guide:** [docs/architecture/PRODUCTION-BENCHMARK.md](docs/architecture/PRODUCTION-BENCHMARK.md)
 
 ---
@@ -20,12 +22,12 @@ PortfolioBuilder/
 │           └── <category>/         # 18 canonical industries (registry/roles.json)
 │               └── <role>/         # Registered profession role slug
 │                   └── <slug>/     # index.html (+ dist/ or out/), template.json, README.md, run.bat
-├── showcase/                       # Next.js 16 static export showcase (/, /components/, /tools/, /info/)
+├── showcase/                       # Next.js 16 static export showcase (/, /components/, /tools/, /info/, /admin/)
 │   └── public/
 │       ├── effects-shelf/          # 7,357 live components, 40-effect Motion Encyclopedia, 204 palettes, 232 symbols
-│       ├── component-packs/        # 8 standalone packs (6 multi-stack packs + 2 ES-module packs, 184 modules)
-│       ├── svg-studio/             # Shape Forge parametric SVG studio (32 engines, 8 families)
-│       └── dev-tools/              # 6 self-contained tools (Shaders, Fluid Type, Spring, Bento, Foley, ARIA)
+│       ├── component-packs/        # 8 auto-discovered packs (pack.json, 184 modules)
+│       ├── svg-studio/             # Shape Forge parametric SVG studio (tool.json, 32 engines)
+│       └── dev-tools/              # 6 auto-discovered tools (tool.json)
 ├── deploy/                         # Isolated per-provider deploy targets
 │   ├── vercel/                     # Next.js ONLY (portfolio4builders.vercel.app/<cat>/<role>/<slug>/)
 │   ├── netlify/                    # Vue, Nuxt, Svelte & Vite SPAs (portfolio4builders.netlify.app)
@@ -34,9 +36,14 @@ PortfolioBuilder/
 │   └── cloudflare-workers/         # Edge SSR & shard router (portfoliobuilders.workers.dev)
 ├── deployments/                    # load-balancer.json, shards.json, redirects.json, community-health.json
 ├── registry/
+│   ├── manifest.json               # Centralized single-source-of-truth registry (templates, packs, tools)
 │   ├── roles.json                  # Canonical 18 categories & profession role taxonomy
+│   ├── featured.json               # Film-roll hero reel IDs
+│   ├── timestamps.json             # Auto-tracked registration dates for "Recently added" sorting
+│   ├── ai-router.config.json       # Omni-Router + adaptive free-tier LLM fallback configuration
 │   └── community/                  # Track 2 manifest-only self-hosted community submissions
-└── scripts/                        # Validator, catalog compiler, load balancer, provider stagers
+├── scripts/                        # Registry builder, validators, hybrid duplicate engine, submit CLI, stagers
+└── tests/                          # Unit & integration tests (node:test)
 ```
 
 ---
@@ -44,35 +51,37 @@ PortfolioBuilder/
 ## Quick Commands
 
 ```bash
-# Validate all 834 templates, community manifests, role registry, and asset safety
-npm run validate
+# Run full validation (templates, components, registry drift, changed-item duplicate check)
+npm run validate:all
 
-# Run architecture & multi-provider resolution tests
-npm run test:phase3
+# Rebuild centralized registry manifests (auto-discovers new templates, packs, and tools)
+npm run registry:build
+npm run registry:check
+
+# Run hybrid deterministic + AI duplicate detection
+npm run dedup:check
+npm run dedup:check:all
+
+# Run unit tests (registry, similarity, adaptive LLM router) & architecture shard tests
+npm run test:all
+
+# Scaffold a new portfolio template, component pack, or browser tool
+npm run submit:template
+npm run submit:component
 
 # Inspect multi-provider load distribution & projected rebalance plan
 npm run lb:report
 npm run lb:plan
 
-# Compile templates.json and build the Showcase (/, /components/, /info/)
+# Compile registry and build the Showcase (/, /components/, /tools/, /info/, /admin/)
 npm run build
-
-# Stage an isolated provider output directory locally
-npm run stage:vercel
-npm run stage:netlify
-npm run stage:cloudflare
-npm run stage:firebase
-npm run stage:github
-
-# Scaffold a Track 1 or Track 2 contributor-hosted portfolio submission
-npm run community:init
 ```
 
 ---
 
 ## Contributing
 
-Developers can contribute either lightweight static templates on shared hosting, or keep hosting on their own Vercel/Netlify/Cloudflare/custom account using **Track 1** (merged source code + external `liveUrl`) or **Track 2** (`registry/community/` manifest). See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/contributing/template-submission.md](docs/contributing/template-submission.md).
+All standard pull requests target the `develop` branch (`feature/* -> develop -> release/* -> main`). Contributors can submit lightweight static templates on shared hosting, self-hosted templates via **Track 1** or **Track 2**, or standalone component packs and tools with `npm run submit:component`. See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/contributing/component-submission.md](docs/contributing/component-submission.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 <!-- autobot:start -->
 <!-- s:18569b02 t:2026-12-15T14:40:13.736Z a:refactored module b:4032 -->

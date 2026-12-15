@@ -382,10 +382,13 @@ var W = 0, H = 0;
 var N = 60;
 var ps = [];
 var accent = "#7dd3fc";
-try {
-  var raw = getComputedStyle(box).getPropertyValue("--accent").trim();
-  if (raw) accent = raw;
-} catch (e) {}
+function readAccent() {
+  try {
+    var raw = getComputedStyle(box).getPropertyValue("--accent").trim();
+    if (raw) accent = raw;
+  } catch (e) {}
+}
+readAccent();
 var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 var reduced = !!(mq && mq.matches);
 var px = -999, py = -999;
@@ -425,11 +428,14 @@ function paint() {
 }
 function frame(t) {
   if (!root.isConnected) return;
+  readAccent();
+  var spd = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor"));
+  spd = isFinite(spd) && spd > 0 ? spd : 1;
   ctx.clearRect(0, 0, W, H);
   for (var i = 0; i < ps.length; i++) {
     var p = ps[i];
-    p.y -= p.vy;
-    p.x += p.vx + Math.sin((t || 0) / 900 + p.ph) * 0.16;
+    p.y -= p.vy * spd;
+    p.x += (p.vx + Math.sin((t || 0) / 900 + p.ph) * 0.16) * spd;
     var dx = p.x - px, dy = p.y - py;
     var d2 = dx * dx + dy * dy;
     if (d2 < 1600 && d2 > 0.5) {
@@ -444,6 +450,11 @@ function frame(t) {
   }
   requestAnimationFrame(frame);
 }
+root.addEventListener("pg:tune", function () {
+  if (!root.isConnected) return;
+  readAccent();
+  if (reduced) paint();
+});
 stage.addEventListener("mousemove", function (e) {
   var r = stage.getBoundingClientRect();
   px = e.clientX - r.left;

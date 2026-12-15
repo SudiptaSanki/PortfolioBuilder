@@ -152,7 +152,7 @@ function buildCard(mod, index) {
       current.destroy();
       instances.delete(meta.slug);
     }
-    mountOne(card);
+    mountOne(entry);
   });
 
   const entry = { card, slug: meta.slug, mount, stage, mod, select, get active() { return active; }, get open() { return open; } };

@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: "community-health-check"
@@ -15,13 +16,16 @@ concurrency:
 
 jobs:
   health_check:
-    name: Probe Contributor-Hosted Live URLs & Framing Headers
+    name: Probe Contributor-Hosted Live URLs & Open PR to develop
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout develop
         uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,21 +33,38 @@ jobs:
       - name: Check External URLs & Sync Status (3-strike threshold)
         run: node scripts/validate-urls.js --external --update-status --threshold 3
 
-      - name: Recompile Catalog & Validate if Status Changed
+      - name: Recompile Centralized Registry & Validate if Status Changed
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             node scripts/validate-templates.js
-            node scripts/generate-catalog.js
+            node scripts/validate-components.js
+            node scripts/build-registry.js
           fi
 
-      - name: Commit Updated Health Ledger & Statuses
+      - name: Create or Update Health Sync PR Targeting develop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add deployments/community-health.json templates/ registry/community/ showcase/src/data/templates.json
-            git commit -m "chore(health): sync contributor-hosted live URL statuses and framing flags"
-            git push
-          else
+          if [ -z "$(git status --porcelain)" ]; then
             echo "No community status changes detected."
+            exit 0
+          fi
+
+          BRANCH="chore/community-health-sync"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add deployments/community-health.json templates/ registry/ showcase/src/data/ showcase/public/data/
+          git commit -m "chore(health): sync contributor-hosted live URL statuses and registry"
+          git push --force-with-lease -u origin "$BRANCH"
+
+          EXISTING=$(gh pr list --base develop --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --base develop \
+              --head "$BRANCH" \
+              --title "chore(health): sync contributor-hosted live URL statuses" \
+              --body "Automated weekly URL health check synced contributor-hosted statuses and refreshed the centralized registry. Review and merge into develop."
+          else
+            echo "Updated existing health sync PR #$EXISTING."
           fi

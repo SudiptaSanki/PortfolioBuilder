@@ -1,10 +1,8 @@
-name: Validate Templates CI
+name: Validate Templates & Registry CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:
@@ -12,38 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    name: Validate Schema, Layout, Community URLs, Tests & Showcase Build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: showcase/package-lock.json
-
-      - name: Validate Templates, Community Manifests & Canonical Layout
-        run: node scripts/validate-templates.js
-
-      - name: Verify Modified Contributor-Hosted Live URLs & Framing Headers
-        run: node scripts/validate-urls.js --changed
-
-      - name: Run Architecture & Shard Tests
-        run: node scripts/test-phase3-validation.js
-
-      - name: Test Catalog Compilation & Load Balancer Snapshot
-        run: |
-          node scripts/load-balancer.js snapshot
-          node scripts/generate-catalog.js
-
-      - name: Install Showcase Dependencies
-        run: npm --prefix showcase ci
-
-      - name: Build Showcase
-        run: npm --prefix showcase run build
+  ci:
+    name: CI Validation & Build
+    uses: ./.github/workflows/ci-reusable.yml
+    with:
+      base_ref: HEAD~1
+      run_ai_dedup: false
+      upload_report: true
+    secrets: inherit

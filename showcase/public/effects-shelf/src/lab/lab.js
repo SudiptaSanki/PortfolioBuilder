@@ -84,10 +84,15 @@ function frameDoc() {
 }
 function setVars(doc, tk) {
   var st = doc.documentElement.style;
+  st.colorScheme = tk.mode === "dark" ? "dark" : "light";
   st.setProperty("--lab-bg", tk.bg);
   st.setProperty("--lab-surface", tk.surface);
   st.setProperty("--lab-surface-2", tk.surface2);
   st.setProperty("--lab-accent", tk.accent);
+  st.setProperty("--lab-accent-dark", tk.accentDark);
+  st.setProperty("--lab-accent-soft", tk.accentSoft);
+  st.setProperty("--lab-accent-glow", tk.accentGlow);
+  st.setProperty("--lab-accent-ink", tk.accentInk);
   st.setProperty("--lab-text", tk.text);
   st.setProperty("--lab-muted", tk.muted);
   st.setProperty("--lab-line", tk.line);
@@ -96,6 +101,11 @@ function setVars(doc, tk) {
   st.setProperty("--accent-soft", tk.accentSoft);
   st.setProperty("--accent-glow", tk.accentGlow);
   st.setProperty("--accent-ink", tk.accentInk);
+  try {
+    doc.querySelectorAll(".lp-slot").forEach(function (slot) {
+      slot.dispatchEvent(new CustomEvent("pg:tune"));
+    });
+  } catch (e) {}
 }
 
 function render() {
@@ -385,6 +395,12 @@ function editColour(which, hex) {
       trad: "Custom", note: "Built from the colour picks above, starting from " + base.name + "." };
     customPal.tk = tokens(customPal);
     PALS.push(customPal);
+  } else if (S.pal !== customPal.i) {
+    customPal.bg = base.tk.bg;
+    customPal.surface = base.tk.surface;
+    customPal.accent = base.tk.accent;
+    customPal.tone = base.tone;
+    customPal.note = "Built from the colour picks above, starting from " + base.name + ".";
   }
   customPal[which] = hex.toLowerCase();
   customPal.mode = luma(customPal.bg) > 0.45 ? "light" : "dark";

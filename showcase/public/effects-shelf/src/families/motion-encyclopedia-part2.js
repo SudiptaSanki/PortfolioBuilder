@@ -396,10 +396,13 @@ var sceneA = document.createElement("canvas");
 var sceneB = document.createElement("canvas");
 var small = document.createElement("canvas");
 var accent = "#7dd3fc", second = "#a78bfa";
-try {
-  var raw = getComputedStyle(box).getPropertyValue("--accent").trim();
-  if (raw) { accent = raw; second = raw; }
-} catch (e) {}
+function readAccent() {
+  try {
+    var raw = getComputedStyle(box).getPropertyValue("--accent").trim();
+    if (raw) { accent = raw; second = raw; }
+  } catch (e) {}
+}
+readAccent();
 function paintScene(c, variant) {
   var g = c.getContext("2d");
   var w = c.width, h = c.height;
@@ -469,7 +472,9 @@ function draw() {
 function anim(ts) {
   if (!root.isConnected) { raf = 0; return; }
   if (!t0) t0 = ts;
-  var t = Math.min(1, (ts - t0) / 900);
+  var spd = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor"));
+  spd = isFinite(spd) && spd > 0 ? spd : 1;
+  var t = Math.min(1, ((ts - t0) * spd) / 900);
   var bell = 1 - Math.abs(2 * t - 1);
   block = 2 + 30 * bell * bell;
   if (t >= 0.5 && cur !== next) cur = next;
@@ -495,6 +500,13 @@ btn.addEventListener("click", function () {
   raf = requestAnimationFrame(anim);
 });
 size();
+root.addEventListener("pg:tune", function () {
+  if (!root.isConnected) return;
+  readAccent();
+  paintScene(sceneA, 0);
+  paintScene(sceneB, 1);
+  draw();
+});
 if (window.ResizeObserver) {
   var ro = new ResizeObserver(function () {
     if (!root.isConnected) { ro.disconnect(); return; }
@@ -821,10 +833,13 @@ var dpr = Math.min(2, window.devicePixelRatio || 1);
 var W = 0, H = 0, n = 10, speed = 0.4, phase = 0, seedA = 1.7, seedB = 3.1;
 var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 var accent = "#7dd3fc";
-try {
-  var raw = getComputedStyle(box).getPropertyValue("--accent").trim();
-  if (raw) accent = raw;
-} catch (e) {}
+function readAccent() {
+  try {
+    var raw = getComputedStyle(box).getPropertyValue("--accent").trim();
+    if (raw) accent = raw;
+  } catch (e) {}
+}
+readAccent();
 function size() {
   var r = stage.getBoundingClientRect();
   W = Math.max(60, Math.round(r.width));
@@ -893,10 +908,18 @@ function paint(t) {
 }
 function frame(ts) {
   if (!root.isConnected) return;
-  phase += (speed / 1000) * 0.62;
+  readAccent();
+  var spd = parseFloat(getComputedStyle(root).getPropertyValue("--speed-factor"));
+  spd = isFinite(spd) && spd > 0 ? spd : 1;
+  phase += (speed / 1000) * 0.62 * spd;
   draw((ts || 0) / 1000);
   requestAnimationFrame(frame);
 }
+root.addEventListener("pg:tune", function () {
+  if (!root.isConnected) return;
+  readAccent();
+  paint(0);
+});
 nIn.addEventListener("input", function () {
   n = Number(nIn.value);
   nOut.textContent = String(n);

@@ -33,18 +33,24 @@ export function luma(hex) {
 export function clamp01(n) { return Math.max(0, Math.min(1, n)); }
 
 export function glowRgba(hex, pct) {
-  var alpha = clamp01((pct == null ? 70 : pct) / 100) * 0.6;
+  var g = Math.max(0, Math.min(100, pct == null ? 70 : pct));
+  var alpha = g <= 70 ? (g / 70) * 0.42 : 0.42 + ((g - 70) / 30) * 0.43;
   return "rgba(" + hx2rgb(hex).join(",") + "," + alpha.toFixed(2) + ")";
 }
 
 export function paletteFor(hex, glowPct) {
-  var a = (hex || "#1d4ed8").toLowerCase();
+  var a = String(hex || "#1d4ed8").trim().toLowerCase();
+  if (/^#[0-9a-f]{3}$/.test(a)) {
+    a = "#" + a[1] + a[1] + a[2] + a[2] + a[3] + a[3];
+  }
   if (!/^#[0-9a-f]{6}$/.test(a)) a = "#1d4ed8";
   var g = Math.max(0, Math.min(100, glowPct == null ? 70 : glowPct));
-  /* Glow intensity does two real things: it raises the alpha of the accent
-     glow, and it strengthens the soft accent tint that glow layers paint
-     with. At the default 70 the values are exactly the house palette. */
-  var soft = Math.max(0.6, Math.min(0.98, 0.9 + ((70 - g) / 100) * 0.25));
+  /* Glow intensity scales both the accent glow alpha and the soft tint.
+     At the default 70 the values match the house palette exactly. */
+  var soft = g <= 70
+    ? 0.9 + ((70 - g) / 70) * 0.08
+    : 0.9 - ((g - 70) / 30) * 0.22;
+  soft = Math.max(0.6, Math.min(0.98, soft));
   return {
     a: a,
     ad: blend(a, "#000000", 0.28),
@@ -67,7 +73,7 @@ export function resolveVars(s, pal) {
     .replace(/#1d4ed8/gi, pal.a)
     .replace(/#173f9e/gi, pal.ad)
     .replace(/#e6ebfb/gi, pal.as)
-    .replace(/rgba\(29,78,216,/gi, "rgba(" + rgb + ",");
+    .replace(/rgba\(29,\s*78,\s*216,/gi, "rgba(" + rgb + ",");
 }
 
 export function accentify(s) {
@@ -92,26 +98,37 @@ export function setPaletteVars(el, pal) {
 }
 
 export function scaleRadii(css, f) {
-  if (f === 1) return css;
-  return css.replace(/border-radius\s*:\s*([^;}]+)/g, function (_, val) {
-    return "border-radius:" + val.split(/(\s+)/).map(function (tok) {
-      var m = /^([0-9.]+)px$/i.exec(tok);
-      if (!m) return tok;
-      var n = parseFloat(m[1]);
-      if (!n || n >= 120) return tok;           /* pills and zero stay put */
-      return (Math.round(n * f * 10) / 10) + "px";
-    }).join("");
+  if (!isFinite(f) || f === 1) return css;
+  return css.replace(/(border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*)([^;}]+)/gi, function (_, head, val) {
+    return head + val.replace(/(-?[0-9]*\.?[0-9]+)(px|rem|em)\b/gi, function (mm, num, unit) {
+      var n = parseFloat(num);
+      var u = unit.toLowerCase();
+      if (!isFinite(n) || n <= 0) return mm;
+      if (u === "px") {
+        if (n >= 120) {
+          return f < 1 ? (Math.round(24 * f * 10) / 10) + "px" : mm;
+        }
+        return (Math.round(n * f * 10) / 10) + "px";
+      }
+      if (n >= 10) {
+        return f < 1 ? (Math.round(1.5 * f * 100) / 100) + u : mm;
+      }
+      return (Math.round(n * f * 1000) / 1000) + u;
+    });
   });
 }
 
 export function scaleTimes(css, f) {
-  if (f === 1) return css;
-  return css.replace(/((?:-webkit-|-moz-)?(?:animation|transition)(?:-duration|-delay)?\s*:\s*)([^;}]+)/g,
+  if (!isFinite(f) || f <= 0 || f === 1) return css;
+  /* Higher Motion speed (e.g. 2.00x) shortens duration by 1 / f. */
+  var inv = 1 / Math.max(0.05, f);
+  return css.replace(/((?:-webkit-|-moz-)?(?:animation|transition)(?:-duration|-delay)?\s*:\s*|--(?:dur|duration|speed)\s*:\s*)([^;}]+)/gi,
     function (_, head, val) {
       return head + val.replace(TIME_RE, function (mm, n, u) {
         var v = parseFloat(n);
-        if (!isFinite(v)) return mm;
-        return u === "s" ? (Math.round(v * f * 1000) / 1000) + "s" : Math.round(v * f) + "ms";
+        if (!isFinite(v) || v === 0) return mm;
+        var scaled = v * inv;
+        return u === "s" ? (Math.round(scaled * 1000) / 1000) + "s" : Math.max(1, Math.round(scaled)) + "ms";
       });
     });
 }
@@ -129,52 +146,270 @@ export function splitTop(str) {
   return out;
 }
 
+function tokenizeTopLevel(seg) {
+  var parts = [], i = 0, len = seg.length;
+  while (i < len) {
+    var ch = seg[i];
+    if (/\s/.test(ch)) {
+      var ws = i;
+      while (i < len && /\s/.test(seg[i])) i++;
+      parts.push({ type: "ws", text: seg.slice(ws, i) });
+    } else {
+      var start = i, depth = 0;
+      while (i < len && (depth > 0 || !/\s/.test(seg[i]))) {
+        if (seg[i] === "(") depth++;
+        else if (seg[i] === ")" && depth > 0) depth--;
+        i++;
+      }
+      parts.push({ type: "tok", text: seg.slice(start, i) });
+    }
+  }
+  return parts;
+}
+
+function parseShadowLength(tok) {
+  var m = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|em)?$/i.exec(tok);
+  if (!m) return null;
+  var val = parseFloat(m[1]);
+  var unit = m[2] ? m[2].toLowerCase() : "";
+  if (!unit && val !== 0) return null;
+  return { val: val, unit: unit || "px" };
+}
+
+function scaleShadowSeg(seg, f, isBox) {
+  var idx = 0;
+  return tokenizeTopLevel(seg).map(function (p) {
+    if (p.type !== "tok") return p.text;
+    var parsed = parseShadowLength(p.text);
+    if (!parsed) return p.text;
+    var cur = idx++;
+    var hit = cur === 2 || (isBox && cur === 3);
+    if (!hit || parsed.val === 0) return p.text;
+    if (parsed.unit === "px") return (Math.round(parsed.val * f * 10) / 10) + "px";
+    return (Math.round(parsed.val * f * 1000) / 1000) + parsed.unit;
+  }).join("");
+}
+
+export function extractShadowBlur(seg) {
+  var idx = 0;
+  var parts = tokenizeTopLevel(seg || "");
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i].type !== "tok") continue;
+    var parsed = parseShadowLength(parts[i].text);
+    if (!parsed) continue;
+    if (idx === 2) return Math.abs(parsed.val);
+    idx++;
+  }
+  return 0;
+}
+
+function replaceBalancedFn(str, fnName, transform) {
+  var lower = str.toLowerCase();
+  var needle = fnName.toLowerCase() + "(";
+  var out = "", pos = 0;
+  while (pos < str.length) {
+    var at = lower.indexOf(needle, pos);
+    if (at === -1) { out += str.slice(pos); break; }
+    out += str.slice(pos, at);
+    var start = at + needle.length;
+    var i = start, depth = 1;
+    while (i < str.length && depth > 0) {
+      if (str[i] === "(") depth++;
+      else if (str[i] === ")") depth--;
+      i++;
+    }
+    if (depth !== 0) { out += str.slice(at); break; }
+    var inner = str.slice(start, i - 1);
+    out += str.slice(at, start) + transform(inner) + ")";
+    pos = i;
+  }
+  return out;
+}
+
 export function scaleShadowBlur(css, f) {
-  if (f === 1) return css;
-  css = css.replace(/(box-shadow|text-shadow)\s*:\s*([^;}]+)/g, function (_, prop, val) {
+  if (!isFinite(f) || f === 1) return css;
+  css = css.replace(/(box-shadow|text-shadow)\s*:\s*([^;}]+)/gi, function (_, prop, val) {
+    var isBox = prop.toLowerCase() === "box-shadow";
     var segs = splitTop(val).map(function (seg) {
-      var i = 0;
-      return seg.replace(/(-?[0-9.]+)px/g, function (mm, n) {
-        var idx = i++;
-        var v = parseFloat(n);
-        var hit = idx === 2 || (prop === "box-shadow" && idx === 3);
-        return hit ? (Math.round(v * f * 10) / 10) + "px" : mm;
-      });
+      return scaleShadowSeg(seg, f, isBox);
     });
     return prop + ":" + segs.join(",");
   });
-  /* frosted panes and blurred glows */
-  css = css.replace(/((?:-webkit-)?backdrop-filter|filter)\s*:\s*([^;}]+)/g, function (_, prop, val) {
-    return prop + ":" + val.replace(/blur\(\s*([0-9.]+)px\s*\)/g, function (mm, n) {
-      return "blur(" + (Math.round(parseFloat(n) * f * 10) / 10) + "px)";
+  /* frosted panes, blurred glows and filter drop-shadows */
+  css = css.replace(/((?:-webkit-)?backdrop-filter|filter)\s*:\s*([^;}]+)/gi, function (_, prop, val) {
+    var next = val.replace(/blur\(\s*([0-9]*\.?[0-9]+)(px|rem|em)\s*\)/gi, function (mm, n, u) {
+      var v = parseFloat(n);
+      if (!isFinite(v) || v === 0) return mm;
+      var unit = u.toLowerCase();
+      return "blur(" + (unit === "px" ? (Math.round(v * f * 10) / 10) : (Math.round(v * f * 1000) / 1000)) + unit + ")";
     });
+    next = replaceBalancedFn(next, "drop-shadow", function (inner) {
+      return scaleShadowSeg(inner, f, false);
+    });
+    return prop + ":" + next;
   });
   return css;
 }
 
+function scaleColorAlpha(val, mul) {
+  var out = val.replace(/\b(rgba|hsla)\(\s*([^,]+,\s*[^,]+,\s*[^,]+,\s*)([0-9]*\.?[0-9]+)(%?)\s*\)/gi,
+    function (mm, fn, head, a, pct) {
+      var num = parseFloat(a);
+      if (!isFinite(num)) return mm;
+      if (pct) {
+        return fn + "(" + head + Math.max(0, Math.min(100, Math.round(num * mul))) + "%)";
+      }
+      return fn + "(" + head + Math.max(0, Math.min(1, Math.round(num * mul * 100) / 100)) + ")";
+    });
+  out = out.replace(/\b(rgb|hsl)\(\s*([^/)]+\/\s*)([0-9]*\.?[0-9]+)(%?)\s*\)/gi,
+    function (mm, fn, head, a, pct) {
+      var num = parseFloat(a);
+      if (!isFinite(num)) return mm;
+      if (pct) {
+        return fn + "(" + head + Math.max(0, Math.min(100, Math.round(num * mul))) + "%)";
+      }
+      return fn + "(" + head + Math.max(0, Math.min(1, Math.round(num * mul * 100) / 100)) + ")";
+    });
+  return out;
+}
+
 export function scaleGlowLayers(css, glow) {
-  if (glow === 70) return css;
-  var f = Math.max(0.45, Math.min(1.6, 0.5 + glow / 100));
-  return css.replace(/([^{}]+)\{([^{}]*)\}/g, function (m0, sel, body) {
-    if (!/filter:\s*blur\(/.test(body) || !/var\(--accent/.test(body)) return m0;
+  if (glow === 70 || glow == null) return css;
+  var mul = glow <= 70 ? glow / 70 : 1 + ((glow - 70) / 30) * 0.85;
+  var out = css.replace(/([^{}]+)\{([^{}]*)\}/g, function (m0, sel, body) {
+    if (!/filter\s*:\s*[^;}]*blur\(/i.test(body)) return m0;
     var nb = body;
     if (/opacity\s*:/.test(nb)) {
-      nb = nb.replace(/opacity\s*:\s*([0-9.]+)/, function (_, n) {
-        return "opacity:" + Math.max(0, Math.min(1, Math.round(parseFloat(n) * f * 100) / 100));
+      nb = nb.replace(/opacity\s*:\s*([0-9]*\.?[0-9]+)/, function (_, n) {
+        return "opacity:" + Math.max(0, Math.min(1, Math.round(parseFloat(n) * mul * 100) / 100));
       });
     } else {
-      nb += ";opacity:" + (Math.round(f * 100) / 100);
+      nb += ";opacity:" + Math.max(0, Math.min(1, Math.round(mul * 100) / 100));
     }
     return sel + "{" + nb + "}";
   });
+  out = out.replace(/(box-shadow|text-shadow)\s*:\s*([^;}]+)/gi, function (_, prop, val) {
+    return prop + ":" + scaleColorAlpha(val, mul);
+  });
+  out = out.replace(/(filter)\s*:\s*([^;}]+)/gi, function (_, prop, val) {
+    return prop + ":" + replaceBalancedFn(val, "drop-shadow", function (inner) {
+      return scaleColorAlpha(inner, mul);
+    });
+  });
+  return out;
 }
 
-export function tuneCss(css, pal, t) {
-  var s = scaleGlowLayers(css, t.glow);
-  s = resolveVars(s, pal);
+export function stripPseudoStateRules(css) {
+  return String(css || "").replace(/[^{}@]*:(?:hover|focus|focus-visible|focus-within|active)[^{}]*\{[^{}]*\}/gi, "");
+}
+
+export function hasRestingAccent(css) {
+  var rest = stripPseudoStateRules(css);
+  return /var\(--accent|#1d4ed8|#173f9e|#e6ebfb|rgba\(29,\s*78,\s*216/i.test(rest);
+}
+
+export function hasRestingGlow(css) {
+  var rest = stripPseudoStateRules(css);
+  return /--accent-glow|box-shadow\s*:|text-shadow\s*:|drop-shadow\(|filter\s*:\s*[^;}]*blur\(/i.test(rest);
+}
+
+export function firstRootSelector(css) {
+  var s = String(css || "");
+  var gen = /\.(?:pgs|es)-[a-z0-9_-]+/i.exec(s);
+  if (gen) return gen[0];
+  var cls = /(?:^|[}\s,])(\.[a-z_][a-z0-9_-]*)/i.exec(s);
+  return cls ? cls[1] : null;
+}
+
+export function scopeCssToRoot(css, prefix) {
+  var s = String(css || "");
+  if (!prefix) return s;
+  var out = "", i = 0, len = s.length;
+  while (i < len) {
+    /* preserve comments verbatim */
+    if (s[i] === "/" && s[i + 1] === "*") {
+      var endC = s.indexOf("*/", i + 2);
+      if (endC === -1) { out += s.slice(i); break; }
+      out += s.slice(i, endC + 2);
+      i = endC + 2;
+      continue;
+    }
+    if (/\s/.test(s[i])) { out += s[i++]; continue; }
+    /* find selector / at-rule header up to '{' or ';' */
+    var start = i;
+    while (i < len && s[i] !== "{" && s[i] !== ";" && s[i] !== "}") i++;
+    var head = s.slice(start, i);
+    if (i >= len || s[i] !== "{") {
+      out += head + (i < len ? s[i++] : "");
+      continue;
+    }
+    /* match balanced block */
+    var bStart = i + 1, depth = 1;
+    i++;
+    while (i < len && depth > 0) {
+      if (s[i] === "/" && s[i + 1] === "*") {
+        var ec = s.indexOf("*/", i + 2);
+        i = ec === -1 ? len : ec + 2;
+        continue;
+      }
+      if (s[i] === "{") depth++;
+      else if (s[i] === "}") depth--;
+      i++;
+    }
+    var body = s.slice(bStart, i - 1);
+    var trimmed = head.trim();
+    if (/^@(?:media|supports|container|layer)\b/i.test(trimmed)) {
+      out += head + "{" + scopeCssToRoot(body, prefix) + "}";
+    } else if (/^@/.test(trimmed)) {
+      out += head + "{" + body + "}";
+    } else {
+      var scoped = splitTop(head).map(function (sel) {
+        var t = sel.trim();
+        if (!t) return sel;
+        if (/^(?:#pgCanvas|\.pg-canvas|:root|html|body)\b/.test(t)) return sel;
+        return prefix + " " + t;
+      }).join(",");
+      out += scoped + "{" + body + "}";
+    }
+  }
+  return out;
+}
+
+export function tuneCss(css, pal, t, opts) {
+  opts = opts || {};
+  var afterGlow = scaleGlowLayers(css, t.glow);
+  var s = resolveVars(afterGlow, pal);
   s = scaleRadii(s, t.rf);
   s = scaleTimes(s, t.spd);
   s = scaleShadowBlur(s, t.blur);
+  var rootSel = opts.rootSel || firstRootSelector(css);
+  if (rootSel && !opts.hasCanvas) {
+    var rest = stripPseudoStateRules(css);
+    var restAccent = hasRestingAccent(css);
+    var glowChanged = afterGlow !== css || /--accent-glow|--accent-soft/.test(rest);
+    if (opts.customColor && !restAccent) {
+      var cBlur = Math.round(24 * (t.blur || 1));
+      var cSpread = Math.round(-10 * (t.blur || 1));
+      s += "\n" + rootSel + "{accent-color:" + pal.a + ";border-color:" + pal.a +
+        (t.glow === 0 ? "" : ";box-shadow:0 0 0 1px " + pal.ag + ",0 10px " + cBlur + "px " + cSpread + "px " + pal.ag) + "}";
+      s += "\n" + rootSel + " .active," + rootSel + " [aria-current]," + rootSel + " [aria-pressed=\"true\"]," +
+        rootSel + " button.active," + rootSel + " a.active{background:" + pal.a + ";color:" + pal.ink + ";border-color:" + pal.a + "}";
+    }
+    if (t.glow !== 70 && !glowChanged) {
+      var hasOwnShadow = /box-shadow\s*:/i.test(rest);
+      if (t.glow > 0) {
+        var r = Math.round((t.glow / 100) * 26 * (t.blur || 1));
+        var sp = Math.round((t.glow / 100) * 3 * (t.blur || 1));
+        if (hasOwnShadow) {
+          s += "\n" + rootSel + "{filter:drop-shadow(0 0 " + Math.round(r * 0.75) + "px " + pal.ag + ")}";
+        } else {
+          s += "\n" + rootSel + "{box-shadow:0 0 " + r + "px " + sp + "px " + pal.ag + "}";
+        }
+      } else {
+        s += hasOwnShadow ? "\n" + rootSel + "{filter:none}" : "\n" + rootSel + "{box-shadow:none}";
+      }
+    }
+  }
   return s;
 }
 
@@ -182,16 +417,20 @@ var RAD_STEPS = { sm: 2, "": 4, md: 6, lg: 8, xl: 12, "2xl": 16, "3xl": 24 };
 
 export function tuneTailwind(tw, t) {
   if (!tw) return tw;
-  var out = tw.replace(/\brounded(-(?:t|r|b|l|tl|tr|br|bl|s|e))?-(full|none|sm|md|lg|xl|2xl|3xl)\b|\brounded(?!-)\b/g, function (mm, side, step, plain) {
-    if (step === "full" || step === "none") return mm;
+  var out = tw.replace(/\brounded(-(?:t|r|b|l|tl|tr|br|bl|s|e))?-(full|none|sm|md|lg|xl|2xl|3xl)\b|\brounded(?!-)\b/g, function (mm, side, step) {
+    if (step === "none") return mm;
+    if (step === "full") {
+      if (t.rf >= 1) return mm;
+      return "rounded" + (side || "") + "-[" + (Math.round(24 * t.rf * 10) / 10) + "px]";
+    }
     var base = step == null ? RAD_STEPS[""] : RAD_STEPS[step];
     if (base == null) return mm;
     var px = Math.round(base * t.rf * 10) / 10;
     return "rounded" + (side || "") + "-[" + px + "px]";
   });
-  if (t.spd !== 1) {
+  if (t.spd !== 1 && t.spd > 0) {
     out = out.replace(/\bduration-(\d+)\b/g, function (_, n) {
-      return "duration-[" + Math.round(parseInt(n, 10) * t.spd) + "ms]";
+      return "duration-[" + Math.max(1, Math.round(parseInt(n, 10) / Math.max(0.05, t.spd))) + "ms]";
     });
   }
   /* never leave the original colour in a utility */

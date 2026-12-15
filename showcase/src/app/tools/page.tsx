@@ -14,6 +14,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
+import toolsRegistry from '@/data/tools-registry.json';
 
 interface StudioTool {
   id: string;
@@ -23,102 +24,25 @@ interface StudioTool {
   url: string;
   sourceUrl: string;
   specs: string[];
-  kind: 'svg' | 'dev-tool';
+  kind: string;
+  icon: string;
 }
 
-const STUDIO_TOOLS: StudioTool[] = [
-  {
-    id: 'svg-studio',
-    name: 'Shape Forge SVG',
-    subtitle: '32 parametric SVG pattern engines across 8 families',
-    description:
-      'Tune grid, radial, flow, noise, isometric, distortion, organic, and physics pattern generators with seeded randomness and export clean SVG markup.',
-    url: '/svg-studio/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/svg-studio',
-    specs: ['32 engines', '8 families', 'Figma SVG copy'],
-    kind: 'svg',
-  },
-  {
-    id: 'shader-mesh-studio',
-    name: 'Refract Shaders',
-    subtitle: '9 real-time GLSL fragment shaders with CSS/HTML export',
-    description:
-      'Explore nine hardware-accelerated mesh gradient and chromatic refraction shaders with six curated palettes and copyable WebGL or `.glsl` code.',
-    url: '/dev-tools/shader-mesh-studio/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/dev-tools/shader-mesh-studio',
-    specs: ['9 shaders', '6 palettes', 'WebGL & GLSL'],
-    kind: 'dev-tool',
-  },
-  {
-    id: 'fluid-type-lab',
-    name: 'Fluid Type Lab',
-    subtitle: 'Clamp type scale, variable axes, and WCAG contrast',
-    description:
-      'Generate responsive `clamp()` modular type scales, inspect variable font axes, verify WCAG contrast ratios, and export CSS or Tailwind v4 `@theme` tokens.',
-    url: '/dev-tools/fluid-type-lab/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/dev-tools/fluid-type-lab',
-    specs: ['Fluid clamp()', 'WCAG checker', 'Tailwind v4'],
-    kind: 'dev-tool',
-  },
-  {
-    id: 'spring-easing-editor',
-    name: 'Spring & Easing',
-    subtitle: 'Closed-form spring solver and cubic-bezier editor',
-    description:
-      'Shape natural spring physics and cubic curves across four live interactive targets, then export CSS `linear()`, WAAPI, Motion, or SVG keyframe code.',
-    url: '/dev-tools/spring-easing-editor/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/dev-tools/spring-easing-editor',
-    specs: ['Closed-form spring', '4 live targets', 'CSS linear()'],
-    kind: 'dev-tool',
-  },
-  {
-    id: 'bento-grid-builder',
-    name: 'Bento Blueprint',
-    subtitle: 'CSS Grid, Subgrid, and container query layout composer',
-    description:
-      'Configure asymmetric bento layouts with responsive `@container` breakpoints across six templates and copy clean HTML, CSS, or Tailwind markup.',
-    url: '/dev-tools/bento-grid-builder/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/dev-tools/bento-grid-builder',
-    specs: ['6 presets', 'Subgrid & @container', 'HTML & Tailwind'],
-    kind: 'dev-tool',
-  },
-  {
-    id: 'webaudio-foley-kit',
-    name: 'Foley WebAudio',
-    subtitle: '12 procedural Web Audio UI sound recipes with zero assets',
-    description:
-      'Audition tactile clicks, snaps, chimes, and unlock cues synthesized in real time via Web Audio API nodes and export a standalone `ui-foley.js` helper.',
-    url: '/dev-tools/webaudio-foley-kit/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/dev-tools/webaudio-foley-kit',
-    specs: ['12 synth recipes', 'Zero audio files', 'ui-foley.js'],
-    kind: 'dev-tool',
-  },
-  {
-    id: 'accessible-patterns-kit',
-    name: 'Tabstop ARIA Kit',
-    subtitle: '6 headless keyboard and ARIA UI patterns with live DOM audit',
-    description:
-      'Test focus-trapped modals, roving-tabindex menus, comboboxes, toast stacks, chord registries, and command palettes with real-time DOM accessibility checks.',
-    url: '/dev-tools/accessible-patterns-kit/index.html',
-    sourceUrl: 'https://github.com/SudiptaSanki/PortfolioBuilder/tree/main/showcase/public/dev-tools/accessible-patterns-kit',
-    specs: ['6 ARIA patterns', 'Keyboard nav', 'Live DOM audit'],
-    kind: 'dev-tool',
-  },
-];
+const STUDIO_TOOLS: StudioTool[] = toolsRegistry.tools;
 
-function ToolIcon({ id, className }: { id: string; className?: string }) {
-  switch (id) {
-    case 'svg-studio':
+function ToolIcon({ icon, className }: { icon: string; className?: string }) {
+  switch (icon) {
+    case 'shapes':
       return <Shapes className={className} />;
-    case 'shader-mesh-studio':
+    case 'sparkles':
       return <Sparkles className={className} />;
-    case 'fluid-type-lab':
+    case 'type':
       return <Type className={className} />;
-    case 'spring-easing-editor':
+    case 'timer':
       return <Timer className={className} />;
-    case 'bento-grid-builder':
+    case 'grid':
       return <Grid className={className} />;
-    case 'webaudio-foley-kit':
+    case 'volume':
       return <Volume2 className={className} />;
     default:
       return <Accessibility className={className} />;
@@ -264,7 +188,7 @@ export default function ToolsPage() {
                         : 'text-[#a1a1aa] hover:bg-[#19191f] hover:text-[#f4f4f5]'
                     }`}
                   >
-                    <ToolIcon id={tool.id} className="h-3.5 w-3.5" />
+                    <ToolIcon icon={tool.icon} className="h-3.5 w-3.5" />
                     <span>{tool.name}</span>
                   </button>
                 );
@@ -337,7 +261,7 @@ export default function ToolsPage() {
       <section className="mx-auto max-w-[1400px] px-5 py-10 sm:px-6">
         <div className="border-b border-[#1f1f24] pb-6">
           <h2 className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
-            All 7 self-contained tools
+            All {STUDIO_TOOLS.length} self-contained tools
           </h2>
           <p className="mt-1.5 text-sm text-[#a1a1aa]">
             Every tool runs offline with embedded WOFF2 fonts and zero runtime framework dependencies.
@@ -369,7 +293,7 @@ export default function ToolsPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <span className="flex h-8 w-8 items-center justify-center rounded-md border border-[#24242c] bg-[#16161b] text-[#e4e4e7]">
-                        <ToolIcon id={tool.id} className="h-4 w-4" />
+                        <ToolIcon icon={tool.icon} className="h-4 w-4" />
                       </span>
                       <div>
                         <h3 className="text-base font-medium text-[#f4f4f5]">{tool.name}</h3>
@@ -420,6 +344,9 @@ export default function ToolsPage() {
             </Link>
             <Link href="/info/" className="hover:text-[#f4f4f5]">
               Overview
+            </Link>
+            <Link href="/admin/" className="hover:text-[#f4f4f5]">
+              Admin
             </Link>
             <a
               href="https://github.com/SudiptaSanki/PortfolioBuilder"
