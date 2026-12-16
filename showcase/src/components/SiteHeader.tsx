@@ -35,23 +35,30 @@ export default function SiteHeader() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const isTemplates = pathname === '/' || pathname === '';
-  const isComponents = pathname.startsWith('/components');
+  const isTemplates = pathname.startsWith('/templates');
+  const isLabs = pathname.startsWith('/labs') || pathname.startsWith('/components');
+  const isAgentKit = pathname.startsWith('/agent-kit');
   const isTools = pathname.startsWith('/tools');
   const isInfo = pathname.startsWith('/info');
 
   const navItems = [
     {
-      href: '/',
+      href: '/templates/',
       label: 'Templates',
       count: catalogStats.templateCount.toLocaleString('en-US'),
       active: isTemplates,
     },
     {
-      href: '/components/',
-      label: 'Components',
+      href: '/labs/',
+      label: 'Labs',
       count: componentsMeta.totalPieces.toLocaleString('en-US'),
-      active: isComponents,
+      active: isLabs,
+    },
+    {
+      href: '/agent-kit/',
+      label: 'Agent Kit',
+      count: 'MCP',
+      active: isAgentKit,
     },
     {
       href: '/tools/',

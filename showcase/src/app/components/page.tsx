@@ -54,6 +54,27 @@ export default function ComponentsPage() {
   const [frameReady, setFrameReady] = useState(false);
   const [workbenchMounted, setWorkbenchMounted] = useState(false);
   const workbenchRef = useRef<HTMLElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const pendingNavRef = useRef<{ view: WorkbenchView; cat?: string | null } | null>(null);
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (typeof window !== 'undefined' && ev.origin !== window.location.origin) return;
+      if (ev.data?.type === 'pb-shelf-ready') {
+        setFrameReady(true);
+        const pending = pendingNavRef.current;
+        if (pending && iframeRef.current?.contentWindow) {
+          iframeRef.current.contentWindow.postMessage(
+            { type: 'pb-shelf-nav', view: pending.view, cat: pending.cat || 'All' },
+            window.location.origin
+          );
+          pendingNavRef.current = null;
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   useEffect(() => {
     const el = workbenchRef.current;
@@ -75,15 +96,16 @@ export default function ComponentsPage() {
     return () => io.disconnect();
   }, []);
 
-  const iframeSrc = useMemo(() => {
-    if (view === 'motion') return '/effects-shelf/index.html?embed=1&v=motion#motion';
-    if (view === 'lab') return '/effects-shelf/index.html?embed=1&v=lab#lab';
-    if (view === 'symbols') return '/effects-shelf/index.html?embed=1&v=symbols#symbols';
-    if (selectedCategory) {
-      return `/effects-shelf/index.html?embed=1&cat=${encodeURIComponent(selectedCategory)}#shelf`;
+  const sendShelfNav = (nextView: WorkbenchView, cat?: string | null) => {
+    if (frameReady && iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage(
+        { type: 'pb-shelf-nav', view: nextView, cat: cat || 'All' },
+        window.location.origin
+      );
+    } else {
+      pendingNavRef.current = { view: nextView, cat };
     }
-    return '/effects-shelf/index.html?embed=1&v=shelf';
-  }, [view, selectedCategory]);
+  };
 
   const standaloneUrl = useMemo(() => {
     if (view === 'motion') return '/effects-shelf/index.html#motion';
@@ -109,7 +131,7 @@ export default function ComponentsPage() {
     setWorkbenchMounted(true);
     setView('shelf');
     setSelectedCategory(categoryName);
-    setFrameReady(false);
+    sendShelfNav('shelf', categoryName);
     const el = workbenchRef.current;
     if (el) {
       if (typeof window !== 'undefined' && window.__pbLenis) {
@@ -123,8 +145,12 @@ export default function ComponentsPage() {
   const switchView = (nextView: WorkbenchView) => {
     setWorkbenchMounted(true);
     setView(nextView);
-    if (nextView !== 'shelf') setSelectedCategory(null);
-    setFrameReady(false);
+    if (nextView !== 'shelf') {
+      setSelectedCategory(null);
+      sendShelfNav(nextView);
+    } else {
+      sendShelfNav('shelf', selectedCategory || 'All');
+    }
   };
 
   return (
@@ -149,22 +175,20 @@ export default function ComponentsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/labs/"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#f4f4f5] px-4 py-2.5 text-sm font-medium text-[#09090b] transition-colors hover:bg-white"
+              >
+                <span>Open Component Labs & Sandbox</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
               <a
                 href="/effects-shelf/index.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#f4f4f5] px-4 py-2.5 text-sm font-medium text-[#09090b] transition-colors hover:bg-white"
-              >
-                <span>Open full workbench</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-              <a
-                href="/effects-shelf/index.html#lab"
-                target="_blank"
-                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-lg border border-[#27272f] bg-[#111114] px-4 py-2.5 text-sm font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f4a] hover:bg-[#17171c]"
               >
-                <span>Launch Page Lab</span>
+                <span>Open full workbench</span>
                 <ArrowUpRight className="h-4 w-4 text-[#a1a1aa]" />
               </a>
             </div>
@@ -274,7 +298,7 @@ export default function ComponentsPage() {
                     type="button"
                     onClick={() => {
                       setSelectedCategory(null);
-                      setFrameReady(false);
+                      sendShelfNav('shelf', 'All');
                     }}
                     aria-label="Clear category filter"
                     className="cursor-pointer text-[#a1a1aa] hover:text-white"
@@ -355,8 +379,8 @@ export default function ComponentsPage() {
             )}
             {workbenchMounted && (
               <iframe
-                key={iframeSrc}
-                src={iframeSrc}
+                ref={iframeRef}
+                src="/effects-shelf/index.html?embed=1&v=shelf"
                 title="Portfolio Builder UI Component Workbench"
                 onLoad={() => setFrameReady(true)}
                 className={`h-full w-full border-0 transition-opacity duration-300 ${

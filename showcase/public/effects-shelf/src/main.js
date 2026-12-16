@@ -112,9 +112,13 @@ window.addEventListener("hashchange", function () {
 /* ---------------- start ---------------- */
 var urlParams = new URLSearchParams(location.search || "");
 var requestedCat = urlParams.get("cat");
-var isEmbedded = urlParams.get("embed") === "1";
+var embedMode = urlParams.get("embed");
+var isEmbedded = embedMode === "1" || embedMode === "labs";
 if (isEmbedded) {
   document.documentElement.classList.add("pb-embedded");
+  if (embedMode === "labs") {
+    document.documentElement.classList.add("pb-embedded-labs");
+  }
   var scEl = document.getElementById("showcase");
   if (scEl) scEl.style.display = "none";
 }
@@ -135,6 +139,55 @@ if (bootId && BY_ID[bootId]) {
     var shelfEl = document.getElementById("shelf");
     if (shelfEl && !isEmbedded) shelfEl.scrollIntoView({ behavior: "auto" });
   }
+}
+
+/* ---------------- zero-reload parent bridge ---------------- */
+window.addEventListener("message", function (ev) {
+  if (window.location.origin !== "null" && ev.origin !== window.location.origin) return;
+  var msg = ev.data;
+  if (!msg || msg.type !== "pb-shelf-nav") return;
+
+  if (isPlaygroundOpen()) closePlayground({ keepScroll: true });
+  if (LAB.isOpen()) LAB.close();
+  if (symbolsOpen()) closeSymbols();
+  if (motionOpen()) closeMotion();
+
+  if (msg.view === "motion") {
+    openMotion();
+    return;
+  }
+  if (msg.view === "lab") {
+    LAB.open();
+    return;
+  }
+  if (msg.view === "symbols") {
+    openSymbols();
+    return;
+  }
+  if (msg.view === "shelf") {
+    if (typeof msg.query === "string") {
+      var si = document.getElementById("searchInput");
+      if (si) si.value = msg.query;
+      state.term = msg.query.trim().toLowerCase();
+      state.page = 1;
+    }
+    if (msg.cat && (msg.cat === "All" || cats.indexOf(msg.cat) !== -1)) {
+      setCat(msg.cat, { force: true, noScroll: true });
+    } else {
+      apply();
+    }
+    try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, 0); }
+  }
+});
+
+if (window.parent && window.parent !== window) {
+  try {
+    var targetOrigin = window.location.origin !== "null" ? window.location.origin : "*";
+    window.parent.postMessage(
+      { type: "pb-shelf-ready", total: TOTAL, categories: cats.slice(1) },
+      targetOrigin
+    );
+  } catch (e) {}
 }
 
 /* ---------------- header: Page Lab ---------------- */
