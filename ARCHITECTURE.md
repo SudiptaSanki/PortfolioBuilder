@@ -27,21 +27,20 @@ The UI components library (`Effects Shelf`, 5,965 live pieces) lives at `showcas
 | Provider & Shard | Tech Stack & Workload | Free-Tier Ceiling | Live Subpath URL Pattern | Isolated Deploy Target |
 | --- | --- | --- | --- | --- |
 | **GitHub Pages** (`github-pages-01`) | Lightweight static HTML/CSS/JS (`< 1 MB`) | 1 GB site / 100 GB mo | `sudiptasanki.github.io/PortfolioBuilder/<cat>/<role>/<slug>/index.html` | `.github/workflows/deploy-templates.yml` |
-| **Cloudflare Pages** (`cloudflare-static-01`) | Heavy static (`>= 1 MB`), 3D WebGL, React SPAs, overflow components | Unlimited bandwidth / 20k files | `templates-01.portfoliobuilders.pages.dev/<cat>/<role>/<slug>/index.html` | `deploy/cloudflare-pages/` + `.github/workflows/deploy-cloudflare-templates.yml` |
-| **Vercel** (`vercel-runtime-01`) | **Next.js ONLY** (static exports & App Router SSR) | 100 GB mo | `portfolio4builders.vercel.app/<cat>/<role>/<slug>/` | `vercel.json` & `deploy/vercel/` |
-| **Netlify** (`netlify-static-01`) | **Vue, Nuxt, Svelte & Vite SPAs** | 100 GB mo | `portfolio4builders.netlify.app/<cat>/<role>/<slug>/index.html` | `netlify.toml` & `deploy/netlify/` |
-| **Firebase Hosting** (`firebase-static-01`) | Auth/Firestore dynamic apps & interactive JS tools | 10 GB storage / 10 GB mo | `portfolio4builders.web.app/<cat>/<role>/<slug>/index.html` | `firebase.json`, `deploy/firebase/`, `.github/workflows/deploy-firebase.yml` |
+| **Cloudflare Pages** (`cloudflare-static-01`) | Heavy static (`>= 1 MB`), 3D WebGL, React SPAs, overflow components | Unlimited bandwidth / 20k files | `templates-01.portfoliobuilders.pages.dev/<cat>/<role>/<slug>/index.html` | `deploy/cloudflare-pages/` + `.github/workflows/deploy-shards.yml` |
+| **Vercel** (`vercel-runtime-01`) | **Next.js ONLY** (static exports & App Router SSR) | 100 GB mo | `portfolio4builders.vercel.app/<cat>/<role>/<slug>/` | `deploy/vercel/` + `.github/workflows/deploy-shards.yml` |
+| **Netlify** (`netlify-static-01`) | **Vue, Nuxt, Svelte & Vite SPAs** | 100 GB mo | `portfolio4builders.netlify.app/<cat>/<role>/<slug>/index.html` | `deploy/netlify/` + `.github/workflows/deploy-shards.yml` |
+| **Firebase Hosting** (`firebase-static-01`) | Auth/Firestore dynamic apps & interactive JS tools | 10 GB storage / 10 GB mo | `portfolio4builders.web.app/<cat>/<role>/<slug>/index.html` | `firebase.json` + `.github/workflows/deploy-shards.yml` |
 | **Cloudflare Workers** (`cloudflare-edge-01`) | Non-Next.js Edge SSR, APIs & cross-shard routing | 100k req/day | `portfoliobuilders.workers.dev/edge/<slug>` | `deploy/cloudflare-workers/` |
 
-## 3. Isolated Per-Provider CI/CD (Zero Cross-Build Failures)
+## 3. Isolated Per-Shard CI/CD (GitHub Actions Environments)
 
-Each platform stages **only** the templates assigned to it via `scripts/stage-provider.js <provider> <outDir>`:
+Each hosting shard stages **only** the templates assigned to it via `scripts/stage-provider.js <provider> <outDir> --shard <shardId>`, orchestrated from `.github/workflows/deploy-shards.yml` (see [SHARD-DEPLOY-PIPELINE.md](docs/architecture/SHARD-DEPLOY-PIPELINE.md)):
 
-- **Vercel** runs `scripts/check-provider-changes.js vercel` in `ignoreCommand` (exits `0` to cleanly skip builds whenever non-Next.js files change) and stages only `provider === "vercel"` projects into `.vercel_out/` (or `deploy/vercel/public/` if Root Directory is set to `deploy/vercel`). `trailingSlash: true` ensures relative `./_next/...` assets resolve inside each subpath project cleanly.
-- **Netlify** runs `scripts/check-provider-changes.js netlify` in `ignore` and stages only `provider === "netlify"` projects into `_netlify_out/`.
-- **Firebase Hosting** deploys automatically via GitHub Actions (`.github/workflows/deploy-firebase.yml`) using `FIREBASE_SERVICE_ACCOUNT_PORTFOLIO4BUILDERS`, eliminating manual CLI deployments.
-- **GitHub Pages** runs `scripts/generate-redirects.js _site` -> `scripts/stage-provider.js github-pages _site`, publishing only `provider === "github-pages"` templates plus all internal and cross-provider redirect stubs from `deployments/redirects.json`.
-- **Cloudflare Pages** connects either via native Git integration (`node scripts/stage-provider.js cloudflare-pages _cf_out` -> `_cf_out`) or via `.github/workflows/deploy-cloudflare-templates.yml`.
+- **Diff-scoped dispatcher (`scripts/plan-shard-deploys.js`):** Every push to `main` maps changed files to the exact affected `shard` IDs in `deployments/shards.json`. Unrelated shards are never built or notified.
+- **Per-account GitHub Environments:** Vercel (`vercel-runtime-01`), Netlify (`netlify-static-01`), Firebase Hosting (`firebase-static-01`), and Cloudflare Pages (`cloudflare-static-01`) each bind to a matching GitHub Environment storing generic provider secrets (`VERCEL_TOKEN`, `NETLIFY_AUTH_TOKEN`, `FIREBASE_SERVICE_ACCOUNT`, `CLOUDFLARE_API_TOKEN`, etc.). Missing environment secrets emit a warning and skip cleanly.
+- **Provider Git hooks disabled:** Root `vercel.json` (`git.deploymentEnabled: false`) and `netlify.toml` (`ignore = "exit 0"`) stop direct provider auto-builds on unrelated pushes; GitHub Actions pre-stages and uploads directly via CLI/action.
+- **GitHub Pages (`github-pages-01`):** Uses `.github/workflows/deploy-templates.yml` with OIDC (`scripts/generate-redirects.js _site`), publishing `provider === "github-pages"` templates plus internal and cross-provider redirect stubs from `deployments/redirects.json`.
 
 ## 4. Load Balancer CLI Commands
 
@@ -60,4 +59,7 @@ node scripts/load-balancer.js rebalance --apply
 
 # Refresh showcase/src/data/load-balancer-status.json for the /info dashboard
 npm run lb:snapshot
+
+# Preview which deployment shards would run for the latest commit
+npm run deploy:plan -- --base HEAD~1 --head HEAD
 ```
