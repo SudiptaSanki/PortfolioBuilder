@@ -1,21 +1,26 @@
 # Vercel Deploy Target (`vercel-runtime-01`)
 
-This folder isolates Vercel **exclusively to Next.js templates** (`templates/static/nextjs/**` and `templates/ssr/nextjs/**`).
+This target isolates Vercel **exclusively to Next.js templates** (`templates/static/nextjs/**` and `templates/ssr/nextjs/**`).
 
-## Why Vercel Previously Failed
-Your Vercel Project Settings still pointed to the legacy pre-migration folder:
-`templates/nextjs/vercel/business/nextjs-developer/next-corporate` (which no longer exists).
+## How Deploys Work Now
 
-## Required One-Time Fix in Vercel Project Settings
-Go to **Vercel Dashboard -> `PortfolioBuilder` -> Settings -> Build and Deployment -> Root Directory**:
-1. Change **Root Directory** from `templates/nextjs/vercel/business/nextjs-developer/next-corporate` to:
-   - `deploy/vercel` *(recommended isolated folder)* — keep **"Include source files outside of the Root Directory in the Build Step"** enabled, **OR**
-   - *(leave completely blank / empty `.`)* — uses the root `vercel.json` directly with zero extra toggles.
-2. Clear any manual **Framework Preset / Build Command / Output Directory overrides** in Vercel UI so `vercel.json` controls them (`"framework": null`, `stage-provider.js`, `check-provider-changes.js`).
-3. Click **Save**, then trigger **Redeploy**.
+Git auto-deployments are disabled (`"git": { "deploymentEnabled": false }` in `vercel.json`). Deploys run from `.github/workflows/deploy-shards.yml` only when a Next.js template or Vercel shard configuration changes (or via manual workflow dispatch).
+
+GitHub Actions stages only `vercel-runtime-01` templates into `_vercel_deploy/public/`, copies `deploy/vercel/prebuilt.vercel.json` to `_vercel_deploy/vercel.json`, and deploys prebuilt output via the Vercel CLI.
+
+## Required Setup
+
+1. Create a GitHub Environment named `vercel-runtime-01` (or match the shard's `deploy.environment` in `deployments/shards.json`).
+2. Add three secrets to that Environment:
+   - `VERCEL_TOKEN`
+   - `VERCEL_ORG_ID`
+   - `VERCEL_PROJECT_ID`
+3. In Vercel Dashboard (**Project -> Settings -> Build and Deployment**), clear **Root Directory** (leave blank) and clear any manual **Framework Preset / Build Command / Output Directory** overrides. Optionally disconnect Git under **Settings -> Git** so Vercel does not post commit statuses on unrelated pushes.
+
+See [SHARD-DEPLOY-PIPELINE.md](../../docs/architecture/SHARD-DEPLOY-PIPELINE.md) for adding additional Vercel accounts.
 
 ## Live URL Pattern
-Every core Next.js template is staged cleanly under its subpath:
+
 - Root shard index: `https://portfolio4builders.vercel.app/`
 - Individual Next.js projects: `https://portfolio4builders.vercel.app/<category>/<role>/<slug>/`
 - Example: `https://portfolio4builders.vercel.app/business/nextjs-developer/next-corporate/`

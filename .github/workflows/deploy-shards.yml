@@ -1,0 +1,197 @@
+name: Deploy Template Shards
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'templates/**'
+      - 'deployments/shards.json'
+      - 'scripts/stage-provider.js'
+      - 'scripts/plan-shard-deploys.js'
+      - 'vercel.json'
+      - 'netlify.toml'
+      - 'firebase.json'
+      - 'deploy/vercel/**'
+      - 'deploy/netlify/**'
+      - 'deploy/firebase/**'
+      - 'deploy/cloudflare-pages/**'
+      - '.github/workflows/deploy-shards.yml'
+  workflow_dispatch:
+    inputs:
+      shard:
+        description: "Shard id from deployments/shards.json, or 'all'"
+        required: true
+        type: string
+        default: 'all'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan Touched Shards
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch Push Base Commit for Diff
+        if: github.event_name == 'push'
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ -n "$BEFORE_SHA" ] && ! echo "$BEFORE_SHA" | grep -Eq '^0+$'; then
+            git fetch --no-tags --depth=1 origin "$BEFORE_SHA" || true
+          fi
+
+      - name: Compute Shard Matrix
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SHARD_INPUT: ${{ inputs.shard }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            node scripts/plan-shard-deploys.js --shard "$SHARD_INPUT"
+          else
+            node scripts/plan-shard-deploys.js --base "$BEFORE_SHA" --head "$GITHUB_SHA"
+          fi
+
+  deploy:
+    name: Deploy ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    environment:
+      name: ${{ matrix.environment }}
+    concurrency:
+      group: shard-${{ matrix.shard }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Environment Secrets
+        id: creds
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          SHARD: ${{ matrix.shard }}
+          ENV_NAME: ${{ matrix.environment }}
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
+          HAS_VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID != '' }}
+          HAS_NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN != '' }}
+          HAS_NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID != '' }}
+          HAS_FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+          HAS_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID != '' }}
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_CLOUDFLARE_PROJECT_NAME: ${{ secrets.CLOUDFLARE_PROJECT_NAME != '' }}
+        run: |
+          case "$PROVIDER" in
+            vercel)
+              needed="VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID"
+              ;;
+            netlify)
+              needed="NETLIFY_AUTH_TOKEN NETLIFY_SITE_ID"
+              ;;
+            firebase)
+              needed="FIREBASE_SERVICE_ACCOUNT FIREBASE_PROJECT_ID"
+              ;;
+            cloudflare-pages)
+              needed="CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_PROJECT_NAME"
+              ;;
+            *)
+              echo "::error::Unsupported provider '$PROVIDER' for shard '$SHARD'."
+              exit 1
+              ;;
+          esac
+
+          missing=""
+          for name in $needed; do
+            var="HAS_$name"
+            if [ "${!var}" != "true" ]; then
+              missing="$missing $name"
+            fi
+          done
+
+          if [ -n "$missing" ]; then
+            echo "::warning title=$SHARD not configured::Add$missing to GitHub Environment '$ENV_NAME'. Deploy skipped."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.creds.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage Shard Output
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          OUT_DIR: ${{ matrix.outDir }}
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/stage-provider.js "$PROVIDER" "$OUT_DIR" --shard "$SHARD"
+
+      - name: Prepare Vercel Prebuilt Configuration
+        if: steps.creds.outputs.ready == 'true' && matrix.provider == 'vercel'
+        run: cp deploy/vercel/prebuilt.vercel.json _vercel_deploy/vercel.json
+
+      - name: Deploy Shard to Vercel
+        if: steps.creds.outputs.ready == 'true' && matrix.provider == 'vercel'
+        working-directory: _vercel_deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npx --yes vercel@69.2.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@69.2.0 build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@69.2.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy Shard to Netlify
+        if: steps.creds.outputs.ready == 'true' && matrix.provider == 'netlify'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          npx --yes netlify-cli@27.29.0 deploy \
+            --dir _netlify_out \
+            --prod \
+            --no-build \
+            --site "$NETLIFY_SITE_ID" \
+            --auth "$NETLIFY_AUTH_TOKEN" \
+            --message "shards: $GITHUB_SHA"
+
+      - name: Deploy Shard to Firebase Hosting
+        if: steps.creds.outputs.ready == 'true' && matrix.provider == 'firebase'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+      - name: Deploy Shard to Cloudflare Pages
+        if: steps.creds.outputs.ready == 'true' && matrix.provider == 'cloudflare-pages'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy _cf_out --project-name=${{ secrets.CLOUDFLARE_PROJECT_NAME }} --branch=main

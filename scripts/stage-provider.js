@@ -6,7 +6,7 @@
  * to its own tech stack and never builds unrelated templates.
  *
  * Usage:
- *   node scripts/stage-provider.js <provider> [outDir]
+ *   node scripts/stage-provider.js <provider> [outDir] [--shard <id>] [--dry-run]
  *   Providers: github-pages | vercel | netlify | cloudflare-pages | firebase
  */
 
@@ -309,26 +309,78 @@ function deduplicateStagedVendors(outDir, stagedItems) {
   return { dedupedFiles, savedBytes };
 }
 
+function parseArgs(argv) {
+  const positionals = [];
+  let shardId = '';
+  let dryRun = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg === '--shard') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        console.error('Missing value for --shard');
+        process.exit(1);
+      }
+      shardId = next.trim();
+      i++;
+    } else if (arg.startsWith('--shard=')) {
+      shardId = arg.slice('--shard='.length).trim();
+      if (!shardId) {
+        console.error('Missing value for --shard=');
+        process.exit(1);
+      }
+    } else if (arg.startsWith('--')) {
+      console.error(`Unknown option: ${arg}`);
+      process.exit(1);
+    } else {
+      positionals.push(arg);
+    }
+  }
+
+  return {
+    provider: (positionals[0] || '').trim().toLowerCase(),
+    outDirArg: positionals[1] ? positionals[1].trim() : '',
+    shardId,
+    dryRun,
+  };
+}
+
 function main() {
-  const provider = (process.argv[2] || '').trim().toLowerCase();
+  const { provider, outDirArg, shardId, dryRun } = parseArgs(process.argv.slice(2));
   if (!provider || !DEFAULT_OUT_DIRS[provider]) {
-    console.error(`Usage: node scripts/stage-provider.js <${Object.keys(DEFAULT_OUT_DIRS).join('|')}> [outDir]`);
+    console.error(`Usage: node scripts/stage-provider.js <${Object.keys(DEFAULT_OUT_DIRS).join('|')}> [outDir] [--shard <id>] [--dry-run]`);
     process.exit(1);
   }
 
-  const outDir = process.argv[3]
-    ? path.resolve(process.cwd(), process.argv[3])
+  const outDir = outDirArg
+    ? path.resolve(process.cwd(), outDirArg)
     : path.join(repoRoot, DEFAULT_OUT_DIRS[provider]);
   const shardsDoc = fs.existsSync(shardsPath) ? JSON.parse(fs.readFileSync(shardsPath, 'utf8')) : { shards: [] };
-  const shardInfo = shardsDoc.shards.find((s) => s.provider === provider);
+  const allShards = Array.isArray(shardsDoc.shards) ? shardsDoc.shards : [];
+  const defaultProviderShard = allShards.find((s) => s.provider === provider);
 
-  if (fs.existsSync(outDir)) {
-    fs.rmSync(outDir, { recursive: true, force: true });
+  let shardInfo = defaultProviderShard;
+  if (shardId) {
+    shardInfo = allShards.find((s) => s.id === shardId);
+    if (!shardInfo) {
+      console.error(`Shard '${shardId}' does not exist in deployments/shards.json.`);
+      process.exit(1);
+    }
+    if (shardInfo.provider !== provider) {
+      console.error(`Shard '${shardId}' belongs to provider '${shardInfo.provider}', not '${provider}'.`);
+      process.exit(1);
+    }
   }
-  fs.mkdirSync(outDir, { recursive: true });
+
+  const isPrimaryProviderShard = Boolean(
+    shardId && defaultProviderShard && defaultProviderShard.id === shardId
+  );
 
   const metaFiles = findTemplateMetas(templatesRoot);
-  const stagedItems = [];
+  const selected = [];
 
   for (const mf of metaFiles) {
     const data = JSON.parse(fs.readFileSync(mf, 'utf8'));
@@ -345,12 +397,40 @@ function main() {
     }
     if (dep.provider !== provider) continue;
     if (dep.status && dep.status !== 'active') continue;
+    if (shardId) {
+      if (dep.shard) {
+        if (dep.shard !== shardId) continue;
+      } else if (!isPrimaryProviderShard) {
+        continue;
+      }
+    }
 
     const templateDir = path.dirname(mf);
     const relFromTemplates = path.relative(templatesRoot, templateDir).replace(/\\/g, '/').split('/');
     const fallbackDeployPath = relFromTemplates.slice(2).join('/');
     const deployPath = (dep.path || fallbackDeployPath).replace(/^\/+|\/+$/g, '');
 
+    selected.push({ data, templateDir, deployPath });
+  }
+
+  selected.sort((a, b) => a.deployPath.localeCompare(b.deployPath));
+
+  if (dryRun) {
+    console.log(`[dry-run] ${provider} ${shardId || 'all'}: ${selected.length} templates`);
+    for (const entry of selected) {
+      console.log(`  ${entry.data.id} -> ${entry.deployPath}`);
+    }
+    return;
+  }
+
+  if (fs.existsSync(outDir)) {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const stagedItems = [];
+  for (const entry of selected) {
+    const { data, templateDir, deployPath } = entry;
     const pubSrc = resolvePublishSource(templateDir, data);
     const destDir = path.join(outDir, deployPath);
     copyCleanDir(pubSrc, destDir);
@@ -423,4 +503,6 @@ function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
