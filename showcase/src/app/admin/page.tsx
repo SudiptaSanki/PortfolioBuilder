@@ -28,6 +28,20 @@ interface ReviewDecision {
   note?: string;
 }
 
+interface SimilarityCandidate {
+  id: string;
+  kind: string;
+  name: string;
+  category: string;
+  similarityScore: number;
+  classification: string;
+  source?: string;
+  recommendedAction?: string;
+  reasonsForSimilarity?: string[];
+  meaningfulDifferences?: string[];
+  closestMatches?: { matchId: string; matchName: string; score: number }[];
+}
+
 interface WorkflowRun {
   id: number;
   name: string;
@@ -207,6 +221,10 @@ export default function AdminDashboardPage() {
   }, [decisions]);
 
   const sim = adminSnapshot.similaritySummary;
+  // The snapshot is regenerated during CI builds; when the similarity
+  // report has no candidates the JSON array is empty and TypeScript would
+  // infer never[] for it, so type the candidates explicitly.
+  const simCandidates = sim.candidates as SimilarityCandidate[];
   const aiUsage = adminSnapshot.aiUsage as {
     totalCalls: number;
     cacheHits: number;
@@ -216,7 +234,7 @@ export default function AdminDashboardPage() {
 
   const filteredCandidates = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return (sim.candidates || []).filter((c) => {
+    return (simCandidates || []).filter((c) => {
       if (classFilter === 'pending_review') {
         if (decisions[c.id]) return false;
       } else if (classFilter !== 'all' && c.classification !== classFilter) {
@@ -231,7 +249,7 @@ export default function AdminDashboardPage() {
         matchId.toLowerCase().includes(q)
       );
     });
-  }, [sim.candidates, classFilter, searchTerm, decisions]);
+  }, [simCandidates, classFilter, searchTerm, decisions]);
 
   const providerEntries = Object.entries(aiUsage.providerStats || {});
 
@@ -442,7 +460,7 @@ export default function AdminDashboardPage() {
                 Duplicate & similarity analysis queue
               </h2>
               <p className="mt-1 text-xs text-[#a1a1aa]">
-                Showing top {sim.candidates.length} candidates from mode{' '}
+                Showing top {simCandidates.length} candidates from mode{' '}
                 <code className="font-mono text-[#e4e4e7]">{sim.mode}</code>
                 {sim.generatedAt ? ` (${sim.generatedAt.slice(0, 19).replace('T', ' ')} UTC)` : ''}.
                 Suspected duplicates are never deleted automatically.
