@@ -93,10 +93,10 @@ export default function SearchCommandModal({ open, onClose }: SearchCommandModal
   const navigateToCatalog = (qVal: string) => {
     const cleaned = qVal.trim();
     onClose();
-    if (typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '')) {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/templates')) {
       window.dispatchEvent(new CustomEvent('pb:apply-search', { detail: cleaned }));
     } else {
-      router.push(cleaned ? `/?q=${encodeURIComponent(cleaned)}#catalog` : '/#catalog');
+      router.push(cleaned ? `/templates/?q=${encodeURIComponent(cleaned)}#catalog` : '/templates/');
     }
   };
 

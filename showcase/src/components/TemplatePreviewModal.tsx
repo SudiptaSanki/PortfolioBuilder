@@ -1,0 +1,192 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, Code2, Monitor, Smartphone, Tablet, X } from 'lucide-react';
+import { resolveTemplateUrl } from '@/lib/urlResolver';
+
+type ViewportSize = 'desktop' | 'tablet' | 'mobile';
+
+interface TemplatePreviewModalProps {
+  template: any | null;
+  onClose: () => void;
+}
+
+export default function TemplatePreviewModal({ template, onClose }: TemplatePreviewModalProps) {
+  const [viewport, setViewport] = useState<ViewportSize>('desktop');
+  const [loadedTemplateId, setLoadedTemplateId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!template) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [template, onClose]);
+
+  if (!template) return null;
+
+  const templateKey = String(template.id || template.path || template.name);
+  const resolved = resolveTemplateUrl(template);
+  const targetLink = resolved.isAvailable ? resolved.previewUrl : resolved.githubUrl;
+  const canEmbed = resolved.isAvailable && resolved.embeddable;
+  const isLoaded = loadedTemplateId === templateKey;
+
+  const frameWidth =
+    viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
+
+  return (
+    <div
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Live preview: ${template.name}`}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="flex h-[90vh] w-full max-w-[1360px] flex-col overflow-hidden rounded-2xl border border-[#2a2a35] bg-[#0b0b0f] shadow-2xl">
+        {/* Modal Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f1f26] bg-[#111116] px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2.5">
+              <h2 className="truncate text-base font-semibold text-[#f4f4f5]">{template.name}</h2>
+              <span className="shrink-0 rounded border border-[#2a2a34] bg-[#16161d] px-2 py-0.5 font-mono text-xs text-[#d4d4d8]">
+                {template.stack || 'HTML'}
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-xs text-[#a1a1aa]">
+              {template.role || template.category} · {resolved.displayUrlPath}
+            </p>
+          </div>
+
+          {/* Viewport Switcher */}
+          <div
+            className="hidden items-center gap-1 rounded-lg border border-[#25252f] bg-[#0d0d12] p-1 md:flex"
+            role="group"
+            aria-label="Preview viewport width"
+          >
+            <button
+              type="button"
+              onClick={() => setViewport('desktop')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewport === 'desktop'
+                  ? 'bg-[#f4f4f5] text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+              }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              <span>Desktop</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewport('tablet')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewport === 'tablet'
+                  ? 'bg-[#f4f4f5] text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+              }`}
+            >
+              <Tablet className="h-3.5 w-3.5" />
+              <span>Tablet</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewport('mobile')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewport === 'mobile'
+                  ? 'bg-[#f4f4f5] text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Mobile</span>
+            </button>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2">
+            <a
+              href={resolved.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#272731] bg-[#16161c] px-3 py-1.5 text-xs font-medium text-[#e4e4e7] transition-colors hover:border-[#3f3f4a]"
+            >
+              <Code2 className="h-3.5 w-3.5" />
+              <span>View code</span>
+            </a>
+            <a
+              href={targetLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-3 py-1.5 text-xs font-medium text-[#09090b] transition-colors hover:bg-white"
+            >
+              <span>{resolved.isAvailable ? 'Open live site' : 'Open repository'}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close live preview"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#272731] bg-[#16161c] text-[#d4d4d8] transition-colors hover:border-[#4b4b5a] hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Viewport Container (Single mounted iframe, zero reload when switching widths) */}
+        <div className="relative flex flex-1 items-stretch justify-center overflow-hidden bg-[#060608] p-2 sm:p-4">
+          {canEmbed ? (
+            <div
+              className="relative h-full overflow-hidden rounded-xl border border-[#24242f] bg-[#09090b] transition-[width] duration-200"
+              style={{ width: frameWidth, maxWidth: '100%' }}
+            >
+              {!isLoaded && (
+                <div
+                  className="pb-shimmer absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0b0b0f]"
+                  aria-hidden="true"
+                >
+                  <span className="text-sm font-medium text-[#e4e4e7]">Loading live template...</span>
+                  <span className="font-mono text-xs text-[#71717a]">{resolved.displayUrlPath}</span>
+                </div>
+              )}
+              <iframe
+                key={templateKey}
+                src={resolved.previewUrl}
+                title={`Live preview of ${template.name}`}
+                onLoad={() => setLoadedTemplateId(templateKey)}
+                sandbox="allow-scripts allow-same-origin"
+                className={`h-full w-full border-0 transition-opacity duration-300 ${
+                  isLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            </div>
+          ) : (
+            <div className="flex max-w-md flex-col items-center justify-center text-center">
+              <p className="text-base font-semibold text-[#f4f4f5]">
+                {resolved.isAvailable ? 'External site opens in a new tab' : 'Source code preview'}
+              </p>
+              <p className="mt-2 text-sm text-[#a1a1aa]">
+                {resolved.statusMessage ||
+                  'This template uses external hosting headers that restrict inline framing.'}
+              </p>
+              <div className="mt-5 flex items-center gap-3">
+                <a
+                  href={targetLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-4 py-2 text-sm font-medium text-[#09090b] hover:bg-white"
+                >
+                  <span>{resolved.isAvailable ? 'Open live site' : 'Open source'}</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

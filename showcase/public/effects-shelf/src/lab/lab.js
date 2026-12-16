@@ -253,7 +253,7 @@ function shufflePage() {
   input.addEventListener("input", function () {
     S.text[key] = input.value;
     clearTimeout(t);
-    t = setTimeout(function () { rebuilt(); }, 420);
+    t = setTimeout(function () { rebuilt(); }, 280);
   });
 });
 
