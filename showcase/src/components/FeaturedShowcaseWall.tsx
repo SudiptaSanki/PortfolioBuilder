@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Eye } from 'lucide-react';
 import catalogStats from '@/data/catalog-stats.json';
 import TemplatePreviewModal from '@/components/TemplatePreviewModal';
+import { getLuminance, getSafeAccentColor } from '@/lib/colorContrast';
 
 interface FeaturedShowcaseWallProps {
   templates: any[];
@@ -13,16 +14,6 @@ interface FeaturedShowcaseWallProps {
 }
 
 const FEATURED_REEL_IDS: string[] = catalogStats.featuredReelIds || [];
-
-function getLuminance(hex: string): number {
-  const m = (hex || '').trim().match(/^#([0-9a-f]{6})$/i);
-  if (!m) return 0.1;
-  const n = m[1];
-  const r = parseInt(n.slice(0, 2), 16) / 255;
-  const g = parseInt(n.slice(2, 4), 16) / 255;
-  const b = parseInt(n.slice(4, 6), 16) / 255;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 
 export default function FeaturedShowcaseWall({
   templates,
@@ -124,7 +115,8 @@ export default function FeaturedShowcaseWall({
                 {row.map((t, colIdx) => {
                   const palette = t.palette || { bg: '#131318', fg: '#f4f4f5', accent: '#e7b86b' };
                   const isLight = getLuminance(palette.bg) > 0.45;
-                  const mutedColor = isLight ? 'rgba(24,24,27,0.68)' : 'rgba(244,244,245,0.68)';
+                  const safeAccent = getSafeAccentColor(palette.bg, palette.fg, palette.accent);
+                  const mutedColor = isLight ? 'rgba(24,24,27,0.7)' : 'rgba(244,244,245,0.7)';
                   const tileSurface = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
                   const tileBorder = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)';
                   const angle = colIdx === 0 ? 'rotateY(5deg)' : colIdx === 3 ? 'rotateY(-5deg)' : 'rotateY(0deg)';
@@ -139,13 +131,13 @@ export default function FeaturedShowcaseWall({
                         color: palette.fg,
                         transform: `${angle}`,
                       }}
-                      className="group relative flex aspect-[16/10] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#24242f] p-4 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#e7b86b]/70 hover:shadow-[0_20px_48px_rgba(0,0,0,0.65)] sm:p-5"
+                      className="group relative flex aspect-[16/10] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] p-4 text-left transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#e7b86b]/70 sm:p-5"
                     >
                       {/* Subtle Top Chrome Strip */}
                       <div className="relative z-10 flex items-center justify-between gap-2">
                         <span
                           className="h-1.5 w-10 rounded-full"
-                          style={{ backgroundColor: palette.accent }}
+                          style={{ backgroundColor: safeAccent }}
                         />
                         <span
                           className="rounded px-2 py-0.5 font-mono text-[11px]"
@@ -163,7 +155,7 @@ export default function FeaturedShowcaseWall({
                       <div className="relative z-10 my-auto py-2">
                         <p
                           className="truncate font-mono text-xs font-medium"
-                          style={{ color: palette.accent }}
+                          style={{ color: safeAccent }}
                         >
                           {t.role || t.category}
                         </p>
@@ -189,13 +181,6 @@ export default function FeaturedShowcaseWall({
                           <span>Preview</span>
                         </span>
                       </div>
-
-                      {/* Subtle corner tint accent */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full opacity-20"
-                        style={{ backgroundColor: palette.accent, filter: 'blur(36px)' }}
-                      />
                     </button>
                   );
                 })}
@@ -210,7 +195,7 @@ export default function FeaturedShowcaseWall({
             href="/templates/"
             className="inline-flex items-center gap-2 rounded-lg border border-[#272731] bg-[#111116] px-5 py-2.5 text-sm font-medium text-[#e4e4e7] transition-colors hover:border-[#3f3f4a] hover:text-white"
           >
-            <span>Explore full {totalDisplay}-template catalog</span>
+            <span>Browse all {totalDisplay} templates</span>
             <ArrowUpRight className="h-4 w-4 text-[#e7b86b]" />
           </Link>
         </div>

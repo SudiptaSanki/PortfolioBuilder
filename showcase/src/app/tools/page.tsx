@@ -1,19 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useMemo, useRef, useState } from 'react';
 import {
   Accessibility,
   ArrowUpRight,
   Code2,
   Grid,
+  Layers,
   Shapes,
-  Sparkles,
   Timer,
   Type,
   Volume2,
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
 import toolsRegistry from '@/data/tools-registry.json';
 
 interface StudioTool {
@@ -35,7 +35,7 @@ function ToolIcon({ icon, className }: { icon: string; className?: string }) {
     case 'shapes':
       return <Shapes className={className} />;
     case 'sparkles':
-      return <Sparkles className={className} />;
+      return <Layers className={className} />;
     case 'type':
       return <Type className={className} />;
     case 'timer':
@@ -52,7 +52,6 @@ function ToolIcon({ icon, className }: { icon: string; className?: string }) {
 export default function ToolsPage() {
   const [activeId, setActiveId] = useState<string>('svg-studio');
   const [frameReady, setFrameReady] = useState(false);
-  const [workbenchMounted, setWorkbenchMounted] = useState(false);
   const workbenchRef = useRef<HTMLElement | null>(null);
 
   const activeTool = useMemo(
@@ -60,28 +59,7 @@ export default function ToolsPage() {
     [activeId]
   );
 
-  useEffect(() => {
-    const el = workbenchRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      const raf = requestAnimationFrame(() => setWorkbenchMounted(true));
-      return () => cancelAnimationFrame(raf);
-    }
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setWorkbenchMounted(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: '240px 0px', threshold: 0.01 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
   const selectTool = (id: string, scrollIntoView = false) => {
-    setWorkbenchMounted(true);
     setActiveId(id);
     setFrameReady(false);
     if (scrollIntoView && workbenchRef.current) {
@@ -98,8 +76,8 @@ export default function ToolsPage() {
       <SiteHeader />
 
       {/* Page Intro */}
-      <section className="border-b border-[#1f1f24]">
-        <div className="mx-auto max-w-[1400px] px-5 py-14 sm:px-6 sm:py-16">
+      <section className="border-b border-white/[0.08]">
+        <div className="mx-auto max-w-[1400px] px-5 py-10 sm:px-6 sm:py-12">
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div className="max-w-2xl">
               <h1 className="text-4xl font-semibold tracking-[-0.03em] text-[#f4f4f5] sm:text-5xl">
@@ -242,17 +220,15 @@ export default function ToolsPage() {
                 </div>
               </div>
             )}
-            {workbenchMounted && (
-              <iframe
-                key={activeTool.url}
-                src={activeTool.url}
-                title={activeTool.name}
-                onLoad={() => setFrameReady(true)}
-                className={`h-full w-full border-0 transition-opacity duration-300 ${
-                  frameReady ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-            )}
+            <iframe
+              key={activeTool.url}
+              src={activeTool.url}
+              title={activeTool.name}
+              onLoad={() => setFrameReady(true)}
+              className={`h-full w-full border-0 transition-opacity duration-300 ${
+                frameReady ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
           </div>
         </div>
       </section>
@@ -331,34 +307,7 @@ export default function ToolsPage() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-[#1f1f24] py-10">
-        <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-4 px-5 text-xs text-[#71717a] sm:flex-row sm:px-6">
-          <p>Portfolio Builder tools run cleanly in the browser under MIT license.</p>
-          <div className="flex items-center gap-5">
-            <Link href="/" className="hover:text-[#f4f4f5]">
-              Templates
-            </Link>
-            <Link href="/components/" className="hover:text-[#f4f4f5]">
-              Components
-            </Link>
-            <Link href="/info/" className="hover:text-[#f4f4f5]">
-              Overview
-            </Link>
-            <Link href="/admin/" className="hover:text-[#f4f4f5]">
-              Admin
-            </Link>
-            <a
-              href="https://github.com/SudiptaSanki/PortfolioBuilder"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[#f4f4f5]"
-            >
-              GitHub
-            </a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
