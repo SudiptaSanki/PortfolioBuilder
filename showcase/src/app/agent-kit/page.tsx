@@ -10,11 +10,12 @@ import {
   FileText,
   Layers,
   Menu,
-  Sparkles,
   Terminal,
   X,
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
+import MarkdownDocView from '@/components/MarkdownDocView';
 import agentKitData from '@/data/agent-kit.json';
 import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
@@ -139,6 +140,7 @@ export default function AgentKitPage() {
   const [activeClient, setActiveClient] = useState<ClientId>('antigravity');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [docViewMode, setDocViewMode] = useState<'formatted' | 'raw'>('formatted');
 
   const clientSpec = useMemo(
     () => MCP_CLIENTS.find((c) => c.id === activeClient) || MCP_CLIENTS[0],
@@ -212,7 +214,7 @@ export default function AgentKitPage() {
           aria-label="Agent Kit sections"
           className={`${
             mobileNavOpen ? 'block' : 'hidden lg:block'
-          } w-full shrink-0 border-b border-[#1f1f27] bg-[#0b0b0f] p-5 lg:w-[280px] lg:border-b-0 lg:border-r`}
+          } w-full shrink-0 border-b border-white/[0.08] bg-[#0b0b0f] p-5 lg:sticky lg:top-[60px] lg:max-h-[calc(100vh-60px)] lg:w-[280px] lg:overflow-y-auto lg:border-b-0 lg:border-r`}
         >
           <div className="space-y-6">
             <div>
@@ -251,7 +253,7 @@ export default function AgentKitPage() {
                       : 'text-[#d4d4d8] hover:bg-[#14141c]'
                   }`}
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <FileText className="h-4 w-4" />
                   <span>Core Agent Skill</span>
                 </button>
               </div>
@@ -539,7 +541,7 @@ export default function AgentKitPage() {
 
           {activeDoc && (
             <div className="max-w-4xl">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1f1f27] pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-6">
                 <div>
                   <span className="font-mono text-xs text-[#e7b86b]">{activeDoc.eyebrow}</span>
                   <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-[#f4f4f5]">
@@ -547,29 +549,67 @@ export default function AgentKitPage() {
                   </h1>
                   <p className="mt-1 font-mono text-xs text-[#71717a]">{activeDoc.relPath}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyText(activeDoc.content, activeDoc.relPath)}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#f4f4f5] px-4 py-2 text-sm font-medium text-[#09090b] hover:bg-white"
-                >
-                  {copiedKey === activeDoc.relPath ? (
-                    <Check className="h-4 w-4 text-emerald-700" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                  <span>
-                    {copiedKey === activeDoc.relPath ? 'Copied markdown' : 'Copy markdown'}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Document view format"
+                    className="inline-flex rounded-lg border border-white/[0.08] bg-[#111114] p-0.5 text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDocViewMode('formatted')}
+                      className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        docViewMode === 'formatted'
+                          ? 'bg-[#22222a] text-[#f4f4f5]'
+                          : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+                      }`}
+                    >
+                      Formatted
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDocViewMode('raw')}
+                      className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        docViewMode === 'raw'
+                          ? 'bg-[#22222a] text-[#f4f4f5]'
+                          : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+                      }`}
+                    >
+                      Raw
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyText(activeDoc.content, activeDoc.relPath)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#f4f4f5] px-4 py-2 text-sm font-medium text-[#09090b] hover:bg-white"
+                  >
+                    {copiedKey === activeDoc.relPath ? (
+                      <Check className="h-4 w-4 text-emerald-700" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                    <span>
+                      {copiedKey === activeDoc.relPath ? 'Copied markdown' : 'Copy markdown'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
-              <pre className="mt-6 overflow-x-auto whitespace-pre-wrap rounded-xl border border-[#22222c] bg-[#0b0b0f] p-6 font-mono text-[13.5px] leading-[1.7] text-[#e4e4e7]">
-                <code>{activeDoc.content}</code>
-              </pre>
+              {docViewMode === 'formatted' ? (
+                <div className="mt-8">
+                  <MarkdownDocView content={activeDoc.content} />
+                </div>
+              ) : (
+                <pre className="mt-6 overflow-x-auto whitespace-pre-wrap rounded-xl border border-white/[0.08] bg-[#0b0b0f] p-6 font-mono text-[13.5px] leading-[1.7] text-[#e4e4e7]">
+                  <code>{activeDoc.content}</code>
+                </pre>
+              )}
             </div>
           )}
         </main>
       </div>
+
+      <SiteFooter />
     </div>
   );
 }

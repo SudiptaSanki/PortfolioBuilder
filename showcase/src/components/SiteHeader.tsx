@@ -75,7 +75,7 @@ export default function SiteHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#1f1f24] bg-[#09090b]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#09090b]/90 backdrop-blur-md">
       <div className="mx-auto flex h-[60px] max-w-[1400px] items-center justify-between px-5 sm:px-6">
         {/* Brand */}
         <div className="flex items-center gap-4 lg:gap-8">
@@ -100,7 +100,8 @@ export default function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors lg:px-3 ${
+                aria-current={item.active ? 'page' : undefined}
+                className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors duration-300 lg:px-3 ${
                   item.active
                     ? 'bg-[#17171c] font-medium text-[#f4f4f5]'
                     : 'text-[#a1a1aa] hover:bg-[#111114] hover:text-[#f4f4f5]'
@@ -211,8 +212,9 @@ export default function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={item.active ? 'page' : undefined}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center justify-between rounded-md px-3 py-2 text-sm ${
+                className={`flex items-center justify-between rounded-md px-3 py-2 text-sm transition-colors duration-300 ${
                   item.active
                     ? 'bg-[#17171c] font-medium text-[#f4f4f5]'
                     : 'text-[#a1a1aa] hover:bg-[#111114] hover:text-[#f4f4f5]'

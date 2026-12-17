@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
 import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
 import loadBalancerStatus from '@/data/load-balancer-status.json';
@@ -73,7 +74,7 @@ export default function InfoPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-[1400px] px-5 py-12 sm:px-6">
-        <div className="flex flex-col justify-between gap-4 border-b border-[#1f1f24] pb-8 sm:flex-row sm:items-end">
+        <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-8 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
               Architecture and load balancer overview
@@ -85,18 +86,24 @@ export default function InfoPage() {
               <code className="font-mono text-[#e4e4e7]">load-balancer-status.json</code>.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/admin/"
-              className="rounded-lg border border-[#24242c] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#e4e4e7] hover:border-[#3f3f4a]"
+              className="rounded-lg border border-white/[0.08] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#e4e4e7] hover:border-white/20"
             >
               Admin console
             </Link>
             <Link
-              href="/components/"
+              href="/labs/"
+              className="rounded-lg border border-white/[0.08] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#e4e4e7] hover:border-white/20"
+            >
+              Open Labs
+            </Link>
+            <Link
+              href="/templates/"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-3.5 py-2 text-xs font-medium text-[#09090b] hover:bg-white"
             >
-              <span>Open components</span>
+              <span>Browse templates</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -134,7 +141,7 @@ export default function InfoPage() {
             </span>
           </div>
 
-          <div className="mt-4 overflow-x-auto rounded-xl border border-[#1f1f24] bg-[#111114]">
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#111114]">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#1f1f24] text-left text-xs text-[#a1a1aa]">
@@ -218,7 +225,7 @@ export default function InfoPage() {
           <h2 className="border-b border-[#1f1f24] pb-3 text-lg font-semibold tracking-tight">
             Industry by stack distribution
           </h2>
-          <div className="mt-4 overflow-x-auto rounded-xl border border-[#1f1f24] bg-[#111114]">
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#111114]">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#1f1f24] text-left text-xs text-[#a1a1aa]">
@@ -385,13 +392,15 @@ deploy/
           </pre>
         </section>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-[#1f1f24] bg-[#111114] p-4">
+    <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-4">
       <dt className="text-xs text-[#71717a]">{label}</dt>
       <dd className="mt-1.5 font-mono text-2xl font-semibold text-[#f4f4f5] tabular-nums">
         {value}

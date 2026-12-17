@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  Activity,
   ArrowUpRight,
   ChevronDown,
   ChevronRight,
@@ -13,11 +14,11 @@ import {
   Palette,
   Package,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import LabsSandboxBuilder from '@/components/LabsSandboxBuilder';
+import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
 import componentsRegistry from '@/data/components-registry.json';
 import {
@@ -164,14 +165,18 @@ export default function LabsPage() {
       <SiteHeader />
 
       {/* Labs Sub-Navigation Strip */}
-      <div className="border-b border-[#1f1f27] bg-[#0e0e13]">
-        <div className="mx-auto flex max-w-[1460px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Component Labs views">
+      <div className="border-b border-white/[0.08] bg-[#0e0e13]">
+        <div className="mx-auto flex max-w-[1460px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div
+            className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto"
+            role="tablist"
+            aria-label="Component Labs views"
+          >
             {mode === 'components' && (
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen((v) => !v)}
-                className="mr-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#2a2a36] bg-[#15151c] px-3 py-1.5 text-sm font-medium text-[#f4f4f5] lg:hidden"
+                className="mr-1 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#2a2a36] bg-[#15151c] px-3 py-1.5 text-sm font-medium text-[#f4f4f5] lg:hidden"
               >
                 <Menu className="h-4 w-4" />
                 <span>Categories</span>
@@ -183,7 +188,7 @@ export default function LabsPage() {
               role="tab"
               aria-selected={mode === 'components'}
               onClick={() => handleModeChange('components')}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 mode === 'components'
                   ? 'bg-[#f4f4f5] text-[#09090b]'
                   : 'text-[#d4d4d8] hover:bg-[#17171f] hover:text-white'
@@ -201,7 +206,7 @@ export default function LabsPage() {
               role="tab"
               aria-selected={mode === 'sandbox'}
               onClick={() => handleModeChange('sandbox')}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 mode === 'sandbox'
                   ? 'bg-[#e7b86b] text-[#09090b]'
                   : 'text-[#d4d4d8] hover:bg-[#17171f] hover:text-white'
@@ -216,7 +221,7 @@ export default function LabsPage() {
               role="tab"
               aria-selected={mode === 'pagelab'}
               onClick={() => handleModeChange('pagelab')}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 mode === 'pagelab'
                   ? 'bg-[#f4f4f5] text-[#09090b]'
                   : 'text-[#d4d4d8] hover:bg-[#17171f] hover:text-white'
@@ -231,13 +236,13 @@ export default function LabsPage() {
               role="tab"
               aria-selected={mode === 'motion'}
               onClick={() => handleModeChange('motion')}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 mode === 'motion'
                   ? 'bg-[#f4f4f5] text-[#09090b]'
                   : 'text-[#d4d4d8] hover:bg-[#17171f] hover:text-white'
               }`}
             >
-              <Sparkles className="h-4 w-4" />
+              <Activity className="h-4 w-4" />
               <span>Motion ({componentsMeta.motionCount})</span>
             </button>
 
@@ -246,7 +251,7 @@ export default function LabsPage() {
               role="tab"
               aria-selected={mode === 'symbols'}
               onClick={() => handleModeChange('symbols')}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 mode === 'symbols'
                   ? 'bg-[#f4f4f5] text-[#09090b]'
                   : 'text-[#d4d4d8] hover:bg-[#17171f] hover:text-white'
@@ -261,7 +266,7 @@ export default function LabsPage() {
               role="tab"
               aria-selected={mode === 'packs'}
               onClick={() => handleModeChange('packs')}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 mode === 'packs'
                   ? 'bg-[#f4f4f5] text-[#09090b]'
                   : 'text-[#d4d4d8] hover:bg-[#17171f] hover:text-white'
@@ -272,7 +277,7 @@ export default function LabsPage() {
             </button>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
+          <div className="hidden shrink-0 items-center gap-3 text-xs md:flex">
             <Link
               href="/agent-kit/"
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2a36] bg-[#14141b] px-3 py-1.5 font-medium text-[#e4e4e7] transition-colors hover:border-[#e7b86b]/60 hover:text-white"
@@ -339,7 +344,7 @@ export default function LabsPage() {
                     Components detected in templates, queued for Labs expansion
                   </h2>
                   <p className="mt-1.5 max-w-3xl text-sm text-[#a1a1aa]">
-                    Scan across 915 live HTML templates compared against React Bits Pro categories shows six recurring interface groups built directly inside templates that are not yet standalone Shelf families.
+                    Scan across {catalogStats.templateCount} deployed templates compared against React Bits Pro categories shows six recurring interface groups built directly inside templates that are not yet standalone Shelf families.
                   </p>
                 </div>
                 <button

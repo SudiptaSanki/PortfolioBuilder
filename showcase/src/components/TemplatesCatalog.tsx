@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ArrowUpRight, Eye, Search, Star, X } from 'lucide-react';
+import { ArrowUpRight, Eye, Star } from 'lucide-react';
 import catalogStats from '@/data/catalog-stats.json';
 import featuredTemplates from '@/data/featured-templates.json';
 import HeroSearchBar from '@/components/HeroSearchBar';
@@ -10,6 +10,12 @@ import TemplatePreviewModal from '@/components/TemplatePreviewModal';
 import { useAuth } from '@/context/AuthContext';
 import { getFirebaseDb } from '@/lib/firebase';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
+import { getLuminance, getSafeAccentColor } from '@/lib/colorContrast';
+import {
+  detectDevicePreviewProfile,
+  SSR_DEFAULT_PREVIEW_PROFILE,
+  type DevicePreviewProfile,
+} from '@/lib/deviceCapability';
 import {
   fetchFullCatalog,
   getLoadedCatalog,
@@ -106,44 +112,40 @@ export interface CatalogTemplate {
   source?: { repository?: string };
 }
 
-function getLuminance(hex: string): number {
-  const m = (hex || '').trim().match(/^#([0-9a-f]{6})$/i);
-  if (!m) return 0.1;
-  const n = m[1];
-  const r = parseInt(n.slice(0, 2), 16) / 255;
-  const g = parseInt(n.slice(2, 4), 16) / 255;
-  const b = parseInt(n.slice(4, 6), 16) / 255;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
 interface PoolConfig {
   enabled: boolean;
   maxCached: number;
   maxHeavy3d: number;
   maxConcurrent: number;
   stepDelayMs: number;
+  allow3dAuto: boolean;
 }
 
 /**
- * Stable Non-Thrashing Preview Pool
+ * Adaptive Non-Thrashing Preview Pool
  * Hard invariant: NEVER evicts an active visible card, preventing infinite reload loops.
- * Off by default so browsing stays instant and zero-reload; user can opt in via toolbar toggle.
+ * Adapts concurrency, cache cap, and 3D limits to browser/device capability.
  */
 class StablePreviewPool {
   private queue: string[] = [];
   private loadingIds = new Set<string>();
   private mountedIds: string[] = [];
   private loadedIds = new Set<string>();
+  private deferred3dIds = new Set<string>();
   private heavy3dMap = new Map<string, boolean>();
+  private elementTopMap = new Map<string, number>();
   private visibleIds = new Set<string>();
   private listeners = new Map<string, () => void>();
   private safetyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  private enabled = false;
-  private maxCached = 24;
-  private maxHeavy3d = 6;
+  private enabled = true;
+  private maxCached = 15;
+  private maxHeavy3d = 2;
   private maxConcurrent = 2;
-  private stepDelayMs = 140;
+  private stepDelayMs = 130;
+  private allow3dAuto = true;
+  private isScrolling = false;
+  private isHidden = false;
   private readonly loadTimeoutMs = 6000;
 
   configure(cfg: PoolConfig) {
@@ -152,6 +154,7 @@ class StablePreviewPool {
     this.maxHeavy3d = cfg.maxHeavy3d;
     this.maxConcurrent = cfg.maxConcurrent;
     this.stepDelayMs = cfg.stepDelayMs;
+    this.allow3dAuto = cfg.allow3dAuto;
 
     if (!this.enabled) {
       this.clearAllTimers();
@@ -159,8 +162,15 @@ class StablePreviewPool {
       this.loadingIds.clear();
       this.mountedIds = [];
       this.loadedIds.clear();
+      this.deferred3dIds.clear();
     } else {
       for (const id of Array.from(this.visibleIds)) {
+        const is3d = Boolean(this.heavy3dMap.get(id));
+        if (is3d && !this.allow3dAuto) {
+          this.deferred3dIds.add(id);
+          continue;
+        }
+        this.deferred3dIds.delete(id);
         if (!this.mountedIds.includes(id) && !this.queue.includes(id)) {
           this.queue.push(id);
         }
@@ -168,6 +178,35 @@ class StablePreviewPool {
       this.pump();
     }
     this.notifyAll();
+  }
+
+  setScrolling(scrolling: boolean) {
+    if (this.isScrolling === scrolling) return;
+    this.isScrolling = scrolling;
+    if (!scrolling) {
+      this.pump();
+    }
+  }
+
+  setDocumentHidden(hidden: boolean) {
+    if (this.isHidden === hidden) return;
+    this.isHidden = hidden;
+    if (!hidden) {
+      this.pump();
+    }
+  }
+
+  forceLoad(id: string) {
+    if (!this.enabled) return;
+    this.visibleIds.add(id);
+    this.deferred3dIds.delete(id);
+    if (this.mountedIds.includes(id) || this.loadingIds.has(id)) {
+      this.notify(id);
+      return;
+    }
+    this.queue = [id, ...this.queue.filter((x) => x !== id)];
+    this.notify(id);
+    this.pump(true);
   }
 
   private clearAllTimers() {
@@ -194,18 +233,26 @@ class StablePreviewPool {
     this.listeners.forEach((fn) => fn());
   }
 
-  getState(id: string): { mounted: boolean; loaded: boolean; loading: boolean; queued: boolean } {
+  getState(id: string): {
+    mounted: boolean;
+    loaded: boolean;
+    loading: boolean;
+    queued: boolean;
+    deferred3d: boolean;
+  } {
     return {
       mounted: this.mountedIds.includes(id) || this.loadingIds.has(id),
       loaded: this.loadedIds.has(id),
       loading: this.loadingIds.has(id),
       queued: this.queue.includes(id),
+      deferred3d: this.deferred3dIds.has(id),
     };
   }
 
-  setVisible(id: string, visible: boolean, is3d = false) {
+  setVisible(id: string, visible: boolean, is3d = false, top = 0) {
     this.heavy3dMap.set(id, is3d);
     if (visible) {
+      this.elementTopMap.set(id, top);
       this.visibleIds.add(id);
       if (!this.enabled) return;
 
@@ -214,6 +261,12 @@ class StablePreviewPool {
         this.mountedIds = [...this.mountedIds.filter((x) => x !== id), id];
         return;
       }
+      if (is3d && !this.allow3dAuto) {
+        this.deferred3dIds.add(id);
+        this.notify(id);
+        return;
+      }
+      this.deferred3dIds.delete(id);
       if (!this.loadingIds.has(id) && !this.queue.includes(id)) {
         this.queue.push(id);
       }
@@ -221,6 +274,7 @@ class StablePreviewPool {
       this.pump();
     } else {
       this.visibleIds.delete(id);
+      this.deferred3dIds.delete(id);
       if (this.queue.includes(id)) {
         this.queue = this.queue.filter((x) => x !== id);
         this.notify(id);
@@ -256,15 +310,33 @@ class StablePreviewPool {
     this.notify(id);
   }
 
-  private pump() {
-    if (!this.enabled) return;
+  private pump(forceBypass3dCap = false) {
+    if (!this.enabled || this.isScrolling || this.isHidden) return;
+
+    if (this.queue.length > 1) {
+      this.queue.sort((a, b) => (this.elementTopMap.get(a) ?? 0) - (this.elementTopMap.get(b) ?? 0));
+    }
+
     while (this.loadingIds.size < this.maxConcurrent && this.queue.length > 0) {
       const nextId = this.queue.shift()!;
       if (!this.visibleIds.has(nextId)) {
         this.notify(nextId);
         continue;
       }
-      this.evictOffscreenIfOverCap(Boolean(this.heavy3dMap.get(nextId)));
+
+      const incomingIs3d = Boolean(this.heavy3dMap.get(nextId));
+      this.evictOffscreenIfOverCap(incomingIs3d);
+
+      if (incomingIs3d && !forceBypass3dCap) {
+        const current3dCount = this.mountedIds.filter((x) => this.heavy3dMap.get(x)).length;
+        if (current3dCount >= this.maxHeavy3d) {
+          this.deferred3dIds.add(nextId);
+          this.notify(nextId);
+          continue;
+        }
+      }
+
+      this.deferred3dIds.delete(nextId);
       this.loadingIds.add(nextId);
       if (!this.mountedIds.includes(nextId)) {
         this.mountedIds.push(nextId);
@@ -311,7 +383,11 @@ export default function TemplatesCatalog() {
   const [catalogStatus, setCatalogStatus] = useState<'featured' | 'loading' | 'ready' | 'error'>(
     () => (getLoadedCatalog() ? 'ready' : 'featured')
   );
-  const [liveGridEnabled, setLiveGridEnabled] = useState(false);
+  const [liveMode, setLiveMode] = useState<'auto' | 'paused'>('auto');
+  const [deviceProfile, setDeviceProfile] = useState<DevicePreviewProfile>(
+    SSR_DEFAULT_PREVIEW_PROFILE
+  );
+  const liveGridEnabled = liveMode === 'auto';
   const [previewModalTemplate, setPreviewModalTemplate] = useState<CatalogTemplate | null>(null);
 
   const catalogRef = useRef<HTMLElement | null>(null);
@@ -362,32 +438,72 @@ export default function TemplatesCatalog() {
     return () => cancelAnimationFrame(raf);
   }, [ensureFullCatalog]);
 
-  // Configure StablePreviewPool cleanly only when user enables Live grid previews
+  // Detect device capability & network state on mount + resize/connection change
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const vw = window.innerWidth;
-    const cores = navigator.hardwareConcurrency || 4;
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4;
-    const conn = (navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }).connection;
-    const isConstrained = Boolean(
-      vw < 768 ||
-        cores <= 2 ||
-        memory <= 2 ||
-        conn?.saveData ||
-        conn?.effectiveType === '2g' ||
-        conn?.effectiveType === 'slow-2g'
-    );
 
+    const applyProfile = () => {
+      const profile = detectDevicePreviewProfile();
+      setDeviceProfile(profile);
+      initialBatchSizeRef.current = profile.initialBatchSize;
+      setDisplayCount((prev) => (prev === 24 ? profile.initialBatchSize : prev));
+    };
+
+    const raf = requestAnimationFrame(applyProfile);
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(applyProfile, 250);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+
+    const navConn = (
+      navigator as Navigator & {
+        connection?: { addEventListener?: (ev: string, fn: () => void) => void; removeEventListener?: (ev: string, fn: () => void) => void };
+      }
+    ).connection;
+    navConn?.addEventListener?.('change', applyProfile);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (resizeTimer) clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      navConn?.removeEventListener?.('change', applyProfile);
+    };
+  }, []);
+
+  // Pause mounting new iframes briefly during rapid scroll flinging or background tabs
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = () => {
+      previewPool.setScrolling(true);
+      if (scrollTimer) clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => previewPool.setScrolling(false), 120);
+    };
+    const onVisibility = () => {
+      previewPool.setDocumentHidden(document.hidden);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (scrollTimer) clearTimeout(scrollTimer);
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Configure StablePreviewPool adaptively from device capability & user toggle
+  useEffect(() => {
     previewPool.configure({
       enabled: liveGridEnabled,
-      maxCached: isConstrained ? 8 : 24,
-      maxHeavy3d: isConstrained ? 2 : 6,
-      maxConcurrent: isConstrained ? 1 : 2,
-      stepDelayMs: isConstrained ? 260 : 120,
+      maxCached: deviceProfile.maxCached,
+      maxHeavy3d: deviceProfile.maxHeavy3d,
+      maxConcurrent: deviceProfile.maxConcurrent,
+      stepDelayMs: deviceProfile.stepDelayMs,
+      allow3dAuto: deviceProfile.allow3dAuto,
     });
-  }, [liveGridEnabled]);
+  }, [liveGridEnabled, deviceProfile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -711,31 +827,40 @@ export default function TemplatesCatalog() {
   const displayedTotalCount = hasActiveFilters ? filtered.length : catalogStats.templateCount;
 
   return (
-    <div className="mx-auto max-w-[1400px] px-5 pb-20 pt-10 sm:px-6 sm:pt-12">
-      {/* Top Catalog Intro + Search */}
-      <div className="border-b border-[#1f1f24] pb-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+    <div className="mx-auto max-w-[1400px] px-5 pb-20 pt-8 sm:px-6">
+      {/* Compact Catalog Header + Adaptive Live Preview Control */}
+      <div className="border-b border-white/[0.08] pb-6">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-[#f4f4f5] sm:text-4xl">
-              {catalogStats.templateCount} portfolio templates across {catalogStats.industryCount} industries
+            <h1 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
+              {catalogStats.templateCount} portfolio templates
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
-              Search by profession, color palette, layout style, or framework. Click any card for an instant live preview or open the deployed site directly.
+            <p className="mt-1.5 text-sm text-[#a1a1aa]">
+              {catalogStats.industryCount} industries. Search by role, color, or style. Live previews adapt to your device.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => setLiveGridEnabled((v) => !v)}
+            onClick={() => setLiveMode((m) => (m === 'auto' ? 'paused' : 'auto'))}
             aria-pressed={liveGridEnabled}
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+            title={deviceProfile.summary}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors duration-300 ${
               liveGridEnabled
-                ? 'border-[#e7b86b]/70 bg-[#e7b86b]/12 text-[#f4f4f5]'
-                : 'border-[#272731] bg-[#111116] text-[#d4d4d8] hover:border-[#3f3f4a]'
+                ? 'border-white/[0.14] bg-[#141418] text-[#f4f4f5] hover:border-white/25'
+                : 'border-white/[0.08] bg-[#111114] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
             }`}
           >
-            <Eye className="h-3.5 w-3.5 text-[#e7b86b]" />
-            <span>Live grid previews: {liveGridEnabled ? 'On' : 'Off (bandwidth saver)'}</span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                liveGridEnabled ? 'bg-emerald-400' : 'bg-[#52525b]'
+              }`}
+              aria-hidden="true"
+            />
+            <span>
+              Live previews:{' '}
+              {liveGridEnabled ? `Auto (${deviceProfile.label})` : 'Paused'}
+            </span>
           </button>
         </div>
 
@@ -752,9 +877,13 @@ export default function TemplatesCatalog() {
       </div>
 
       {/* Filter Section */}
-      <section ref={catalogRef} id="catalog" className="pt-7">
-        {/* Category Tabs */}
-        <div className="flex flex-wrap gap-1.5">
+      <section ref={catalogRef} id="catalog" className="pt-5">
+        {/* Single-Row Horizontally Scrollable Industry Rail */}
+        <div
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1"
+          role="navigation"
+          aria-label="Filter by industry"
+        >
           {visibleCategories.map((cat) => {
             const active = activeCategory === cat;
             return (
@@ -762,10 +891,10 @@ export default function TemplatesCatalog() {
                 key={cat}
                 type="button"
                 onClick={() => handleCategoryChange(cat)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-300 ${
                   active
                     ? 'border-[#f4f4f5] bg-[#f4f4f5] text-[#09090b]'
-                    : 'border-[#1f1f24] bg-[#111114] text-[#a1a1aa] hover:border-[#34343e] hover:text-[#f4f4f5]'
+                    : 'border-white/[0.08] bg-[#111114] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
                 }`}
               >
                 {cat === 'saved' && (
@@ -785,7 +914,7 @@ export default function TemplatesCatalog() {
         </div>
 
         {/* Style & Facet Controls */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#1f1f24] pb-5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] pb-4">
           <div className="flex flex-wrap items-center gap-1.5">
             {STYLE_FILTERS.map((sf) => {
               const active = activeStyle === sf.tag;
@@ -798,10 +927,10 @@ export default function TemplatesCatalog() {
                     setActiveStyle(sf.tag);
                     resetPagination();
                   }}
-                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors duration-300 ${
                     active
                       ? 'border-[#e7b86b]/60 bg-[#e7b86b]/15 text-[#f4f4f5]'
-                      : 'border-[#1f1f24] bg-transparent text-[#a1a1aa] hover:border-[#34343e] hover:text-[#f4f4f5]'
+                      : 'border-white/[0.08] bg-transparent text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
                   }`}
                 >
                   {sf.label}
@@ -811,34 +940,6 @@ export default function TemplatesCatalog() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative hidden sm:block">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={query}
-                onFocus={ensureFullCatalog}
-                onChange={(e) => {
-                  handleQueryChange(e.target.value);
-                  if (e.target.value.trim()) setSortBy('Best match');
-                }}
-                placeholder="Quick filter..."
-                className="w-40 rounded-lg border border-[#1f1f24] bg-[#111114] py-1.5 pl-8 pr-6 text-xs text-[#f4f4f5] placeholder-[#71717a] outline-none focus:border-[#52525b]"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => handleQueryChange('')}
-                  aria-label="Clear filter"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer text-[#71717a] hover:text-white"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
             <select
               value={activeRole}
               onFocus={ensureFullCatalog}
@@ -848,7 +949,7 @@ export default function TemplatesCatalog() {
                 resetPagination();
               }}
               aria-label="Filter by role"
-              className="max-w-[200px] cursor-pointer rounded-lg border border-[#1f1f24] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-[#52525b]"
+              className="max-w-[200px] cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
             >
               <option value="All roles">All roles ({roleOptions.length})</option>
               {roleOptions.map(([r, count]) => (
@@ -866,7 +967,7 @@ export default function TemplatesCatalog() {
                 resetPagination();
               }}
               aria-label="Filter by collection"
-              className="cursor-pointer rounded-lg border border-[#1f1f24] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-[#52525b]"
+              className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
             >
               {visibleCollections.map((s) => (
                 <option key={s}>{s}</option>
@@ -881,7 +982,7 @@ export default function TemplatesCatalog() {
                 resetPagination();
               }}
               aria-label="Filter by stack"
-              className="cursor-pointer rounded-lg border border-[#1f1f24] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-[#52525b]"
+              className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
             >
               {STACK_FILTERS.map((s) => (
                 <option key={s}>{s}</option>
@@ -896,7 +997,7 @@ export default function TemplatesCatalog() {
                 resetPagination();
               }}
               aria-label="Filter by page structure"
-              className="cursor-pointer rounded-lg border border-[#1f1f24] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-[#52525b]"
+              className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
             >
               {STRUCTURE_FILTERS.map((s) => (
                 <option key={s}>{s}</option>
@@ -911,7 +1012,7 @@ export default function TemplatesCatalog() {
                 resetPagination();
               }}
               aria-label="Sort templates"
-              className="cursor-pointer rounded-lg border border-[#2f2f38] bg-[#15151a] px-2.5 py-1.5 text-xs text-[#f4f4f5] outline-none focus:border-[#52525b]"
+              className="cursor-pointer rounded-lg border border-white/[0.14] bg-[#15151a] px-2.5 py-1.5 text-xs text-[#f4f4f5] outline-none focus:border-white/25"
             >
               {SORT_OPTIONS.map((s) => (
                 <option key={s}>{s}</option>
@@ -1154,8 +1255,10 @@ function CatalogTemplateCard({
 
     const io = new IntersectionObserver(
       (entries) => {
-        const isIn = entries[0]?.isIntersecting ?? false;
-        previewPool.setVisible(cardId, isIn, is3d);
+        const entry = entries[0];
+        const isIn = entry?.isIntersecting ?? false;
+        const top = entry?.boundingClientRect.top ?? 0;
+        previewPool.setVisible(cardId, isIn, is3d, top);
       },
       { rootMargin: '140px 0px', threshold: 0.05 }
     );
@@ -1167,7 +1270,6 @@ function CatalogTemplateCard({
   }, [cardId, is3d, canStreamIframe, liveGridEnabled]);
 
   useEffect(() => {
-    if (!liveGridEnabled) return;
     const el = previewRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const updateScale = () => {
@@ -1178,7 +1280,7 @@ function CatalogTemplateCard({
     const ro = new ResizeObserver(updateScale);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [liveGridEnabled]);
+  }, []);
 
   const qState = previewPool.getState(cardId);
   const palette = template.palette || {
@@ -1187,7 +1289,8 @@ function CatalogTemplateCard({
     accent: CATEGORY_DOT_COLORS[template.category] || '#e7b86b',
   };
   const isLight = getLuminance(palette.bg) > 0.45;
-  const mutedFg = isLight ? 'rgba(24,24,27,0.68)' : 'rgba(244,244,245,0.68)';
+  const safeAccent = getSafeAccentColor(palette.bg, palette.fg, palette.accent);
+  const mutedFg = isLight ? 'rgba(24,24,27,0.72)' : 'rgba(244,244,245,0.72)';
   const subtleSurface = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.07)';
   const subtleBorder = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
   const navBarTint = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)';
@@ -1205,17 +1308,17 @@ function CatalogTemplateCard({
       )
     );
     const rest = tags.filter((t) => !priority.includes(t) && !['html', 'css', 'js', 'core'].includes(t));
-    return [...priority, ...rest].slice(0, 4);
+    return [...priority, ...rest].slice(0, 3);
   }, [tags]);
 
   return (
     <article
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group flex flex-col overflow-hidden rounded-xl border border-[#1f1f24] bg-[#111114] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#34343f] hover:shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#111114] transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-white/20"
     >
       {/* Subtle Browser Chrome */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#1f1f24] bg-[#0d0d10] px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0d0d10] px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#3f3f48]" />
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#3f3f48]" />
@@ -1224,7 +1327,7 @@ function CatalogTemplateCard({
             {displayUrlPath}
           </span>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded border border-[#24242c] bg-[#141418] px-2 py-0.5 font-mono text-[11px] text-[#d4d4d8]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded border border-white/[0.08] bg-[#141418] px-2 py-0.5 font-mono text-[11px] text-[#d4d4d8]">
           <span
             className="h-1.5 w-1.5 rounded-full"
             style={{ backgroundColor: dotColor }}
@@ -1247,28 +1350,26 @@ function CatalogTemplateCard({
           }
         }}
         aria-label={`Preview ${template.name}`}
-        className={`relative aspect-[16/9] w-full cursor-pointer overflow-hidden border-b border-[#1f1f24] text-left ${
+        className={`relative aspect-[16/9] w-full cursor-pointer overflow-hidden border-b border-white/[0.07] text-left ${
           isActivelyLoading ? (isLight ? 'pb-shimmer pb-shimmer-light' : 'pb-shimmer') : ''
         }`}
-        style={{ background: palette.bg, color: palette.fg }}
+        style={{ backgroundColor: palette.bg, color: palette.fg }}
       >
         <div
           className="absolute inset-0 flex flex-col justify-between p-4"
-          style={{
-            background: `radial-gradient(circle at 84% 16%, ${palette.accent}1f, transparent 58%), ${palette.bg}`,
-          }}
+          style={{ backgroundColor: palette.bg }}
         >
           <div>
             <div className="mb-2 flex items-center justify-between opacity-75" aria-hidden="true">
-              <span className="h-1.5 w-12 rounded-full" style={{ background: palette.accent }} />
+              <span className="h-1.5 w-12 rounded-full" style={{ backgroundColor: safeAccent }} />
               <div className="flex gap-1.5">
-                <span className="h-1.5 w-5 rounded-full" style={{ background: navBarTint }} />
-                <span className="h-1.5 w-5 rounded-full" style={{ background: navBarTint }} />
+                <span className="h-1.5 w-5 rounded-full" style={{ backgroundColor: navBarTint }} />
+                <span className="h-1.5 w-5 rounded-full" style={{ backgroundColor: navBarTint }} />
               </div>
             </div>
             <span
               className="block font-mono text-[11px] font-medium"
-              style={{ color: palette.accent }}
+              style={{ color: safeAccent }}
             >
               {template.role || template.category}
             </span>
@@ -1280,39 +1381,55 @@ function CatalogTemplateCard({
           <div className="flex gap-2 opacity-65" aria-hidden="true">
             <div
               className="h-9 flex-[2] rounded"
-              style={{ background: subtleSurface, border: `1px solid ${subtleBorder}` }}
+              style={{ backgroundColor: subtleSurface, border: `1px solid ${subtleBorder}` }}
             />
             <div
               className="h-9 flex-1 rounded"
-              style={{ background: subtleSurface, border: `1px solid ${subtleBorder}` }}
+              style={{ backgroundColor: subtleSurface, border: `1px solid ${subtleBorder}` }}
             />
           </div>
 
-          <div className="flex items-center justify-between font-mono text-[11px]">
+          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
             <span style={{ color: mutedFg }}>
               {!isAvailable
                 ? 'Source code only'
                 : !embeddable
                   ? 'External live site'
-                  : liveGridEnabled
-                    ? isActivelyLoading
-                      ? 'Loading live preview...'
-                      : qState.queued
-                        ? 'Queued...'
-                        : 'Live preview ready'
-                    : 'Click to preview live'}
+                  : !liveGridEnabled
+                    ? 'Paused · click to preview'
+                    : qState.deferred3d
+                      ? '3D scene · click to inspect'
+                      : isActivelyLoading
+                        ? 'Loading live preview...'
+                        : qState.queued
+                          ? 'Queued...'
+                          : 'Live preview ready'}
             </span>
-            <span style={{ color: palette.accent }}>
-              {!embeddable && isAvailable ? 'External' : 'Preview'}
-            </span>
+            {qState.deferred3d && liveGridEnabled ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  previewPool.forceLoad(cardId);
+                }}
+                className="relative z-10 cursor-pointer rounded border border-white/15 bg-[#09090b]/85 px-2 py-0.5 text-[11px] font-medium text-[#f4f4f5] hover:border-[#e7b86b]/70"
+              >
+                Load 3D
+              </button>
+            ) : (
+              <span style={{ color: safeAccent }}>
+                {!embeddable && isAvailable ? 'External' : 'Preview'}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Optional Grid Live Iframe (only when user enables Live grid previews) */}
+        {/* Adaptive Grid Live Iframe */}
         {liveGridEnabled && qState.mounted && canStreamIframe && (
           <iframe
             src={previewUrl}
             title={template.name}
+            loading="lazy"
             onLoad={() => previewPool.markLoaded(cardId)}
             sandbox="allow-scripts allow-same-origin"
             style={{
@@ -1327,7 +1444,7 @@ function CatalogTemplateCard({
               transformOrigin: 'top left',
               background: palette.bg,
               opacity: qState.loaded ? 1 : 0,
-              transition: 'opacity 0.35s ease',
+              transition: 'opacity 350ms cubic-bezier(0.22, 1, 0.36, 1)',
               zIndex: 3,
             }}
           />
