@@ -68,7 +68,50 @@ export interface SmartSearchResult<T extends SearchableTemplate = SearchableTemp
   corrections: Array<{ from: string; to: string }>;
   strictMatches: SearchMatch<T>[];
   partialMatches: SearchMatch<T>[];
+  fallbackMatches: SearchMatch<T>[];
+  suggestedQueries: string[];
 }
+
+// Single-character starter intents so even 1-letter typing immediately surfaces live templates
+const SINGLE_CHAR_CONCEPTS: Record<string, string> = {
+  a: 'architect',
+  b: 'brutalist',
+  c: 'cyberpunk',
+  d: 'dark',
+  e: 'editorial',
+  f: 'fitness',
+  g: 'gaming',
+  h: 'healthcare',
+  i: 'illustrator',
+  j: 'javascript',
+  k: 'kinetic',
+  l: 'luxury',
+  m: 'minimal',
+  n: 'neon',
+  o: 'organic',
+  p: 'photographer',
+  q: 'quantum',
+  r: 'retro',
+  s: 'startup',
+  t: 'technical',
+  u: 'uiux',
+  v: 'vintage',
+  w: 'webgl',
+  x: 'experimental',
+  y: 'y2k',
+  z: 'zen',
+  '3': '3d',
+  '8': 'pixel',
+};
+
+const DEFAULT_SUGGESTED_QUERIES = [
+  'y2k gaming',
+  'dark gold architect',
+  'cream minimal doctor',
+  'brutalist 3d',
+  'neon green fitness',
+  'editorial photographer',
+];
 
 // Generic query filler words stripped ONLY when other substantive terms exist
 const FILLER_WORDS = new Set([
@@ -744,10 +787,43 @@ export interface SearchIndex<T extends SearchableTemplate = SearchableTemplate> 
   vocab: Set<string>;
   vocabList: string[];
   conceptKeys: string[];
+  docFreq: Map<string, number>;
+  skeletonMap: Map<string, string>;
+  fallbackPool: T[];
+}
+
+function consonantSkeleton(word: string): string {
+  if (!word || word.length < 3) return '';
+  const head = word[0];
+  const rest = word.slice(1).replace(/[aeiouy]/g, '');
+  // Collapse adjacent duplicate consonants (e.g. "mm" -> "m") for resilient skeleton lookup
+  const collapsed = (head + rest).replace(/(.)\1+/g, '$1');
+  return collapsed.length >= 3 ? collapsed : '';
+}
+
+function bigramDiceSimilarity(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const aBigrams = new Map<string, number>();
+  for (let i = 0; i < a.length - 1; i++) {
+    const bg = a.slice(i, i + 2);
+    aBigrams.set(bg, (aBigrams.get(bg) || 0) + 1);
+  }
+  let intersection = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const bg = b.slice(i, i + 2);
+    const count = aBigrams.get(bg) || 0;
+    if (count > 0) {
+      intersection += 1;
+      aBigrams.set(bg, count - 1);
+    }
+  }
+  return (2 * intersection) / (a.length - 1 + (b.length - 1));
 }
 
 export function createSearchIndex<T extends SearchableTemplate>(templates: T[]): SearchIndex<T> {
   const vocab = new Set<string>(Object.keys(SEMANTIC_EXPANSIONS));
+  const docFreq = new Map<string, number>();
   for (const list of Object.values(SEMANTIC_EXPANSIONS)) {
     for (const [term] of list) vocab.add(term);
   }
@@ -755,6 +831,7 @@ export function createSearchIndex<T extends SearchableTemplate>(templates: T[]):
   const docs: IndexedDoc<T>[] = templates.map((item) => {
     const tokenWeights = new Map<string, number>();
     const stemWeights = new Map<string, number>();
+    const seenInDoc = new Set<string>();
 
     const addField = (raw: string | string[] | undefined, weight: number) => {
       for (const tok of tokenizeField(raw)) {
@@ -763,7 +840,13 @@ export function createSearchIndex<T extends SearchableTemplate>(templates: T[]):
         const st = stemToken(tok);
         const prevSt = stemWeights.get(st) || 0;
         if (weight * 0.94 > prevSt) stemWeights.set(st, weight * 0.94);
-        if (tok.length >= 3) vocab.add(tok);
+        if (tok.length >= 2) {
+          vocab.add(tok);
+          if (!seenInDoc.has(tok)) {
+            seenInDoc.add(tok);
+            docFreq.set(tok, (docFreq.get(tok) || 0) + 1);
+          }
+        }
       }
     };
 
@@ -810,92 +893,242 @@ export function createSearchIndex<T extends SearchableTemplate>(templates: T[]):
     return { item, tokenWeights, stemWeights, styleSet, colorSet, fullSearchText };
   });
 
-  const vocabList = Array.from(vocab).filter((w) => w.length >= 3);
-  const conceptKeys = Object.keys(SEMANTIC_EXPANSIONS);
-  return { docs, vocab, vocabList, conceptKeys };
+  // Sort vocabList so higher-frequency corpus words and shorter canonical terms win prefix ties
+  const vocabList = Array.from(vocab)
+    .filter((w) => w.length >= 2)
+    .sort((a, b) => {
+      const aConcept = SEMANTIC_EXPANSIONS[a] ? 1 : 0;
+      const bConcept = SEMANTIC_EXPANSIONS[b] ? 1 : 0;
+      if (aConcept !== bConcept) return bConcept - aConcept;
+      const dfDiff = (docFreq.get(b) || 0) - (docFreq.get(a) || 0);
+      if (dfDiff !== 0) return dfDiff;
+      return a.length - b.length || a.localeCompare(b);
+    });
+
+  const conceptKeys = Object.keys(SEMANTIC_EXPANSIONS).sort(
+    (a, b) => (docFreq.get(b) || 0) - (docFreq.get(a) || 0) || a.length - b.length || a.localeCompare(b)
+  );
+
+  // Build vowel-drop consonant skeleton lookup over concept keys and frequent corpus words
+  const skeletonMap = new Map<string, string>();
+  for (const key of conceptKeys) {
+    const sk = consonantSkeleton(key);
+    if (sk && !skeletonMap.has(sk)) skeletonMap.set(sk, key);
+  }
+  for (const word of vocabList) {
+    if ((docFreq.get(word) || 0) < 3) continue;
+    const sk = consonantSkeleton(word);
+    if (sk && !skeletonMap.has(sk)) skeletonMap.set(sk, word);
+  }
+
+  // Precompute an industry-diverse flagship fallback pool so search UI never hits 0 cards
+  const sortedForFallback = [...templates].sort((a, b) => {
+    const aFlag = (a.tags || []).includes('flagship') ? 0 : 1;
+    const bFlag = (b.tags || []).includes('flagship') ? 0 : 1;
+    if (aFlag !== bFlag) return aFlag - bFlag;
+    const aNew = (a.tags || []).includes('new-wave') ? 0 : 1;
+    const bNew = (b.tags || []).includes('new-wave') ? 0 : 1;
+    if (aNew !== bNew) return aNew - bNew;
+    return (a.name || '').localeCompare(b.name || '');
+  });
+  const fallbackPool: T[] = [];
+  const usedCats = new Set<string>();
+  for (const tpl of sortedForFallback) {
+    if (fallbackPool.length >= 18) break;
+    if (!usedCats.has(tpl.category)) {
+      usedCats.add(tpl.category);
+      fallbackPool.push(tpl);
+    }
+  }
+  for (const tpl of sortedForFallback) {
+    if (fallbackPool.length >= 18) break;
+    if (!fallbackPool.includes(tpl)) fallbackPool.push(tpl);
+  }
+
+  return { docs, vocab, vocabList, conceptKeys, docFreq, skeletonMap, fallbackPool };
 }
 
-function normalizeQueryToTokens(rawQuery: string): string[] {
+function splitMashedCompound(token: string, index: SearchIndex): string[] | null {
+  if (token.length < 5 || index.vocab.has(token) || SEMANTIC_EXPANSIONS[token]) return null;
+  for (let split = 2; split <= token.length - 2; split++) {
+    const left = token.slice(0, split);
+    const right = token.slice(split);
+    const leftStrong =
+      Boolean(SEMANTIC_EXPANSIONS[left]) ||
+      (left.length >= 3 && (index.docFreq.get(left) || 0) >= 4);
+    const rightStrong =
+      Boolean(SEMANTIC_EXPANSIONS[right]) ||
+      (right.length >= 3 && (index.docFreq.get(right) || 0) >= 4);
+    if (leftStrong && rightStrong) {
+      return [left, right];
+    }
+  }
+  return null;
+}
+
+function normalizeQueryToTokens(rawQuery: string, index?: SearchIndex): string[] {
   let q = rawQuery.toLowerCase().trim();
   if (!q) return [];
   for (const [rx, repl] of COMPOUND_PATTERNS) {
     q = q.replace(rx, ` ${repl} `);
   }
-  const rawTokens = q
+  const allClean = q
     .replace(/[^a-z0-9+#-]+/g, ' ')
     .split(/\s+/)
     .map((t) => t.replace(/^-+|-+$/g, ''))
-    .filter((t) => t.length >= 2);
+    .filter((t) => t.length >= 1);
 
-  if (rawTokens.length === 0) return [];
+  if (allClean.length === 0) return [];
+
+  // Keep 2+ char tokens normally; preserve 1-char token if user typed a single character (e.g. "y", "3")
+  const multiChar = allClean.filter((t) => t.length >= 2);
+  const rawTokens = multiChar.length > 0 ? multiChar : allClean;
+
   const substantive = rawTokens.filter((t) => !FILLER_WORDS.has(t));
-  // Preserve tokens if user ONLY typed a filler word like "design" or "portfolio"
-  const finalTokens = substantive.length > 0 ? substantive : rawTokens;
-  return Array.from(new Set(finalTokens));
+  const baseTokens = substantive.length > 0 ? substantive : rawTokens;
+
+  // Split mashed compound words like "darkgold" -> ["dark", "gold"] or "y2kgaming" -> ["y2k", "gaming"]
+  const expanded: string[] = [];
+  for (const tok of baseTokens) {
+    const split = index ? splitMashedCompound(tok, index) : null;
+    if (split) {
+      expanded.push(...split);
+    } else {
+      expanded.push(tok);
+    }
+  }
+  return Array.from(new Set(expanded));
 }
 
 function resolveTypo(
   token: string,
   index: SearchIndex
 ): { canonical: string; correctedFrom?: string; penalty: number } {
-  // 1. Exact vocabulary or semantic concept key hit
+  // 0. Single-character starter query (e.g. "y" -> "y2k", "3" -> "3d")
+  if (token.length === 1) {
+    const mapped = SINGLE_CHAR_CONCEPTS[token];
+    if (mapped) {
+      return { canonical: mapped, correctedFrom: token, penalty: 0.90 };
+    }
+    const prefixConcept = index.conceptKeys.find((k) => k.startsWith(token));
+    if (prefixConcept) {
+      return { canonical: prefixConcept, correctedFrom: token, penalty: 0.88 };
+    }
+    return { canonical: token, penalty: 1.0 };
+  }
+
+  // 1. Exact vocabulary or semantic concept key hit (includes 2-char domain terms: ai, 3d, ui, ux, vr)
   if (index.vocab.has(token) || SEMANTIC_EXPANSIONS[token]) {
     return { canonical: token, penalty: 1.0 };
   }
+
   // 2. Stem exact hit (e.g. "doctors" -> "doctor", "architects" -> "architect")
   const st = stemToken(token);
   if (st !== token && (index.vocab.has(st) || SEMANTIC_EXPANSIONS[st])) {
     return { canonical: st, penalty: 0.98 };
   }
-  // 3. Clean prefix match for partial typing (>= 4 chars, e.g. "archit" -> "architect")
-  if (token.length >= 4) {
+
+  // 3. Tier-2 Instant Prefix Expansion for 2+ character partial words (e.g. "y2" -> "y2k", "bru" -> "brutalist")
+  if (token.length >= 2) {
     const prefixConcept = index.conceptKeys.find((k) => k.startsWith(token));
-    if (prefixConcept) return { canonical: prefixConcept, penalty: 0.94 };
-    const prefixVocab = index.vocabList.find((v) => v.startsWith(token));
-    if (prefixVocab) return { canonical: prefixVocab, penalty: 0.94 };
-  }
-
-  // 4. Damerau-Levenshtein typo correction (strict budget to prevent nonsense jumps)
-  if (token.length < 4) {
-    return { canonical: token, penalty: 1.0 };
-  }
-  const maxDist = token.length >= 6 ? 2 : 1;
-  let bestWord = '';
-  let bestDist = maxDist + 1;
-  let bestIsConcept = false;
-
-  // Prefer semantic concept keys on ties, then corpus vocabulary
-  for (const cand of index.vocabList) {
-    if (Math.abs(cand.length - token.length) > maxDist) continue;
-    // First-character guard for short 4-5 char words unless transposition of first 2 letters
-    if (
-      token.length <= 5 &&
-      cand[0] !== token[0] &&
-      !(cand[0] === token[1] && cand[1] === token[0])
-    ) {
-      continue;
+    if (prefixConcept) {
+      return {
+        canonical: prefixConcept,
+        correctedFrom: token.length <= 3 ? token : undefined,
+        penalty: token.length === 2 ? 0.93 : 0.95,
+      };
     }
-    const dist = damerauLevenshtein(token, cand, maxDist);
-    if (dist > maxDist) continue;
-    const isConcept = Boolean(SEMANTIC_EXPANSIONS[cand]);
-    if (
-      dist < bestDist ||
-      (dist === bestDist && isConcept && !bestIsConcept) ||
-      (dist === bestDist && isConcept === bestIsConcept && cand.length < bestWord.length)
-    ) {
-      bestDist = dist;
-      bestWord = cand;
-      bestIsConcept = isConcept;
+    const minDf = token.length === 2 ? 4 : token.length === 3 ? 2 : 1;
+    const prefixVocab = index.vocabList.find(
+      (v) => v.startsWith(token) && (index.docFreq.get(v) || 0) >= minDf
+    );
+    if (prefixVocab) {
+      return {
+        canonical: prefixVocab,
+        correctedFrom: token.length <= 3 ? token : undefined,
+        penalty: token.length === 2 ? 0.91 : 0.94,
+      };
     }
   }
 
-  if (bestWord) {
-    return {
-      canonical: bestWord,
-      correctedFrom: token,
-      penalty: bestDist === 1 ? 0.92 : 0.84,
-    };
+  // 4. Tier-3a Consonant Skeleton lookup for vowel-dropped words ("brtlst" -> "brutalist", "gld" -> "gold", "drk" -> "dark")
+  if (token.length >= 3) {
+    const sk = consonantSkeleton(token);
+    if (sk) {
+      const skHit = index.skeletonMap.get(sk);
+      if (skHit && skHit !== token) {
+        return { canonical: skHit, correctedFrom: token, penalty: 0.90 };
+      }
+    }
   }
+
+  // 5. Tier-3b Damerau-Levenshtein typo correction (supports 3+ char tokens cleanly)
+  if (token.length >= 3) {
+    const maxDist = token.length >= 9 ? 3 : token.length >= 6 ? 2 : 1;
+    let bestWord = '';
+    let bestDist = maxDist + 1;
+    let bestIsConcept = false;
+    let bestDf = -1;
+
+    const candidatePool = token.length === 3 ? index.conceptKeys : index.vocabList;
+
+    for (const cand of candidatePool) {
+      if (Math.abs(cand.length - token.length) > maxDist) continue;
+      // First-character guard for short 3-5 char words unless transposition of first 2 characters
+      if (
+        token.length <= 5 &&
+        cand[0] !== token[0] &&
+        !(cand[0] === token[1] && cand[1] === token[0])
+      ) {
+        continue;
+      }
+      const dist = damerauLevenshtein(token, cand, maxDist);
+      if (dist > maxDist) continue;
+      const isConcept = Boolean(SEMANTIC_EXPANSIONS[cand]);
+      const df = index.docFreq.get(cand) || 0;
+      if (
+        dist < bestDist ||
+        (dist === bestDist && isConcept && !bestIsConcept) ||
+        (dist === bestDist && isConcept === bestIsConcept && df > bestDf)
+      ) {
+        bestDist = dist;
+        bestWord = cand;
+        bestIsConcept = isConcept;
+        bestDf = df;
+      }
+    }
+
+    if (bestWord) {
+      return {
+        canonical: bestWord,
+        correctedFrom: token,
+        penalty: bestDist === 1 ? 0.92 : bestDist === 2 ? 0.84 : 0.78,
+      };
+    }
+  }
+
+  // 6. Tier-4 Substring & Character Bigram Dice similarity against high-signal concepts ("vapor" -> "vaporwave")
+  if (token.length >= 4) {
+    const subConcept = index.conceptKeys.find((k) => k.length >= token.length + 1 && k.includes(token));
+    if (subConcept) {
+      return { canonical: subConcept, correctedFrom: token, penalty: 0.86 };
+    }
+
+    let bestDice = 0;
+    let bestDiceConcept = '';
+    for (const cand of index.conceptKeys) {
+      if (cand[0] !== token[0] && token.length < 6) continue;
+      const dice = bigramDiceSimilarity(token, cand);
+      if (dice >= 0.64 && dice > bestDice) {
+        bestDice = dice;
+        bestDiceConcept = cand;
+      }
+    }
+    if (bestDiceConcept) {
+      return { canonical: bestDiceConcept, correctedFrom: token, penalty: 0.82 };
+    }
+  }
+
   return { canonical: token, penalty: 1.0 };
 }
 
@@ -948,11 +1181,12 @@ function scoreDocForConcept<T extends SearchableTemplate>(
       continue;
     }
 
-    // Prefix match inside high-signal tokens (for >= 4 char user typing like "photog" or "archit")
-    if (term === canonical && term.length >= 4) {
+    // Prefix match inside high-signal tokens (for >= 2 char user typing like "y2", "photog", or "archit")
+    if (term === canonical && term.length >= 2) {
       for (const [docTok, fw] of doc.tokenWeights.entries()) {
         if (docTok.length > term.length && docTok.startsWith(term)) {
-          const candidate = fw * 0.88 * typoPenalty;
+          const prefixWeight = term.length === 2 ? 0.84 : 0.88;
+          const candidate = fw * prefixWeight * typoPenalty;
           if (candidate > bestScore) {
             bestScore = candidate;
             bestLabel = docTok;
@@ -969,6 +1203,41 @@ function scoreDocForConcept<T extends SearchableTemplate>(
 // Harsh per-concept relevance gate: weak accidental overlap is strictly rejected
 const CONCEPT_MIN_SCORE = 0.50;
 
+function buildFallbackMatches<T extends SearchableTemplate>(
+  index: SearchIndex<T>,
+  rawQuery: string
+): { fallbackMatches: SearchMatch<T>[]; suggestedQueries: string[] } {
+  const clean = rawQuery.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const suggestions: string[] = [];
+
+  if (clean.length > 0) {
+    const firstChar = clean[0];
+    const mapped = SINGLE_CHAR_CONCEPTS[firstChar];
+    if (mapped && !suggestions.includes(mapped)) suggestions.push(mapped);
+    for (const ck of index.conceptKeys) {
+      if (suggestions.length >= 4) break;
+      if (ck[0] === firstChar && !suggestions.includes(ck)) {
+        suggestions.push(ck);
+      }
+    }
+  }
+  for (const dq of DEFAULT_SUGGESTED_QUERIES) {
+    if (suggestions.length >= 6) break;
+    if (!suggestions.includes(dq)) suggestions.push(dq);
+  }
+
+  const fallbackMatches: SearchMatch<T>[] = index.fallbackPool.map((item, idx) => ({
+    item,
+    score: Number((0.49 - idx * 0.01).toFixed(4)),
+    exactAll: false,
+    matchedConcepts: [],
+    missingConcepts: [],
+    reasons: [item.category, ...(item.styles || []).slice(0, 2)].filter(Boolean),
+  }));
+
+  return { fallbackMatches, suggestedQueries: suggestions };
+}
+
 export function runSmartSearch<T extends SearchableTemplate>(
   index: SearchIndex<T>,
   rawQuery: string
@@ -982,11 +1251,14 @@ export function runSmartSearch<T extends SearchableTemplate>(
       corrections: [],
       strictMatches: [],
       partialMatches: [],
+      fallbackMatches: [],
+      suggestedQueries: DEFAULT_SUGGESTED_QUERIES,
     };
   }
 
-  const normalizedTokens = normalizeQueryToTokens(trimmed);
+  const normalizedTokens = normalizeQueryToTokens(trimmed, index);
   if (normalizedTokens.length === 0) {
+    const fb = buildFallbackMatches(index, trimmed);
     return {
       rawQuery: trimmed,
       mode: 'empty',
@@ -994,6 +1266,8 @@ export function runSmartSearch<T extends SearchableTemplate>(
       corrections: [],
       strictMatches: [],
       partialMatches: [],
+      fallbackMatches: fb.fallbackMatches,
+      suggestedQueries: fb.suggestedQueries,
     };
   }
 
@@ -1125,6 +1399,8 @@ export function runSmartSearch<T extends SearchableTemplate>(
       corrections,
       strictMatches: prunedStrict,
       partialMatches: [],
+      fallbackMatches: [],
+      suggestedQueries: DEFAULT_SUGGESTED_QUERIES,
     };
   }
 
@@ -1160,9 +1436,12 @@ export function runSmartSearch<T extends SearchableTemplate>(
       corrections,
       strictMatches: [],
       partialMatches: balanced,
+      fallbackMatches: [],
+      suggestedQueries: terms.map((t) => t.canonical),
     };
   }
 
+  const fb = buildFallbackMatches(index, trimmed);
   return {
     rawQuery: trimmed,
     mode: 'empty',
@@ -1170,5 +1449,7 @@ export function runSmartSearch<T extends SearchableTemplate>(
     corrections,
     strictMatches: [],
     partialMatches: [],
+    fallbackMatches: fb.fallbackMatches,
+    suggestedQueries: fb.suggestedQueries,
   };
 }

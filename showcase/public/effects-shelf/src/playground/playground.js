@@ -380,6 +380,33 @@ export function initPlayground() {
       toast(on ? PG.m.name + " added to the kit" : PG.m.name + " removed from the kit");
     });
   }
+  var sendStudioBtn = document.getElementById("pgSendStudio");
+  if (sendStudioBtn) {
+    sendStudioBtn.addEventListener("click", function () {
+      if (!PG.m) return;
+      var pal = currentPal();
+      var bundle = exportContent(PG.m, pal, PG.tune, { customColor: PG.color !== PG.defColor });
+      var payload = {
+        id: PG.m.id,
+        name: PG.m.name,
+        category: PG.m.cat,
+        html: bundle.html || "",
+        css: (bundle.css || "") + (pal && pal.bg ? "" : ""),
+        js: bundle.js || ""
+      };
+      try {
+        localStorage.setItem("pb:pending-studio-component", JSON.stringify(payload));
+      } catch (e) {}
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({ type: "pb-add-to-studio", component: payload }, window.location.origin);
+          toast("Added " + PG.m.name + " to Visual Page Studio");
+          return;
+        } catch (e) {}
+      }
+      window.open("/labs/?mode=studio", "_blank", "noopener");
+    });
+  }
   initA11y();
   document.getElementById("pgReset").addEventListener("click", function () {
     PG.color = PG.defColor;

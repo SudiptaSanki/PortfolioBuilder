@@ -49,6 +49,15 @@
   a {
     text-decoration: none;
   }
+
+  input, textarea {
+    caret-color: #e7b86b;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(231, 184, 107, 0.72);
+    outline-offset: 2px;
+  }
 }
 
 ::selection {
@@ -56,9 +65,11 @@
   color: #f4f4f5;
 }
 
-:focus-visible {
-  outline: 2px solid #f4f4f5;
-  outline-offset: 2px;
+/* Composite inputs inside rounded search bars delegate focus styling to their wrapper */
+input[data-composite-input]:focus,
+input[data-composite-input]:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .tabular-nums {
@@ -227,8 +238,61 @@
   transform: rotate(45deg);
 }
 
+/* Moving Showcase Wall: pure GPU bidirectional drift across full row width */
+.pb-drift-row {
+  overflow: hidden;
+  width: 100%;
+}
+
+.pb-drift-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.pb-drift-track[data-dir="left"] {
+  animation: pb-drift-left var(--pb-drift-duration, 46s) ease-in-out infinite alternate;
+}
+
+.pb-drift-track[data-dir="right"] {
+  animation: pb-drift-right var(--pb-drift-duration, 52s) ease-in-out infinite alternate;
+}
+
+.pb-drift-row:hover .pb-drift-track,
+.pb-drift-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@keyframes pb-drift-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(-100% + 100vw), 0, 0);
+  }
+}
+
+@keyframes pb-drift-right {
+  0% {
+    transform: translate3d(calc(-100% + 100vw), 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 /* Reduced motion fallback */
 @media (prefers-reduced-motion: reduce) {
+  .pb-drift-row {
+    overflow-x: auto;
+  }
+
+  .pb-drift-track[data-dir="left"],
+  .pb-drift-track[data-dir="right"] {
+    animation: none !important;
+    transform: none !important;
+  }
+
   .pb-reveal {
     opacity: 1;
     transform: none;

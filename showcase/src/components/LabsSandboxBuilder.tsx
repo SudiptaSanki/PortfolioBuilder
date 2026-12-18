@@ -1,666 +1,778 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
+  ArrowDown,
+  ArrowUp,
+  Blocks,
   Check,
   Code2,
   Copy,
   Download,
+  ExternalLink,
+  Eye,
+  LayoutTemplate,
+  ListTree,
   Monitor,
-  Play,
+  Palette,
   Plus,
-  RotateCcw,
+  Search,
+  SlidersHorizontal,
   Smartphone,
   Tablet,
-  Terminal,
   Trash2,
+  X,
 } from 'lucide-react';
+import { fetchFullCatalog, getLoadedCatalog, getLoadedSearchIndex } from '@/lib/catalogLoader';
+import {
+  createSearchIndex,
+  runSmartSearch,
+  type SearchableTemplate,
+  type SearchIndex,
+} from '@/lib/smartSearch';
+import featuredTemplates from '@/data/featured-templates.json';
+import {
+  fetchAndExtractTemplateSections,
+  nextStudioSectionUid,
+  type ExtractableTemplateMeta,
+  type StudioSectionBlock,
+  type StudioSectionStyleOverrides,
+} from '@/lib/templateSectionExtractor';
+import {
+  compileDocumentBodyHtml,
+  compileDocumentStylesCss,
+  compileForFormat,
+  compileStandaloneHtml,
+  STUDIO_THEME_PRESETS,
+  type ExportFormatId,
+  type StudioPageDocument,
+  type StudioThemePalette,
+} from '@/lib/codeCompilers';
 
-interface BlockSnippet {
+export interface IncomingStudioComponent {
   id: string;
-  group: string;
   name: string;
+  category: string;
+  html: string;
+  css: string;
+  js: string;
+  nonce: number;
+}
+
+interface LabsSandboxBuilderProps {
+  initialTemplateId?: string | null;
+  incomingComponent?: IncomingStudioComponent | null;
+}
+
+interface ReadyBlockPreset {
+  id: string;
+  kind: StudioSectionBlock['kind'];
+  label: string;
   summary: string;
   html: string;
   css: string;
   js: string;
 }
 
-interface StarterBlueprint {
-  id: string;
-  name: string;
-  description: string;
-  html: string;
-  css: string;
-  js: string;
-}
-
-interface ColorPreset {
-  name: string;
-  bg: string;
-  surface: string;
-  text: string;
-  muted: string;
-  accent: string;
-}
-
-interface ConsoleEntry {
-  id: number;
-  level: 'log' | 'warn' | 'error' | 'info';
-  message: string;
-  time: string;
-}
-
-const COLOR_PRESETS: ColorPreset[] = [
-  { name: 'Obsidian Gold', bg: '#09090b', surface: '#121217', text: '#f4f4f5', muted: '#a1a1aa', accent: '#e7b86b' },
-  { name: 'Graphite Mint', bg: '#0b0e11', surface: '#13181f', text: '#f1f5f9', muted: '#94a3b8', accent: '#34d399' },
-  { name: 'Midnight Cobalt', bg: '#0a0d14', surface: '#121724', text: '#f8fafc', muted: '#94a3b8', accent: '#60a5fa' },
-  { name: 'Warm Newsprint', bg: '#f5f2eb', surface: '#eae4d7', text: '#161614', muted: '#57534e', accent: '#b45309' },
-  { name: 'Swiss Paper', bg: '#fafafa', surface: '#f0f0f2', text: '#111113', muted: '#52525b', accent: '#dc2626' },
-  { name: 'Deep Rose', bg: '#0d090c', surface: '#181116', text: '#faf5f8', muted: '#a89ba3', accent: '#fb7185' },
-];
-
-const STARTER_BLUEPRINTS: StarterBlueprint[] = [
+const READY_BLOCKS: ReadyBlockPreset[] = [
   {
-    id: 'minimal-dev',
-    name: 'Minimal Developer',
-    description: 'Clean navbar, split hero, bento metrics, and footer.',
-    html: `<nav class="sb-nav">
-  <span class="sb-brand">arjun.dev</span>
-  <div class="sb-links">
-    <a href="#work">Work</a>
-    <a href="#metrics">Metrics</a>
-    <a href="#contact" class="sb-cta">Book call</a>
-  </div>
-</nav>
-
-<section class="sb-hero">
-  <h1>Systems engineer building fast distributed databases and CLI tools.</h1>
-  <p>Ten years designing low-latency storage engines in Rust and Go, currently leading core query execution at Telemetry Labs.</p>
-  <div class="sb-actions">
-    <button type="button" class="sb-btn-primary" id="heroActionBtn">Explore case studies</button>
-    <a href="#contact" class="sb-btn-ghost">Read technical notes</a>
-  </div>
-</section>
-
-<section id="metrics" class="sb-bento">
-  <div class="sb-bento-card sb-wide">
-    <h3>Storage Engine v4</h3>
-    <p>Reduced p99 tail query latency from 42 ms to 4.8 ms across 180 TB clusters.</p>
-  </div>
-  <div class="sb-bento-card">
-    <strong data-counter="18">18</strong>
-    <span>Open-source crates</span>
-  </div>
-  <div class="sb-bento-card">
-    <strong data-counter="420">420</strong>
-    <span>Production clusters</span>
-  </div>
-</section>`,
-    css: `.sb-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 28px;
-  border-bottom: 1px solid var(--sb-line);
-}
-.sb-brand {
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: -0.02em;
-}
-.sb-links {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  font-size: 14px;
-}
-.sb-links a { color: var(--sb-muted); text-decoration: none; }
-.sb-links a:hover { color: var(--sb-text); }
-.sb-links a.sb-cta {
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--sb-accent);
-  color: #09090b;
-  font-weight: 600;
-}
-.sb-hero {
-  max-width: 780px;
-  padding: 64px 28px 40px;
-}
-.sb-hero h1 {
-  margin: 0;
-  font-size: clamp(32px, 5vw, 52px);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-}
-.sb-hero p {
-  margin: 18px 0 0;
-  font-size: 16px;
-  line-height: 1.65;
-  color: var(--sb-muted);
-  max-width: 58ch;
-}
-.sb-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 28px;
-}
-.sb-btn-primary {
-  border: 0;
-  border-radius: 8px;
-  padding: 11px 18px;
-  font-size: 14px;
-  font-weight: 600;
-  background: var(--sb-accent);
-  color: #09090b;
-  cursor: pointer;
-}
-.sb-btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--sb-line);
-  border-radius: 8px;
-  padding: 11px 18px;
-  font-size: 14px;
-  color: var(--sb-text);
-  text-decoration: none;
-}
-.sb-bento {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding: 20px 28px 56px;
-}
-.sb-bento-card {
-  background: var(--sb-surface);
-  border: 1px solid var(--sb-line);
-  border-radius: 14px;
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.sb-wide { grid-column: span 1; }
-.sb-bento-card h3 { margin: 0 0 8px; font-size: 17px; }
-.sb-bento-card p { margin: 0; font-size: 14px; color: var(--sb-muted); line-height: 1.55; }
-.sb-bento-card strong { font-size: 32px; font-family: monospace; color: var(--sb-accent); }
-.sb-bento-card span { margin-top: 4px; font-size: 13px; color: var(--sb-muted); }
-@media (max-width: 720px) {
-  .sb-bento { grid-template-columns: 1fr; }
-}`,
-    js: `const heroBtn = document.getElementById('heroActionBtn');
-if (heroBtn) {
-  heroBtn.addEventListener('click', () => {
-    console.log('Sandbox test: Hero action clicked cleanly.');
-    heroBtn.textContent = 'Viewing case studies';
-  });
-}`,
-  },
-  {
-    id: 'bento-studio',
-    name: 'Interactive Bento Studio',
-    description: 'Interactive project filter tabs, terminal log block, and FAQ accordion.',
-    html: `<section class="sb-studio-wrap">
-  <header class="sb-studio-head">
-    <h1>Interactive Product Studio</h1>
-    <p>Assemble filterable tabs, terminal logs, and accordions into your own static build.</p>
-  </header>
-</section>`,
-    css: `.sb-studio-wrap {
-  padding: 40px 28px 16px;
-}
-.sb-studio-head h1 {
-  margin: 0;
-  font-size: clamp(28px, 4vw, 44px);
-  letter-spacing: -0.03em;
-}
-.sb-studio-head p {
-  margin: 10px 0 0;
-  font-size: 15px;
-  color: var(--sb-muted);
-}`,
-    js: `console.log('Studio blueprint initialized');`,
-  },
-  {
-    id: 'blank',
-    name: 'Blank Canvas',
-    description: 'Start from an empty canvas and add only the blocks you want.',
-    html: `<main class="sb-blank">
-  <h1>Custom Component Build</h1>
-  <p>Add blocks from the left panel or write your own HTML, CSS, and JavaScript.</p>
-</main>`,
-    css: `.sb-blank {
-  padding: 48px 28px;
-}
-.sb-blank h1 { margin: 0 0 8px; font-size: 32px; }
-.sb-blank p { margin: 0; color: var(--sb-muted); font-size: 15px; }`,
-    js: `console.log('Blank canvas ready');`,
-  },
-];
-
-const COMPONENT_BLOCKS: BlockSnippet[] = [
-  {
-    id: 'cipher-text',
-    group: 'Text',
-    name: 'Cipher Text Reveal',
-    summary: 'Character decode headline that settles on mount or hover.',
-    html: `<section class="blk-cipher">
-  <h2 class="cipher-target" data-final="Crafted for speed and clarity.">Crafted for speed and clarity.</h2>
-  <button type="button" class="cipher-replay">Replay decode</button>
-</section>`,
-    css: `.blk-cipher { padding: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--sb-line); }
-.cipher-target { margin: 0; font-size: clamp(22px, 3vw, 32px); font-family: monospace; letter-spacing: -0.02em; }
-.cipher-replay { border: 1px solid var(--sb-line); background: var(--sb-surface); color: var(--sb-text); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
-.cipher-replay:hover { border-color: var(--sb-accent); }`,
-    js: `(function () {
-  const glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%';
-  document.querySelectorAll('.blk-cipher').forEach((sec) => {
-    const el = sec.querySelector('.cipher-target');
-    const btn = sec.querySelector('.cipher-replay');
-    if (!el) return;
-    const target = el.getAttribute('data-final') || el.textContent || '';
-    const runDecode = () => {
-      let step = 0;
-      const timer = setInterval(() => {
-        el.textContent = target.split('').map((ch, idx) => {
-          if (ch === ' ') return ' ';
-          return idx < step ? target[idx] : glyphs[Math.floor(Math.random() * glyphs.length)];
-        }).join('');
-        step += 1;
-        if (step > target.length) clearInterval(timer);
-      }, 28);
-    };
-    if (btn) btn.addEventListener('click', runDecode);
-  });
-})();`,
-  },
-  {
-    id: 'filter-grid',
-    group: 'Interface',
-    name: 'Filterable Project Grid',
-    summary: 'Category filter bar synced to a responsive project grid.',
-    html: `<section class="blk-filter">
-  <div class="blk-filter-tabs" role="tablist">
-    <button type="button" class="ftab active" data-cat="all">All work</button>
-    <button type="button" class="ftab" data-cat="systems">Systems</button>
-    <button type="button" class="ftab" data-cat="webgl">3D & Shader</button>
-  </div>
-  <div class="blk-filter-grid">
-    <article class="fcard" data-cat="systems"><h3>Kestrel DB</h3><p>Embedded key-value engine in Rust.</p></article>
-    <article class="fcard" data-cat="webgl"><h3>Horizon Atlas</h3><p>Terrain shader explorer in WebGL2.</p></article>
-    <article class="fcard" data-cat="systems"><h3>Trace CLI</h3><p>Zero-allocation network inspector.</p></article>
-  </div>
-</section>`,
-    css: `.blk-filter { padding: 28px; border-top: 1px solid var(--sb-line); }
-.blk-filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-.ftab { border: 1px solid var(--sb-line); background: var(--sb-surface); color: var(--sb-muted); border-radius: 8px; padding: 7px 13px; font-size: 13px; cursor: pointer; }
-.ftab.active { background: var(--sb-accent); color: #09090b; border-color: var(--sb-accent); font-weight: 600; }
-.blk-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-.fcard { background: var(--sb-surface); border: 1px solid var(--sb-line); border-radius: 12px; padding: 18px; }
-.fcard[hidden] { display: none; }
-.fcard h3 { margin: 0 0 6px; font-size: 16px; }
-.fcard p { margin: 0; font-size: 13.5px; color: var(--sb-muted); }`,
-    js: `document.querySelectorAll('.blk-filter').forEach((sec) => {
-  const tabs = sec.querySelectorAll('.ftab');
-  const cards = sec.querySelectorAll('.fcard');
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const cat = tab.getAttribute('data-cat');
-      tabs.forEach((t) => t.classList.toggle('active', t === tab));
-      cards.forEach((c) => {
-        c.hidden = cat !== 'all' && c.getAttribute('data-cat') !== cat;
-      });
-      console.log('Filtered work grid:', cat);
-    });
-  });
-});`,
-  },
-  {
-    id: 'spotlight-cards',
-    group: 'Backgrounds',
-    name: 'Pointer Spotlight Cards',
-    summary: 'Cards with smooth cursor-tracked radial highlight.',
-    html: `<section class="blk-spot">
-  <div class="spot-card"><h3>Low latency edge</h3><p>Routes traffic to nearest shard automatically.</p></div>
-  <div class="spot-card"><h3>Contrast verified</h3><p>All palette pairs checked against WCAG AA.</p></div>
-</section>`,
-    css: `.blk-spot { padding: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; border-top: 1px solid var(--sb-line); }
-.spot-card { position: relative; border-radius: 14px; padding: 22px; background: var(--sb-surface); border: 1px solid var(--sb-line); overflow: hidden; }
-.spot-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(231, 184, 107, 0.16), transparent 60%); opacity: 0; transition: opacity 0.2s; }
-.spot-card:hover::before { opacity: 1; }
-.spot-card h3 { margin: 0 0 6px; font-size: 16px; position: relative; }
-.spot-card p { margin: 0; font-size: 14px; color: var(--sb-muted); position: relative; }`,
-    js: `document.querySelectorAll('.spot-card').forEach((card) => {
-  card.addEventListener('pointermove', (e) => {
-    const r = card.getBoundingClientRect();
-    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
-  });
-});`,
-  },
-  {
-    id: 'timeline-spine',
-    group: 'Page Sections',
-    name: 'Experience Timeline',
-    summary: 'Clean vertical career timeline with year markers.',
-    html: `<section class="blk-timeline">
-  <div class="tl-item"><span class="tl-year">2026</span><div><h4>Principal Frontend Engineer</h4><p>Architected static-first showcase & component tooling.</p></div></div>
-  <div class="tl-item"><span class="tl-year">2023</span><div><h4>Staff UI Systems Developer</h4><p>Built accessible design token compilers and SVG editors.</p></div></div>
-</section>`,
-    css: `.blk-timeline { padding: 28px; display: grid; gap: 16px; border-top: 1px solid var(--sb-line); }
-.tl-item { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; padding-left: 14px; border-left: 2px solid var(--sb-accent); }
-.tl-year { font-family: monospace; font-size: 13px; color: var(--sb-accent); padding-top: 2px; }
-.tl-item h4 { margin: 0 0 4px; font-size: 16px; }
-.tl-item p { margin: 0; font-size: 14px; color: var(--sb-muted); }`,
-    js: ``,
-  },
-  {
-    id: 'faq-accordion',
-    group: 'Page Sections',
-    name: 'Clean Accordion FAQ',
-    summary: 'Accessible native details/summary disclosure group.',
-    html: `<section class="blk-faq">
-  <details open><summary>How is this exported?</summary><p>Every component compiles cleanly into standalone HTML, CSS, and React TSX.</p></details>
-  <details><summary>Does it require runtime frameworks?</summary><p>No. Standard DOM APIs keep bundle sizes near zero.</p></details>
-</section>`,
-    css: `.blk-faq { padding: 28px; display: grid; gap: 10px; border-top: 1px solid var(--sb-line); }
-.blk-faq details { background: var(--sb-surface); border: 1px solid var(--sb-line); border-radius: 10px; padding: 14px 16px; }
-.blk-faq summary { cursor: pointer; font-weight: 600; font-size: 14.5px; }
-.blk-faq details p { margin: 10px 0 0; font-size: 14px; color: var(--sb-muted); line-height: 1.55; }`,
-    js: ``,
-  },
-  {
-    id: 'audio-waveform',
-    group: 'Data & Media',
-    name: 'Waveform Audio Strip',
-    summary: 'Interactive Web Audio synth preview with live bar play/pause.',
-    html: `<section class="blk-audio">
-  <button type="button" class="audio-btn" id="sbWaveBtn">Play signal</button>
-  <div class="audio-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-  <span class="audio-meta">440 Hz tone preview</span>
-</section>`,
-    css: `.blk-audio { padding: 24px 28px; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--sb-line); flex-wrap: wrap; }
-.audio-btn { border: 0; background: var(--sb-accent); color: #09090b; border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.audio-bars { display: flex; align-items: flex-end; gap: 4px; height: 26px; }
-.audio-bars span { width: 4px; height: 8px; border-radius: 2px; background: var(--sb-accent); transition: height 0.2s; }
-.blk-audio.playing .audio-bars span { animation: waveBar 0.7s ease-in-out infinite alternate; }
-.blk-audio.playing .audio-bars span:nth-child(2n) { animation-delay: 0.2s; }
-.blk-audio.playing .audio-bars span:nth-child(3n) { animation-delay: 0.4s; }
-@keyframes waveBar { to { height: 24px; } }
-.audio-meta { font-family: monospace; font-size: 12.5px; color: var(--sb-muted); }`,
-    js: `(function () {
-  const sec = document.querySelector('.blk-audio');
-  const btn = document.getElementById('sbWaveBtn');
-  if (!sec || !btn) return;
-  let playing = false;
-  btn.addEventListener('click', () => {
-    playing = !playing;
-    sec.classList.toggle('playing', playing);
-    btn.textContent = playing ? 'Pause signal' : 'Play signal';
-    console.log('Waveform player state:', playing ? 'playing' : 'paused');
-  });
-})();`,
-  },
-  {
-    id: 'terminal-replay',
-    group: 'Interface',
-    name: 'Interactive CLI Terminal',
-    summary: 'Terminal window with copyable command output and live status.',
-    html: `<section class="blk-term">
-  <div class="term-bar"><span>mcp-setup.sh</span><button type="button" id="termRunBtn">Run check</button></div>
-  <pre class="term-out" id="termOut">$ node mcp/server.js --check\nReady: 6 MCP tools, 917 templates indexed.</pre>
-</section>`,
-    css: `.blk-term { padding: 28px; border-top: 1px solid var(--sb-line); }
-.term-bar { display: flex; justify-content: space-between; align-items: center; background: var(--sb-surface); border: 1px solid var(--sb-line); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 10px 14px; font-family: monospace; font-size: 12.5px; color: var(--sb-muted); }
-.term-bar button { border: 1px solid var(--sb-line); background: transparent; color: var(--sb-text); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
-.term-out { margin: 0; background: #050507; border: 1px solid var(--sb-line); border-radius: 0 0 10px 10px; padding: 16px; font-family: monospace; font-size: 13px; color: #e4e4e7; overflow-x: auto; }`,
-    js: `(function () {
-  const btn = document.getElementById('termRunBtn');
-  const out = document.getElementById('termOut');
-  if (!btn || !out) return;
-  btn.addEventListener('click', () => {
-    out.textContent += '\\n> Verified schema: 0 errors';
-    console.log('CLI terminal check executed');
-  });
-})();`,
-  },
-  {
-    id: 'footer-clean',
-    group: 'Page Sections',
-    name: 'Minimal Footer Bar',
-    summary: 'Compact baseline footer with links and MIT note.',
-    html: `<footer class="blk-footer">
-  <span>Built with Portfolio Builder Labs</span>
-  <div class="blk-footer-links"><a href="#top">Top</a><a href="mailto:hello@example.com">Contact</a></div>
-</footer>`,
-    css: `.blk-footer { padding: 22px 28px; border-top: 1px solid var(--sb-line); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--sb-muted); }
-.blk-footer-links { display: flex; gap: 16px; }
-.blk-footer-links a { color: var(--sb-text); text-decoration: none; }`,
-    js: ``,
-  },
-];
-
-function buildCompiledHtmlDocument(
-  html: string,
-  css: string,
-  js: string,
-  tokens: ColorPreset,
-  includeTelemetryBridge: boolean
-): string {
-  const telemetryScript = includeTelemetryBridge
-    ? `<script>
-(function(){
-  function send(level, args) {
-    try {
-      var msg = Array.prototype.slice.call(args).map(function(x){
-        if (typeof x === 'string') return x;
-        try { return JSON.stringify(x); } catch(e) { return String(x); }
-      }).join(' ');
-      window.parent.postMessage({ type: 'pb-sandbox-log', level: level, message: msg }, '*');
-    } catch(e) {}
-  }
-  var origLog = console.log, origWarn = console.warn, origErr = console.error;
-  console.log = function(){ send('log', arguments); origLog.apply(console, arguments); };
-  console.warn = function(){ send('warn', arguments); origWarn.apply(console, arguments); };
-  console.error = function(){ send('error', arguments); origErr.apply(console, arguments); };
-  window.addEventListener('error', function(e){
-    send('error', [e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')]);
-  });
-})();
-</script>`
-    : '';
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Portfolio Builder Lab Export</title>
-  <style>
-    :root {
-      --sb-bg: ${tokens.bg};
-      --sb-surface: ${tokens.surface};
-      --sb-text: ${tokens.text};
-      --sb-muted: ${tokens.muted};
-      --sb-accent: ${tokens.accent};
-      --sb-line: rgba(128, 128, 145, 0.22);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--sb-bg);
-      color: var(--sb-text);
-      line-height: 1.5;
-    }
-${css}
-  </style>
-</head>
-<body>
-${html}
-${telemetryScript}
-<script>
-try {
-${js}
-} catch (err) {
-  console.error(err && err.message ? err.message : String(err));
-}
-</script>
-</body>
-</html>`;
-}
-
-function buildReactExport(html: string, css: string, js: string, tokens: ColorPreset): string {
-  const fullCss = `:root {
-  --sb-bg: ${tokens.bg};
-  --sb-surface: ${tokens.surface};
-  --sb-text: ${tokens.text};
-  --sb-muted: ${tokens.muted};
-  --sb-accent: ${tokens.accent};
-  --sb-line: rgba(128, 128, 145, 0.22);
-}
-${css}`;
-
-  return `'use client';
-
-import { useEffect } from 'react';
-
-const LAB_STYLES = ${JSON.stringify(fullCss)};
-
-export default function BuiltPortfolioPage() {
-  useEffect(() => {
-${js
-  .split('\n')
-  .map((line) => `    ${line}`)
-  .join('\n')}
-  }, []);
-
-  return (
-    <div style={{ background: 'var(--sb-bg)', color: 'var(--sb-text)', minHeight: '100vh' }}>
-      <style dangerouslySetInnerHTML={{ __html: LAB_STYLES }} />
-      <div dangerouslySetInnerHTML={{ __html: ${JSON.stringify(html)} }} />
+    id: 'block-navbar',
+    kind: 'navbar',
+    label: 'Navigation Bar',
+    summary: 'Clean sticky top bar with brand name and section links',
+    html: `<nav class="pb-nav">
+  <div class="pb-nav-in">
+    <a href="#top" class="pb-brand">Studio Portfolio</a>
+    <div class="pb-nav-links">
+      <a href="#work">Work</a>
+      <a href="#capabilities">Capabilities</a>
+      <a href="#contact" class="pb-btn-primary pb-nav-cta">Start a project</a>
     </div>
+  </div>
+</nav>`,
+    css: `.pb-nav { border-bottom: 1px solid rgba(128,128,128,0.18); padding: 16px 24px; background: var(--pb-bg); }
+.pb-nav-in { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pb-brand { font-weight: 700; font-size: 16px; color: var(--pb-text); text-decoration: none; letter-spacing: -0.02em; }
+.pb-nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; }
+.pb-nav-links a { color: var(--pb-muted); text-decoration: none; transition: color 150ms ease; }
+.pb-nav-links a:hover { color: var(--pb-text); }
+.pb-nav-cta { padding: 8px 14px; border-radius: 8px; background: var(--pb-accent); color: #09090b !important; font-weight: 600; }`,
+    js: '',
+  },
+  {
+    id: 'block-hero',
+    kind: 'hero',
+    label: 'Editorial Hero',
+    summary: 'Headline, short bio, two clear action buttons, and accent tag',
+    html: `<header class="pb-hero">
+  <div class="pb-wrap">
+    <p class="pb-hero-role pb-accent">Independent Product Designer and Engineer</p>
+    <h1>Designing calm software and fast websites for growing teams.</h1>
+    <p class="pb-hero-lead">Click any headline, paragraph, or button right on this canvas to customize it with your own story, or import sections from any template in the sidebar.</p>
+    <div class="pb-hero-actions">
+      <a href="#work" class="pb-btn-primary">View selected projects</a>
+      <a href="#contact" class="pb-btn-ghost">Send inquiry</a>
+    </div>
+  </div>
+</header>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 72px 24px; }
+.pb-hero-role { font-size: 13px; font-weight: 600; margin: 0 0 14px; color: var(--pb-accent); }
+.pb-hero h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.06; letter-spacing: -0.03em; margin: 0 0 18px; max-width: 18ch; }
+.pb-hero-lead { font-size: 17px; line-height: 1.65; color: var(--pb-muted); max-width: 56ch; margin: 0 0 28px; }
+.pb-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.pb-btn-primary { display: inline-flex; align-items: center; padding: 11px 20px; border-radius: 9px; background: var(--pb-accent); color: #09090b; font-weight: 600; font-size: 14px; text-decoration: none; }
+.pb-btn-ghost { display: inline-flex; align-items: center; padding: 11px 20px; border-radius: 9px; border: 1px solid rgba(128,128,128,0.28); color: var(--pb-text); font-weight: 500; font-size: 14px; text-decoration: none; }`,
+    js: '',
+  },
+  {
+    id: 'block-work',
+    kind: 'work',
+    label: 'Project Showcase Grid',
+    summary: 'Three-column selected work grid with category labels',
+    html: `<section id="work" class="pb-work">
+  <div class="pb-wrap">
+    <div class="pb-sec-head">
+      <h2>Selected Projects</h2>
+      <p>Recent client launches, interactive products, and design systems.</p>
+    </div>
+    <div class="pb-grid-3">
+      <article class="pb-card">
+        <span class="pb-card-tag pb-accent">Design System</span>
+        <h3>Northstar Cloud Console</h3>
+        <p>Unified 42 dashboard workflows into one accessible component architecture with dark and light themes.</p>
+      </article>
+      <article class="pb-card">
+        <span class="pb-card-tag pb-accent">Web Application</span>
+        <h3>Fieldnotes Research Hub</h3>
+        <p>Built an instant-search publication platform serving 18,000 weekly researchers across desktop and mobile.</p>
+      </article>
+      <article class="pb-card">
+        <span class="pb-card-tag pb-accent">Interactive 3D</span>
+        <h3>Solstice Audio Studio</h3>
+        <p>Created a browser synthesizer and reactive showcase page running at steady 60fps with zero external dependencies.</p>
+      </article>
+    </div>
+  </div>
+</section>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 64px 24px; }
+.pb-sec-head h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
+.pb-sec-head p { margin: 0 0 28px; color: var(--pb-muted); font-size: 15px; }
+.pb-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.pb-card { border-radius: 14px; border: 1px solid rgba(128,128,128,0.22); background: var(--pb-surface); padding: 24px; }
+.pb-card-tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--pb-accent); margin-bottom: 10px; }
+.pb-card h3 { font-size: 18px; margin: 0 0 10px; }
+.pb-card p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--pb-muted); }`,
+    js: '',
+  },
+  {
+    id: 'block-capabilities',
+    kind: 'features',
+    label: 'Capabilities & Services',
+    summary: 'Two-column overview of core services and deliverable scope',
+    html: `<section id="capabilities" class="pb-cap">
+  <div class="pb-wrap">
+    <h2>Capabilities</h2>
+    <div class="pb-cap-grid">
+      <div class="pb-cap-item">
+        <h3>Interface Architecture</h3>
+        <p>Responsive web applications, design systems, and clear information hierarchy built with maintainable semantic markup.</p>
+      </div>
+      <div class="pb-cap-item">
+        <h3>Frontend Engineering</h3>
+        <p>Fast, accessible React, Next.js, Vue, and vanilla TypeScript builds audited for contrast and keyboard navigation.</p>
+      </div>
+      <div class="pb-cap-item">
+        <h3>Motion & Shaders</h3>
+        <p>Purposeful transitions, smooth scrolling choreography, and WebGL scenes that respect reduced-motion preferences.</p>
+      </div>
+      <div class="pb-cap-item">
+        <h3>Static Edge Hosting</h3>
+        <p>Zero-bloat deployment pipelines ready for Cloudflare Pages, Vercel, Netlify, or GitHub Pages.</p>
+      </div>
+    </div>
+  </div>
+</section>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 64px 24px; }
+.pb-cap h2 { font-size: 28px; margin: 0 0 24px; letter-spacing: -0.02em; }
+.pb-cap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.pb-cap-item { padding: 20px 0; border-top: 1px solid rgba(128,128,128,0.22); }
+.pb-cap-item h3 { margin: 0 0 8px; font-size: 16px; color: var(--pb-text); }
+.pb-cap-item p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--pb-muted); }`,
+    js: '',
+  },
+  {
+    id: 'block-timeline',
+    kind: 'about',
+    label: 'Experience Timeline',
+    summary: 'Structured chronological career history and roles',
+    html: `<section class="pb-timeline">
+  <div class="pb-wrap">
+    <h2>Experience</h2>
+    <div class="pb-tl-list">
+      <div class="pb-tl-row">
+        <span class="pb-tl-year pb-accent">2024 - Present</span>
+        <div>
+          <h3>Principal Frontend Architect</h3>
+          <p>Leading design systems and static site tooling across multi-region engineering teams.</p>
+        </div>
+      </div>
+      <div class="pb-tl-row">
+        <span class="pb-tl-year pb-accent">2021 - 2024</span>
+        <div>
+          <h3>Senior UI Engineer</h3>
+          <p>Delivered high-traffic SaaS product experiences, interactive sandboxes, and visual builders.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 64px 24px; }
+.pb-timeline h2 { font-size: 28px; margin: 0 0 24px; letter-spacing: -0.02em; }
+.pb-tl-list { display: flex; flex-direction: column; gap: 16px; }
+.pb-tl-row { display: grid; grid-template-columns: 160px 1fr; gap: 20px; padding: 18px; border-radius: 12px; border: 1px solid rgba(128,128,128,0.2); background: var(--pb-surface); }
+@media (max-width: 640px) { .pb-tl-row { grid-template-columns: 1fr; gap: 6px; } }
+.pb-tl-year { font-size: 13px; font-weight: 600; color: var(--pb-accent); }
+.pb-tl-row h3 { margin: 0 0 6px; font-size: 16px; }
+.pb-tl-row p { margin: 0; font-size: 14px; color: var(--pb-muted); }`,
+    js: '',
+  },
+  {
+    id: 'block-metrics',
+    kind: 'section',
+    label: 'Metrics Strip',
+    summary: 'Three clear numerical facts in a balanced horizontal strip',
+    html: `<section class="pb-metrics">
+  <div class="pb-wrap">
+    <div class="pb-metrics-grid">
+      <div class="pb-metric-cell">
+        <strong class="pb-accent">42</strong>
+        <span>Products shipped to production</span>
+      </div>
+      <div class="pb-metric-cell">
+        <strong class="pb-accent">99/100</strong>
+        <span>Lighthouse accessibility median</span>
+      </div>
+      <div class="pb-metric-cell">
+        <strong class="pb-accent">6 years</strong>
+        <span>Building open-source web software</span>
+      </div>
+    </div>
+  </div>
+</section>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 48px 24px; }
+.pb-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; border: 1px solid rgba(128,128,128,0.22); border-radius: 14px; padding: 24px; background: var(--pb-surface); }
+.pb-metric-cell strong { display: block; font-size: 28px; color: var(--pb-accent); letter-spacing: -0.02em; }
+.pb-metric-cell span { display: block; margin-top: 4px; font-size: 13px; color: var(--pb-muted); }`,
+    js: '',
+  },
+  {
+    id: 'block-testimonials',
+    kind: 'testimonials',
+    label: 'Client Testimonials',
+    summary: 'Two balanced client quotes with attributions',
+    html: `<section class="pb-quotes">
+  <div class="pb-wrap">
+    <h2>Collaborator Notes</h2>
+    <div class="pb-quote-grid">
+      <blockquote class="pb-quote-card">
+        <p>"Our engineering team shipped the redesigned product site in two weeks with zero accessibility regressions."</p>
+        <footer>Maya Lin, VP Product at Northstar</footer>
+      </blockquote>
+      <blockquote class="pb-quote-card">
+        <p>"Rare combination of visual taste and clean frontend architecture that held up under heavy growth."</p>
+        <footer>David Okafor, Founder at Fieldnotes</footer>
+      </blockquote>
+    </div>
+  </div>
+</section>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 64px 24px; }
+.pb-quotes h2 { font-size: 28px; margin: 0 0 24px; letter-spacing: -0.02em; }
+.pb-quote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.pb-quote-card { margin: 0; padding: 24px; border-radius: 14px; border: 1px solid rgba(128,128,128,0.22); background: var(--pb-surface); }
+.pb-quote-card p { margin: 0 0 14px; font-size: 15px; line-height: 1.65; }
+.pb-quote-card footer { font-size: 13px; color: var(--pb-muted); }`,
+    js: '',
+  },
+  {
+    id: 'block-contact-footer',
+    kind: 'footer',
+    label: 'Contact & Footer',
+    summary: 'Direct call to action with email link and copyright line',
+    html: `<footer id="contact" class="pb-footer">
+  <div class="pb-wrap">
+    <div class="pb-footer-card">
+      <div>
+        <h2>Ready to collaborate on your next launch?</h2>
+        <p>Available for advisory work, design systems, and flagship product builds.</p>
+      </div>
+      <a href="mailto:hello@example.com" class="pb-btn-primary">Email studio</a>
+    </div>
+    <div class="pb-footer-bottom">
+      <span>Built with Portfolio Builder Visual Studio</span>
+      <span>MIT License</span>
+    </div>
+  </div>
+</footer>`,
+    css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 56px 24px 36px; }
+.pb-footer-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 32px; border-radius: 16px; border: 1px solid rgba(128,128,128,0.24); background: var(--pb-surface); }
+.pb-footer-card h2 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+.pb-footer-card p { margin: 0; color: var(--pb-muted); font-size: 14px; }
+.pb-btn-primary { display: inline-flex; align-items: center; padding: 11px 20px; border-radius: 9px; background: var(--pb-accent); color: #09090b; font-weight: 600; font-size: 14px; text-decoration: none; }
+.pb-footer-bottom { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(128,128,128,0.16); font-size: 12px; color: var(--pb-muted); }`,
+    js: '',
+  },
+];
+
+const EXPORT_FORMATS: Array<{ id: ExportFormatId; shortLabel: string }> = [
+  { id: 'html', shortLabel: 'Standalone HTML' },
+  { id: 'split', shortLabel: 'Split HTML/CSS/JS' },
+  { id: 'tailwind', shortLabel: 'Tailwind CSS' },
+  { id: 'react-tsx', shortLabel: 'React TSX' },
+  { id: 'nextjs', shortLabel: 'Next.js' },
+  { id: 'vue', shortLabel: 'Vue 3 (.vue)' },
+  { id: 'svelte', shortLabel: 'Svelte (.svelte)' },
+];
+
+const BLOB_LIVE_CHANNEL = 'pb-visual-studio-live';
+
+function makeStarterBlocks(): StudioSectionBlock[] {
+  return [READY_BLOCKS[0], READY_BLOCKS[1], READY_BLOCKS[2], READY_BLOCKS[7]].map((preset) => ({
+    uid: nextStudioSectionUid('blk'),
+    sourceTemplateName: 'Ready Block',
+    kind: preset.kind,
+    label: preset.label,
+    html: preset.html,
+    css: preset.css,
+    js: preset.js,
+  }));
+}
+
+export default function LabsSandboxBuilder({
+  initialTemplateId = null,
+  incomingComponent = null,
+}: LabsSandboxBuilderProps) {
+  const [pageTitle, setPageTitle] = useState('Custom Portfolio Build');
+  const [palette, setPalette] = useState<StudioThemePalette>(STUDIO_THEME_PRESETS[0]);
+  const [blocks, setBlocks] = useState<StudioSectionBlock[]>(() =>
+    initialTemplateId ? [] : makeStarterBlocks()
   );
-}
-`;
-}
+  const [selectedUid, setSelectedUid] = useState<string | null>(null);
 
-export default function LabsSandboxBuilder() {
-  const initialBp = STARTER_BLUEPRINTS[0];
-  const [htmlCode, setHtmlCode] = useState(initialBp.html);
-  const [cssCode, setCssCode] = useState(initialBp.css);
-  const [jsCode, setJsCode] = useState(initialBp.js);
-  const [tokens, setTokens] = useState<ColorPreset>(COLOR_PRESETS[0]);
+  // Structural revision triggers srcDoc rebuild ONLY for layout/style/code edits (never during inline typing inside iframe)
+  const [canvasRev, setCanvasRev] = useState(1);
 
-  const [activeTab, setActiveTab] = useState<'html' | 'css' | 'js' | 'export'>('html');
-  const [exportFormat, setExportFormat] = useState<'standalone' | 'react' | 'split'>('standalone');
+  // Left sidebar tabs
+  const [leftTab, setLeftTab] = useState<'templates' | 'blocks' | 'outline'>('templates');
+  const [templateQuery, setTemplateQuery] = useState('');
+  const [catalog, setCatalog] = useState<SearchableTemplate[]>(
+    () => (getLoadedCatalog() || featuredTemplates) as SearchableTemplate[]
+  );
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+
+  // Template section extraction state
+  const [inspectingTemplate, setInspectingTemplate] = useState<ExtractableTemplateMeta | null>(null);
+  const [extractedSections, setExtractedSections] = useState<StudioSectionBlock[]>([]);
+  const [extractingLoading, setExtractingLoading] = useState(false);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
+
+  // Center & right UI states
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
-  const [autoRun, setAutoRun] = useState(true);
-  const [runNonce, setRunNonce] = useState(0);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [consoleLogs, setConsoleLogs] = useState<ConsoleEntry[]>([
-    { id: 1, level: 'info', message: 'Sandbox runner initialized.', time: 'ready' },
-  ]);
+  const [paletteMenuOpen, setPaletteMenuOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<'visual' | 'code'>('visual');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormatId>('html');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [dragOverCanvas, setDragOverCanvas] = useState(false);
+  const [dragBlockIndex, setDragBlockIndex] = useState<number | null>(null);
 
-  const nextLogIdRef = useRef(2);
+  // Inline selected DOM element info synced from canvas iframe
+  const [selectedTarget, setSelectedTarget] = useState<{
+    uid: string;
+    tagName: string;
+    text: string;
+    href: string;
+    src: string;
+    alt: string;
+  } | null>(null);
 
-  const appendLog = useCallback((level: ConsoleEntry['level'], message: string) => {
-    const now = new Date();
-    const time = now.toTimeString().slice(0, 8);
-    setConsoleLogs((prev) => [
-      ...prev.slice(-39),
-      { id: nextLogIdRef.current++, level, message, time },
-    ]);
+  const canvasIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const blobUrlRef = useRef<string | null>(null);
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const handledImportRef = useRef<string | null>(null);
+  const handledComponentNonceRef = useRef<number>(0);
+
+  // Ensure full 917-template catalog loads for section extraction
+  const ensureCatalogLoaded = useCallback(() => {
+    const cached = getLoadedCatalog();
+    if (cached) {
+      setCatalog(cached as SearchableTemplate[]);
+      return Promise.resolve(cached as SearchableTemplate[]);
+    }
+    setLoadingCatalog(true);
+    return fetchFullCatalog()
+      .then((items) => {
+        setCatalog(items as SearchableTemplate[]);
+        setLoadingCatalog(false);
+        return items as SearchableTemplate[];
+      })
+      .catch(() => {
+        setLoadingCatalog(false);
+        return catalog;
+      });
+  }, [catalog]);
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      ensureCatalogLoaded();
+    });
+  }, [ensureCatalogLoaded]);
+
+  // Setup BroadcastChannel so any open blob: tab syncs live
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(BLOB_LIVE_CHANNEL);
+    broadcastRef.current = ch;
+    return () => {
+      ch.close();
+      broadcastRef.current = null;
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+    };
   }, []);
 
+  // Build current StudioPageDocument
+  const currentDoc = useMemo<StudioPageDocument>(
+    () => ({
+      title: pageTitle,
+      palette,
+      blocks,
+    }),
+    [pageTitle, palette, blocks]
+  );
+
+  // Broadcast live document changes to any open blob: browser tab
+  useEffect(() => {
+    if (!broadcastRef.current) return;
+    broadcastRef.current.postMessage({
+      type: 'pb-blob-sync',
+      title: currentDoc.title,
+      stylesCss: compileDocumentStylesCss(currentDoc),
+      bodyHtml: compileDocumentBodyHtml(currentDoc),
+    });
+  }, [currentDoc]);
+
+  // Build canvas srcDoc ONLY when canvasRev updates (prevents resetting inline typing focus)
+  const canvasDocSnapshot = useMemo(() => {
+    return compileStandaloneHtml(currentDoc, { interactiveCanvas: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvasRev]);
+
+  const bumpCanvas = useCallback(() => {
+    setCanvasRev((r) => r + 1);
+  }, []);
+
+  // Search templates using Zero-Dead-End Search v2
+  const searchIndex = useMemo<SearchIndex<SearchableTemplate>>(() => {
+    const shared = getLoadedSearchIndex();
+    const loaded = getLoadedCatalog();
+    if (loaded && shared && catalog === loaded) {
+      return shared as SearchIndex<SearchableTemplate>;
+    }
+    return createSearchIndex(catalog);
+  }, [catalog]);
+
+  const templateSearchMatches = useMemo(() => {
+    const q = templateQuery.trim();
+    if (!q) return catalog.slice(0, 24);
+    const res = runSmartSearch(searchIndex, q);
+    if (res.strictMatches.length > 0) return res.strictMatches.slice(0, 30).map((m) => m.item);
+    if (res.partialMatches.length > 0) return res.partialMatches.slice(0, 24).map((m) => m.item);
+    return res.fallbackMatches.slice(0, 18).map((m) => m.item);
+  }, [catalog, searchIndex, templateQuery]);
+
+  // Extract sections from a chosen template
+  const inspectAndExtractTemplate = useCallback(
+    async (tpl: ExtractableTemplateMeta, autoImportFullPage = false) => {
+      setInspectingTemplate(tpl);
+      setExtractingLoading(true);
+      setExtractNotice(null);
+      try {
+        const bundle = await fetchAndExtractTemplateSections(tpl);
+        setExtractedSections(bundle.sections);
+        setExtractingLoading(false);
+
+        if (autoImportFullPage && bundle.sections.length > 0) {
+          setPageTitle(`${tpl.name} Remix`);
+          setBlocks(bundle.sections);
+          setSelectedUid(bundle.sections[0].uid);
+          setInspectorOpen(true);
+          setLeftTab('outline');
+          setExtractNotice(`Imported ${bundle.sections.length} sections from ${tpl.name}.`);
+          bumpCanvas();
+        }
+      } catch {
+        setExtractingLoading(false);
+        setExtractNotice(`Could not parse sections for ${tpl.name}.`);
+      }
+    },
+    [bumpCanvas]
+  );
+
+  // Handle ?import=<templateId> deep link from /templates/
+  useEffect(() => {
+    if (!initialTemplateId || handledImportRef.current === initialTemplateId) return;
+    handledImportRef.current = initialTemplateId;
+    ensureCatalogLoaded().then((items) => {
+      const target = items.find(
+        (t) => t.id === initialTemplateId || t.name.toLowerCase() === initialTemplateId.toLowerCase()
+      );
+      if (target) {
+        inspectAndExtractTemplate(target as ExtractableTemplateMeta, true);
+      } else {
+        setBlocks(makeStarterBlocks());
+        bumpCanvas();
+      }
+    });
+  }, [initialTemplateId, ensureCatalogLoaded, inspectAndExtractTemplate, bumpCanvas]);
+
+  // Handle Effects Shelf "+ Visual Studio" incoming component
+  useEffect(() => {
+    if (!incomingComponent || incomingComponent.nonce <= handledComponentNonceRef.current) return;
+    handledComponentNonceRef.current = incomingComponent.nonce;
+    const newBlock: StudioSectionBlock = {
+      uid: nextStudioSectionUid('comp'),
+      sourceTemplateId: incomingComponent.id,
+      sourceTemplateName: `Component (${incomingComponent.category})`,
+      kind: 'component',
+      label: incomingComponent.name,
+      html: `<section style="padding:48px 24px;display:flex;justify-content:center;align-items:center;">\n${incomingComponent.html}\n</section>`,
+      css: incomingComponent.css,
+      js: incomingComponent.js,
+    };
+    Promise.resolve().then(() => {
+      setBlocks((prev) => [...prev, newBlock]);
+      setSelectedUid(newBlock.uid);
+      setInspectorOpen(true);
+      setExtractNotice(`Added "${incomingComponent.name}" component onto canvas.`);
+      bumpCanvas();
+    });
+  }, [incomingComponent, bumpCanvas]);
+
+  // Listen to interactive canvas iframe postMessage events (click-to-select & inline text edit)
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
-      if (ev.data?.type === 'pb-sandbox-log') {
-        const lvl = ev.data.level === 'error' || ev.data.level === 'warn' ? ev.data.level : 'log';
-        appendLog(lvl, String(ev.data.message || ''));
+      const d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'pb-canvas-select' && typeof d.uid === 'string') {
+        setSelectedUid(d.uid);
+        setInspectorOpen(true);
+        setSelectedTarget({
+          uid: d.uid,
+          tagName: String(d.tagName || 'DIV'),
+          text: String(d.text || ''),
+          href: String(d.href || ''),
+          src: String(d.src || ''),
+          alt: String(d.alt || ''),
+        });
+      } else if (d.type === 'pb-canvas-inline-edit' && typeof d.uid === 'string' && typeof d.html === 'string') {
+        setBlocks((prev) =>
+          prev.map((b) => (b.uid === d.uid ? { ...b, html: d.html } : b))
+        );
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [appendLog]);
+  }, []);
 
-  const [compiledDoc, setCompiledDoc] = useState(() =>
-    buildCompiledHtmlDocument(initialBp.html, initialBp.css, initialBp.js, COLOR_PRESETS[0], true)
+  const selectedBlock = useMemo(
+    () => blocks.find((b) => b.uid === selectedUid) || null,
+    [blocks, selectedUid]
   );
 
-  const triggerRun = useCallback(() => {
-    setCompiledDoc(buildCompiledHtmlDocument(htmlCode, cssCode, jsCode, tokens, true));
-    setRunNonce((n) => n + 1);
-    appendLog('info', 'Preview rebuilt and script executed.');
-  }, [htmlCode, cssCode, jsCode, tokens, appendLog]);
-
-  useEffect(() => {
-    if (!autoRun) return;
-    const timer = setTimeout(() => {
-      setCompiledDoc(buildCompiledHtmlDocument(htmlCode, cssCode, jsCode, tokens, true));
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [autoRun, htmlCode, cssCode, jsCode, tokens]);
-
-  const loadBlueprint = (bp: StarterBlueprint) => {
-    setHtmlCode(bp.html);
-    setCssCode(bp.css);
-    setJsCode(bp.js);
-    setCompiledDoc(buildCompiledHtmlDocument(bp.html, bp.css, bp.js, tokens, true));
-    setRunNonce((n) => n + 1);
-    appendLog('info', `Loaded blueprint: ${bp.name}`);
-  };
-
-  const insertBlock = (block: BlockSnippet) => {
-    const nextHtml = `${htmlCode.trimEnd()}\n\n${block.html}`;
-    const nextCss = block.css ? `${cssCode.trimEnd()}\n\n${block.css}` : cssCode;
-    const nextJs = block.js ? `${jsCode.trimEnd()}\n\n${block.js}` : jsCode;
-    setHtmlCode(nextHtml);
-    setCssCode(nextCss);
-    setJsCode(nextJs);
-    setCompiledDoc(buildCompiledHtmlDocument(nextHtml, nextCss, nextJs, tokens, true));
-    setRunNonce((n) => n + 1);
-    appendLog('info', `Added block: ${block.name}`);
-  };
-
-  const fullStandaloneHtml = useMemo(
-    () => buildCompiledHtmlDocument(htmlCode, cssCode, jsCode, tokens, false),
-    [htmlCode, cssCode, jsCode, tokens]
-  );
-
-  const fullReactTsx = useMemo(
-    () => buildReactExport(htmlCode, cssCode, jsCode, tokens),
-    [htmlCode, cssCode, jsCode, tokens]
-  );
-
-  const splitFilesBundle = useMemo(
-    () =>
-      `/* ===== index.html ===== */\n${htmlCode}\n\n/* ===== styles.css ===== */\n:root {\n  --sb-bg: ${tokens.bg};\n  --sb-surface: ${tokens.surface};\n  --sb-text: ${tokens.text};\n  --sb-muted: ${tokens.muted};\n  --sb-accent: ${tokens.accent};\n}\n${cssCode}\n\n/* ===== script.js ===== */\n${jsCode}`,
-    [htmlCode, cssCode, jsCode, tokens]
-  );
-
-  const activeExportText =
-    exportFormat === 'react'
-      ? fullReactTsx
-      : exportFormat === 'split'
-        ? splitFilesBundle
-        : fullStandaloneHtml;
-
-  const copySource = async (text: string, id: string) => {
+  const selectBlock = (uid: string) => {
+    setSelectedUid(uid);
+    setInspectorOpen(true);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1800);
+      canvasIframeRef.current?.contentWindow?.postMessage(
+        { type: 'pb-canvas-highlight', uid },
+        '*'
+      );
     } catch {
-      appendLog('warn', 'Clipboard write blocked; select and copy from the Export tab.');
+      // Ignore cross-frame timing errors
     }
   };
 
-  const downloadHtml = () => {
-    const filename = exportFormat === 'react' ? 'BuiltPortfolioPage.tsx' : 'portfolio-build.html';
-    const content = exportFormat === 'react' ? fullReactTsx : fullStandaloneHtml;
+  const addSectionToCanvas = (source: StudioSectionBlock | ReadyBlockPreset, insertIndex?: number) => {
+    const block: StudioSectionBlock = {
+      uid: nextStudioSectionUid('blk'),
+      sourceTemplateId:
+        'sourceTemplateId' in source
+          ? source.sourceTemplateId
+          : 'id' in source
+            ? source.id
+            : undefined,
+      sourceTemplateName:
+        'sourceTemplateName' in source && source.sourceTemplateName
+          ? source.sourceTemplateName
+          : 'Ready Block',
+      kind: source.kind,
+      label: source.label,
+      html: source.html,
+      css: source.css,
+      js: source.js,
+      externalStylesheets: 'externalStylesheets' in source ? source.externalStylesheets : undefined,
+      overrides: 'overrides' in source && source.overrides ? { ...source.overrides } : undefined,
+    };
+
+    setBlocks((prev) => {
+      const next = [...prev];
+      if (typeof insertIndex === 'number' && insertIndex >= 0 && insertIndex <= next.length) {
+        next.splice(insertIndex, 0, block);
+      } else {
+        next.push(block);
+      }
+      return next;
+    });
+    setSelectedUid(block.uid);
+    setInspectorOpen(true);
+    bumpCanvas();
+  };
+
+  const addAllExtractedSections = () => {
+    if (extractedSections.length === 0) return;
+    const fresh = extractedSections.map((sec) => ({
+      ...sec,
+      uid: nextStudioSectionUid('tpl'),
+    }));
+    setBlocks((prev) => [...prev, ...fresh]);
+    setSelectedUid(fresh[0].uid);
+    setInspectorOpen(true);
+    setExtractNotice(`Added ${fresh.length} sections from ${inspectingTemplate?.name || 'template'}.`);
+    bumpCanvas();
+  };
+
+  const moveBlock = (index: number, delta: number) => {
+    const targetIdx = index + delta;
+    setBlocks((prev) => {
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+    bumpCanvas();
+  };
+
+  const duplicateBlock = (index: number) => {
+    setBlocks((prev) => {
+      const item = prev[index];
+      if (!item) return prev;
+      const copy: StudioSectionBlock = {
+        ...item,
+        uid: nextStudioSectionUid('dup'),
+        label: `${item.label} (Copy)`,
+        overrides: item.overrides ? { ...item.overrides } : undefined,
+      };
+      const next = [...prev];
+      next.splice(index + 1, 0, copy);
+      return next;
+    });
+    bumpCanvas();
+  };
+
+  const removeBlock = (uid: string) => {
+    setBlocks((prev) => prev.filter((b) => b.uid !== uid));
+    if (selectedUid === uid) {
+      setSelectedUid(null);
+      setInspectorOpen(false);
+    }
+    bumpCanvas();
+  };
+
+  const updateSelectedOverrides = (patch: Partial<StudioSectionStyleOverrides>) => {
+    if (!selectedBlock) return;
+    setBlocks((prev) =>
+      prev.map((b) =>
+        b.uid === selectedBlock.uid
+          ? { ...b, overrides: { ...(b.overrides || {}), ...patch } }
+          : b
+      )
+    );
+    bumpCanvas();
+  };
+
+  const resetSelectedOverrides = () => {
+    if (!selectedBlock) return;
+    setBlocks((prev) =>
+      prev.map((b) => (b.uid === selectedBlock.uid ? { ...b, overrides: undefined } : b))
+    );
+    bumpCanvas();
+  };
+
+  const updateSelectedCodeField = (field: 'html' | 'css' | 'js' | 'label', value: string) => {
+    if (!selectedBlock) return;
+    setBlocks((prev) =>
+      prev.map((b) => (b.uid === selectedBlock.uid ? { ...b, [field]: value } : b))
+    );
+    bumpCanvas();
+  };
+
+  const patchTargetElement = (patch: { text?: string; href?: string; src?: string; alt?: string }) => {
+    if (!selectedTarget) return;
+    const next = { ...selectedTarget, ...patch };
+    setSelectedTarget(next);
+    try {
+      canvasIframeRef.current?.contentWindow?.postMessage(
+        { type: 'pb-canvas-patch-target', ...next },
+        '*'
+      );
+    } catch {
+      // Ignore cross-frame error
+    }
+  };
+
+  // Launch full assembled site inside a clean standalone blob: browser tab
+  const openLiveBlobTab = () => {
+    const htmlDoc = compileStandaloneHtml(currentDoc, {
+      liveBlobChannel: BLOB_LIVE_CHANNEL,
+      interactiveCanvas: false,
+    });
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+    }
+    const url = URL.createObjectURL(blob);
+    blobUrlRef.current = url;
+    window.open(url, '_blank');
+  };
+
+  const activeExportBundle = useMemo(
+    () => compileForFormat(currentDoc, exportFormat),
+    [currentDoc, exportFormat]
+  );
+
+  const copyExportCode = async () => {
+    try {
+      const fullCopy = activeExportBundle.secondaryFiles
+        ? `// === ${activeExportBundle.filename} ===\n${activeExportBundle.code}\n\n` +
+          activeExportBundle.secondaryFiles
+            .map((sf) => `// === ${sf.filename} ===\n${sf.code}`)
+            .join('\n\n')
+        : activeExportBundle.code;
+      await navigator.clipboard.writeText(fullCopy);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const downloadExportFile = (filename: string, content: string) => {
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -668,388 +780,1051 @@ export default function LabsSandboxBuilder() {
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      a.remove();
-    }, 300);
-    appendLog('info', `Downloaded ${filename}`);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const previewWidth =
+  const frameWidth =
     viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
 
   return (
-    <div className="mx-auto max-w-[1460px] px-4 py-6 sm:px-6">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        {/* Left Palette & Block Assembly Column */}
-        <aside className="flex flex-col gap-5 rounded-xl border border-[#1f1f27] bg-[#101014] p-4">
-          {/* Blueprints */}
-          <div>
-            <h2 className="text-sm font-semibold text-[#f4f4f5]">Starter blueprints</h2>
-            <p className="mt-1 text-xs text-[#a1a1aa]">Load a base structure or start empty.</p>
-            <div className="mt-3 space-y-2">
-              {STARTER_BLUEPRINTS.map((bp) => (
-                <button
-                  key={bp.id}
-                  type="button"
-                  onClick={() => loadBlueprint(bp)}
-                  className="w-full cursor-pointer rounded-lg border border-[#22222c] bg-[#15151b] p-3 text-left transition-colors hover:border-[#3f3f4e] hover:bg-[#1a1a22]"
-                >
-                  <div className="text-sm font-medium text-[#f4f4f5]">{bp.name}</div>
-                  <div className="mt-0.5 text-xs text-[#a1a1aa]">{bp.description}</div>
-                </button>
-              ))}
-            </div>
+    <div className="flex min-h-[calc(100vh-114px)] flex-col bg-[#09090b] text-[#f4f4f5]">
+      {/* Studio Action Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0d0d11] px-4 py-2.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <input
+            type="text"
+            value={pageTitle}
+            onChange={(e) => setPageTitle(e.target.value)}
+            aria-label="Project title"
+            className="w-44 truncate rounded-md border border-white/[0.08] bg-[#131319] px-2.5 py-1 text-xs font-medium text-[#f4f4f5] focus:border-[#e7b86b]/70 focus:outline-none sm:w-56"
+          />
+          <span className="hidden font-mono text-xs text-[#71717a] sm:inline">
+            {blocks.length} {blocks.length === 1 ? 'section' : 'sections'}
+          </span>
+        </div>
+
+        {/* Center Viewport Toggle + Theme Popover */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="hidden items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#121217] p-0.5 md:flex"
+            role="group"
+            aria-label="Canvas viewport size"
+          >
+            <button
+              type="button"
+              onClick={() => setViewport('desktop')}
+              title="Desktop preview"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs ${
+                viewport === 'desktop'
+                  ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewport('tablet')}
+              title="Tablet preview"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs ${
+                viewport === 'tablet'
+                  ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Tablet className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewport('mobile')}
+              title="Mobile preview"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs ${
+                viewport === 'mobile'
+                  ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+            </button>
           </div>
 
-          {/* Theme Tokens */}
-          <div className="border-t border-[#1f1f27] pt-4">
-            <h2 className="text-sm font-semibold text-[#f4f4f5]">Color tokens</h2>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              {COLOR_PRESETS.map((preset) => {
-                const active = preset.bg === tokens.bg && preset.accent === tokens.accent;
-                return (
+          {/* Progressive Theme Popover (hidden until clicked) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setPaletteMenuOpen((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#131318] px-3 py-1.5 text-xs font-medium text-[#e4e4e7] hover:border-white/25"
+            >
+              <span
+                className="h-3 w-3 rounded-full border border-white/20"
+                style={{ backgroundColor: palette.accent }}
+                aria-hidden="true"
+              />
+              <Palette className="h-3.5 w-3.5 text-[#a1a1aa]" />
+              <span>Theme</span>
+            </button>
+
+            {paletteMenuOpen && (
+              <div className="absolute right-0 top-10 z-50 w-72 rounded-xl border border-white/[0.12] bg-[#101015] p-3.5 shadow-2xl">
+                <div className="mb-2.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#f4f4f5]">Color Theme</span>
                   <button
-                    key={preset.name}
                     type="button"
-                    onClick={() => setTokens(preset)}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors ${
-                      active
-                        ? 'border-[#e7b86b] bg-[#1b1b22] text-[#f4f4f5]'
-                        : 'border-[#22222c] bg-[#141419] text-[#d4d4d8] hover:border-[#3b3b48]'
-                    }`}
+                    onClick={() => setPaletteMenuOpen(false)}
+                    aria-label="Close theme picker"
+                    className="cursor-pointer text-[#71717a] hover:text-white"
                   >
-                    <span className="flex h-4 w-4 shrink-0 overflow-hidden rounded border border-white/15">
-                      <span className="h-full w-1/2" style={{ backgroundColor: preset.bg }} />
-                      <span className="h-full w-1/2" style={{ backgroundColor: preset.accent }} />
-                    </span>
-                    <span className="truncate">{preset.name}</span>
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                );
-              })}
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <label className="block rounded-lg border border-[#22222c] bg-[#141419] p-2 text-xs">
-                <span className="block text-[#a1a1aa]">Bg</span>
-                <input
-                  type="color"
-                  value={tokens.bg}
-                  onChange={(e) => setTokens((prev) => ({ ...prev, name: 'Custom', bg: e.target.value }))}
-                  className="mt-1 h-6 w-full cursor-pointer rounded border-0 bg-transparent p-0"
-                />
-              </label>
-              <label className="block rounded-lg border border-[#22222c] bg-[#141419] p-2 text-xs">
-                <span className="block text-[#a1a1aa]">Surface</span>
-                <input
-                  type="color"
-                  value={tokens.surface}
-                  onChange={(e) =>
-                    setTokens((prev) => ({ ...prev, name: 'Custom', surface: e.target.value }))
-                  }
-                  className="mt-1 h-6 w-full cursor-pointer rounded border-0 bg-transparent p-0"
-                />
-              </label>
-              <label className="block rounded-lg border border-[#22222c] bg-[#141419] p-2 text-xs">
-                <span className="block text-[#a1a1aa]">Accent</span>
-                <input
-                  type="color"
-                  value={tokens.accent}
-                  onChange={(e) =>
-                    setTokens((prev) => ({ ...prev, name: 'Custom', accent: e.target.value }))
-                  }
-                  className="mt-1 h-6 w-full cursor-pointer rounded border-0 bg-transparent p-0"
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* Add Component Blocks */}
-          <div className="border-t border-[#1f1f27] pt-4">
-            <h2 className="text-sm font-semibold text-[#f4f4f5]">Insert component blocks</h2>
-            <p className="mt-1 text-xs text-[#a1a1aa]">Click + Add to append HTML, CSS, and JS.</p>
-            <div className="mt-3 max-h-[340px] space-y-2 overflow-y-auto pr-1">
-              {COMPONENT_BLOCKS.map((blk) => (
-                <div
-                  key={blk.id}
-                  className="rounded-lg border border-[#22222c] bg-[#14141a] p-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-mono text-[#e7b86b]">{blk.group}</div>
-                      <div className="mt-0.5 text-sm font-medium text-[#f4f4f5]">{blk.name}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => insertBlock(blk)}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#2f2f3d] bg-[#1c1c25] px-2.5 py-1 text-xs font-medium text-[#f4f4f5] hover:border-[#e7b86b]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add</span>
-                    </button>
-                  </div>
-                  <p className="mt-1 text-xs text-[#a1a1aa]">{blk.summary}</p>
                 </div>
-              ))}
-            </div>
-          </div>
-        </aside>
-
-        {/* Main Code + Live Preview + Test Runner Area */}
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#1f1f27] bg-[#0d0d11]">
-          {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f1f27] bg-[#121217] px-4 py-3">
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Editor tabs">
-              {(
-                [
-                  { id: 'html', label: 'HTML' },
-                  { id: 'css', label: 'CSS' },
-                  { id: 'js', label: 'JavaScript' },
-                  { id: 'export', label: 'Full Export Code' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-[#f4f4f5] text-[#09090b]'
-                      : 'text-[#a1a1aa] hover:bg-[#1a1a22] hover:text-[#f4f4f5]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#272733] bg-[#16161d] px-2.5 py-1.5 text-xs text-[#d4d4d8]">
-                <input
-                  type="checkbox"
-                  checked={autoRun}
-                  onChange={(e) => setAutoRun(e.target.checked)}
-                  className="accent-[#e7b86b]"
-                />
-                <span>Auto-run</span>
-              </label>
-
-              <button
-                type="button"
-                onClick={triggerRun}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#e7b86b] px-3 py-1.5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-[#f0c77e]"
-              >
-                <Play className="h-3.5 w-3.5" />
-                <span>Run build</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => copySource(fullStandaloneHtml, 'header-html')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#272733] bg-[#16161d] px-3 py-1.5 text-xs font-medium text-[#f4f4f5] hover:border-[#444455]"
-              >
-                {copiedId === 'header-html' ? (
-                  <Check className="h-3.5 w-3.5 text-[#34d399]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                <span>{copiedId === 'header-html' ? 'Copied HTML' : 'Copy full HTML'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={downloadHtml}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#272733] bg-[#16161d] px-3 py-1.5 text-xs font-medium text-[#f4f4f5] hover:border-[#444455]"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Split Editor + Preview */}
-          <div className="grid grid-cols-1 xl:grid-cols-2">
-            {/* Code / Export Pane */}
-            <div className="flex h-[540px] flex-col border-b border-[#1f1f27] bg-[#0a0a0d] xl:border-b-0 xl:border-r">
-              {activeTab === 'export' ? (
-                <div className="flex h-full flex-col p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-                    <div className="flex items-center gap-1.5">
-                      {(
-                        [
-                          { id: 'standalone', label: 'Standalone index.html' },
-                          { id: 'react', label: 'React / Next.js TSX' },
-                          { id: 'split', label: 'Split HTML / CSS / JS' },
-                        ] as const
-                      ).map((fmt) => (
-                        <button
-                          key={fmt.id}
-                          type="button"
-                          onClick={() => setExportFormat(fmt.id)}
-                          className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium ${
-                            exportFormat === fmt.id
-                              ? 'bg-[#e7b86b] text-[#09090b]'
-                              : 'border border-[#272733] bg-[#141419] text-[#d4d4d8]'
-                          }`}
-                        >
-                          {fmt.label}
-                        </button>
-                      ))}
-                    </div>
-
+                <div className="grid grid-cols-2 gap-1.5">
+                  {STUDIO_THEME_PRESETS.map((preset) => (
                     <button
+                      key={preset.id}
                       type="button"
-                      onClick={() => copySource(activeExportText, 'export-tab')}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#2c2c38] bg-[#16161d] px-3 py-1 text-xs font-medium text-[#f4f4f5]"
-                    >
-                      {copiedId === 'export-tab' ? (
-                        <Check className="h-3.5 w-3.5 text-[#34d399]" />
-                      ) : (
-                        <Code2 className="h-3.5 w-3.5" />
-                      )}
-                      <span>{copiedId === 'export-tab' ? 'Copied' : 'Copy source'}</span>
-                    </button>
-                  </div>
-
-                  <pre className="flex-1 overflow-auto rounded-lg border border-[#1f1f27] bg-[#070709] p-4 font-mono text-[13px] leading-relaxed text-[#e4e4e7]">
-                    <code>{activeExportText}</code>
-                  </pre>
-                </div>
-              ) : (
-                <div className="flex h-full flex-col">
-                  <div className="flex items-center justify-between border-b border-[#1b1b22] px-4 py-2 text-xs text-[#a1a1aa]">
-                    <span>
-                      Editing {activeTab.toUpperCase()} ({(activeTab === 'html' ? htmlCode : activeTab === 'css' ? cssCode : jsCode).split('\n').length} lines)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => loadBlueprint(initialBp)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-[#a1a1aa] hover:text-[#f4f4f5]"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>Reset</span>
-                    </button>
-                  </div>
-                  <textarea
-                    value={activeTab === 'html' ? htmlCode : activeTab === 'css' ? cssCode : jsCode}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (activeTab === 'html') setHtmlCode(val);
-                      else if (activeTab === 'css') setCssCode(val);
-                      else setJsCode(val);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Tab') {
-                        e.preventDefault();
-                        const target = e.currentTarget;
-                        const start = target.selectionStart;
-                        const end = target.selectionEnd;
-                        const updated = `${target.value.slice(0, start)}  ${target.value.slice(end)}`;
-                        if (activeTab === 'html') setHtmlCode(updated);
-                        else if (activeTab === 'css') setCssCode(updated);
-                        else setJsCode(updated);
-                        requestAnimationFrame(() => {
-                          target.selectionStart = target.selectionEnd = start + 2;
-                        });
-                      }
-                    }}
-                    spellCheck={false}
-                    aria-label={`${activeTab.toUpperCase()} editor`}
-                    className="h-full w-full flex-1 resize-none bg-[#070709] p-4 font-mono text-[13px] leading-relaxed text-[#f4f4f5] outline-none"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Live Preview & Viewport Pane */}
-            <div className="flex h-[540px] flex-col bg-[#060608]">
-              <div className="flex items-center justify-between border-b border-[#1b1b22] bg-[#0e0e13] px-4 py-2">
-                <span className="text-xs font-medium text-[#d4d4d8]">Live Sandbox Preview</span>
-                <div className="flex items-center gap-1" role="group" aria-label="Sandbox viewport width">
-                  {(
-                    [
-                      { id: 'desktop', label: 'Desktop', Icon: Monitor },
-                      { id: 'tablet', label: 'Tablet', Icon: Tablet },
-                      { id: 'mobile', label: 'Mobile', Icon: Smartphone },
-                    ] as const
-                  ).map(({ id, label, Icon }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setViewport(id)}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs ${
-                        viewport === id
-                          ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
-                          : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+                      onClick={() => {
+                        setPalette(preset);
+                        bumpCanvas();
+                      }}
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors ${
+                        palette.id === preset.id
+                          ? 'border-[#e7b86b] bg-[#191713] text-white'
+                          : 'border-white/[0.08] bg-[#14141a] text-[#d4d4d8] hover:border-white/20'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">{label}</span>
+                      <span
+                        className="h-3.5 w-3.5 shrink-0 rounded border border-white/20"
+                        style={{ backgroundColor: preset.accent }}
+                      />
+                      <span className="truncate">{preset.name}</span>
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="flex flex-1 items-stretch justify-center overflow-auto p-3">
-                <div
-                  className="h-full overflow-hidden rounded-lg border border-[#24242e] bg-[#09090b] transition-[width] duration-200"
-                  style={{ width: previewWidth, maxWidth: '100%' }}
-                >
-                  <iframe
-                    key={runNonce}
-                    srcDoc={compiledDoc}
-                    title="Sandbox live build preview"
-                    sandbox="allow-scripts"
-                    className="h-full w-full border-0"
-                  />
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.08] pt-3 text-[11px] text-[#a1a1aa]">
+                  <label className="flex flex-col gap-1">
+                    <span>Background</span>
+                    <input
+                      type="color"
+                      value={palette.bg}
+                      onChange={(e) => {
+                        setPalette((p) => ({ ...p, id: 'custom', bg: e.target.value }));
+                        bumpCanvas();
+                      }}
+                      className="h-7 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span>Text</span>
+                    <input
+                      type="color"
+                      value={palette.text}
+                      onChange={(e) => {
+                        setPalette((p) => ({ ...p, id: 'custom', text: e.target.value }));
+                        bumpCanvas();
+                      }}
+                      className="h-7 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span>Accent</span>
+                    <input
+                      type="color"
+                      value={palette.accent}
+                      onChange={(e) => {
+                        setPalette((p) => ({ ...p, id: 'custom', accent: e.target.value }));
+                        bumpCanvas();
+                      }}
+                      className="h-7 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                    />
+                  </label>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Runtime Test & Console Output Bar */}
-          <div className="border-t border-[#1f1f27] bg-[#0b0b0f] px-4 py-3">
-            <div className="flex items-center justify-between gap-2 pb-2">
-              <div className="flex items-center gap-2 text-xs font-medium text-[#d4d4d8]">
-                <Terminal className="h-3.5 w-3.5 text-[#e7b86b]" />
-                <span>Console & Runtime Output ({consoleLogs.length})</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (!selectedUid && blocks[0]) setSelectedUid(blocks[0].uid);
+              setInspectorTab('code');
+              setInspectorOpen((v) => !v || inspectorTab !== 'code');
+            }}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              inspectorOpen && inspectorTab === 'code'
+                ? 'border-[#e7b86b]/60 bg-[#1a1711] text-[#f3cb84]'
+                : 'border-white/[0.1] bg-[#131318] text-[#e4e4e7] hover:border-white/25'
+            }`}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            <span>Edit code</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openLiveBlobTab}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e7b86b]/50 bg-[#19150f] px-3 py-1.5 text-xs font-semibold text-[#f3cb84] transition-colors hover:border-[#e7b86b] hover:text-white"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>Open live blob: tab</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setExportOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-3.5 py-1.5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export code</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main 3-Pane Progressive Studio */}
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
+        {/* Pane 1: Left Library & Section Outline */}
+        <aside
+          aria-label="Template and block library"
+          className="flex flex-col border-b border-white/[0.08] bg-[#0b0b0f] lg:col-span-3 lg:border-b-0 lg:border-r"
+        >
+          {/* Left Mode Tabs */}
+          <div className="grid grid-cols-3 border-b border-white/[0.08] bg-[#0e0e13] p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setLeftTab('templates')}
+              className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-2 font-medium ${
+                leftTab === 'templates'
+                  ? 'bg-[#1a1a22] text-[#f4f4f5]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <LayoutTemplate className="h-3.5 w-3.5 text-[#e7b86b]" />
+              <span>917 Templates</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab('blocks')}
+              className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-2 font-medium ${
+                leftTab === 'blocks'
+                  ? 'bg-[#1a1a22] text-[#f4f4f5]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Blocks className="h-3.5 w-3.5 text-[#e7b86b]" />
+              <span>Blocks</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab('outline')}
+              className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-2 font-medium ${
+                leftTab === 'outline'
+                  ? 'bg-[#1a1a22] text-[#f4f4f5]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <ListTree className="h-3.5 w-3.5 text-[#e7b86b]" />
+              <span>Outline ({blocks.length})</span>
+            </button>
+          </div>
+
+          <div className="max-h-[420px] flex-1 overflow-y-auto p-3.5 lg:max-h-[calc(100vh-170px)]">
+            {/* Tab 1: Extract Sections from Any of 917 Templates */}
+            {leftTab === 'templates' && (
+              <div>
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    data-composite-input="true"
+                    value={templateQuery}
+                    onChange={(e) => setTemplateQuery(e.target.value)}
+                    placeholder="Search 917 templates (e.g. y2, doctor)..."
+                    className="w-full rounded-lg border border-white/[0.1] bg-[#131319] py-2 pl-8 pr-7 text-xs text-[#f4f4f5] placeholder-[#71717a] outline-none focus:border-white/30 focus:outline-none focus-visible:outline-none"
+                  />
+                  {templateQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setTemplateQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#71717a] hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {inspectingTemplate ? (
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInspectingTemplate(null);
+                          setExtractedSections([]);
+                        }}
+                        className="cursor-pointer text-xs text-[#a1a1aa] hover:text-white"
+                      >
+                        ← Back to templates
+                      </button>
+                      {extractedSections.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={addAllExtractedSections}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#e7b86b] px-2.5 py-1 text-[11px] font-semibold text-[#09090b] hover:bg-[#f2ca81]"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>Import full page</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-2.5">
+                      <p className="text-xs font-semibold text-[#f4f4f5]">
+                        {inspectingTemplate.name}
+                      </p>
+                      <p className="text-[11px] text-[#71717a]">
+                        Drag any section below onto the canvas or click Add.
+                      </p>
+                    </div>
+
+                    {extractingLoading ? (
+                      <div className="mt-4 rounded-lg border border-white/[0.08] bg-[#111116] p-4 text-xs text-[#a1a1aa]">
+                        Extracting template sections...
+                      </div>
+                    ) : (
+                      <div className="mt-3 space-y-2">
+                        {extractedSections.map((sec) => (
+                          <div
+                            key={sec.uid}
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData(
+                                'application/x-pb-section',
+                                JSON.stringify(sec)
+                              );
+                            }}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#121218] p-2.5 hover:border-[#e7b86b]/50"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-mono text-[10px] uppercase text-[#e7b86b]">
+                                {sec.kind}
+                              </span>
+                              <p className="truncate text-xs font-medium text-[#f4f4f5]">
+                                {sec.label}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => addSectionToCanvas(sec)}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-white/[0.12] bg-[#181822] px-2 py-1 text-[11px] font-medium text-[#f4f4f5] hover:border-[#e7b86b]"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Add</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {loadingCatalog && (
+                      <p className="text-xs text-[#71717a]">Loading full 917-template index...</p>
+                    )}
+                    {templateSearchMatches.map((tpl) => {
+                      const pal = tpl.palette || {
+                        bg: '#131318',
+                        fg: '#f4f4f5',
+                        accent: '#e7b86b',
+                      };
+                      return (
+                        <div
+                          key={tpl.id}
+                          className="flex items-center justify-between gap-2.5 rounded-lg border border-white/[0.07] bg-[#121217] p-2.5 transition-colors hover:border-white/20"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className="flex h-6 w-6 shrink-0 overflow-hidden rounded border border-white/15"
+                              aria-hidden="true"
+                            >
+                              <span className="h-full w-1/2" style={{ backgroundColor: pal.bg }} />
+                              <span
+                                className="h-full w-1/2"
+                                style={{ backgroundColor: pal.accent }}
+                              />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-[#f4f4f5]">
+                                {tpl.name}
+                              </p>
+                              <p className="truncate text-[11px] text-[#71717a]">
+                                {tpl.role || tpl.category}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              inspectAndExtractTemplate(tpl as ExtractableTemplateMeta, false)
+                            }
+                            className="shrink-0 cursor-pointer rounded border border-white/[0.1] bg-[#181820] px-2 py-1 text-[11px] font-medium text-[#e4e4e7] hover:border-[#e7b86b]/60 hover:text-white"
+                          >
+                            Sections
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 2: Ready Portfolio Blocks */}
+            {leftTab === 'blocks' && (
+              <div className="space-y-2.5">
+                <p className="text-xs text-[#a1a1aa]">
+                  Click Add or drag any ready section directly onto your page canvas.
+                </p>
+                {READY_BLOCKS.map((blk) => (
+                  <div
+                    key={blk.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('application/x-pb-preset', blk.id);
+                    }}
+                    className="rounded-lg border border-white/[0.08] bg-[#121218] p-3 transition-colors hover:border-[#e7b86b]/50"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#f4f4f5]">{blk.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => addSectionToCanvas(blk)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/[0.12] bg-[#181822] px-2 py-1 text-[11px] font-medium text-[#f4f4f5] hover:border-[#e7b86b]"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#71717a]">{blk.summary}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Tab 3: Draggable Page Outline */}
+            {leftTab === 'outline' && (
+              <div className="space-y-2">
+                {blocks.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-white/[0.1] p-4 text-center text-xs text-[#71717a]">
+                    No sections on canvas yet. Add one from 917 Templates or Ready Blocks.
+                  </div>
+                ) : (
+                  blocks.map((blk, idx) => {
+                    const isSelected = blk.uid === selectedUid;
+                    return (
+                      <div
+                        key={blk.uid}
+                        draggable
+                        onDragStart={() => setDragBlockIndex(idx)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => {
+                          if (dragBlockIndex === null || dragBlockIndex === idx) return;
+                          setBlocks((prev) => {
+                            const next = [...prev];
+                            const [moved] = next.splice(dragBlockIndex, 1);
+                            next.splice(idx, 0, moved);
+                            return next;
+                          });
+                          setDragBlockIndex(null);
+                          bumpCanvas();
+                        }}
+                        onClick={() => selectBlock(blk.uid)}
+                        className={`cursor-pointer rounded-lg border p-2.5 transition-colors ${
+                          isSelected
+                            ? 'border-[#e7b86b]/70 bg-[#1a1712]'
+                            : 'border-white/[0.08] bg-[#121218] hover:border-white/20'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-mono text-[10px] uppercase text-[#e7b86b]">
+                              {blk.kind}
+                            </span>
+                            <p className="truncate text-xs font-medium text-[#f4f4f5]">
+                              {blk.label}
+                            </p>
+                          </div>
+                          <div
+                            className="flex shrink-0 items-center gap-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => moveBlock(idx, -1)}
+                              disabled={idx === 0}
+                              aria-label="Move section up"
+                              className="cursor-pointer rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveBlock(idx, 1)}
+                              disabled={idx === blocks.length - 1}
+                              aria-label="Move section down"
+                              className="cursor-pointer rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => duplicateBlock(idx)}
+                              aria-label="Duplicate section"
+                              className="cursor-pointer rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <Copy className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeBlock(blk.uid)}
+                              aria-label="Remove section"
+                              className="cursor-pointer rounded p-1 text-[#f87171] hover:bg-red-500/10"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* Pane 2: Calm Center Live Interactive Canvas */}
+        <section
+          aria-label="Interactive visual canvas"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOverCanvas(true);
+          }}
+          onDragLeave={() => setDragOverCanvas(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOverCanvas(false);
+            const rawSec = e.dataTransfer.getData('application/x-pb-section');
+            if (rawSec) {
+              try {
+                const parsed = JSON.parse(rawSec) as StudioSectionBlock;
+                addSectionToCanvas(parsed);
+                return;
+              } catch {
+                // Ignore invalid drag payload
+              }
+            }
+            const presetId = e.dataTransfer.getData('application/x-pb-preset');
+            if (presetId) {
+              const found = READY_BLOCKS.find((b) => b.id === presetId);
+              if (found) addSectionToCanvas(found);
+            }
+          }}
+          className={`relative flex flex-col bg-[#060608] p-3 sm:p-4 ${
+            inspectorOpen && selectedBlock ? 'lg:col-span-6' : 'lg:col-span-9'
+          }`}
+        >
+          {/* Quiet helper strip */}
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#a1a1aa]">
+            <div className="flex items-center gap-2">
+              <Eye className="h-3.5 w-3.5 text-[#e7b86b]" />
+              <span>
+                Click any text, link, or section on the canvas below to edit it live without coding.
+              </span>
+            </div>
+            {extractNotice && (
+              <span className="font-mono text-[11px] text-[#e7b86b]">{extractNotice}</span>
+            )}
+          </div>
+
+          {blocks.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.12] bg-[#0b0b10] p-8 text-center">
+              <h2 className="text-xl font-semibold text-[#f4f4f5]">Start your visual page build</h2>
+              <p className="mt-2 max-w-md text-sm text-[#a1a1aa]">
+                Pick a starting point below, or drag any section directly from the left library.
+              </p>
+              <div className="mt-6 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeftTab('templates');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="cursor-pointer rounded-xl border border-white/[0.1] bg-[#121218] p-4 text-left transition-colors hover:border-[#e7b86b]/60"
+                >
+                  <LayoutTemplate className="h-4 w-4 text-[#e7b86b]" />
+                  <div className="mt-2 text-sm font-semibold text-[#f4f4f5]">
+                    Import from 917 templates
+                  </div>
+                  <p className="mt-1 text-xs text-[#71717a]">
+                    Extract real sections from any portfolio site.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBlocks(makeStarterBlocks());
+                    setExtractNotice('Loaded 4-section starter portfolio layout.');
+                    bumpCanvas();
+                  }}
+                  className="cursor-pointer rounded-xl border border-white/[0.1] bg-[#121218] p-4 text-left transition-colors hover:border-[#e7b86b]/60"
+                >
+                  <Blocks className="h-4 w-4 text-[#e7b86b]" />
+                  <div className="mt-2 text-sm font-semibold text-[#f4f4f5]">
+                    Load starter layout
+                  </div>
+                  <p className="mt-1 text-xs text-[#71717a]">
+                    Navbar, Hero, Project Grid, and Contact Footer.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => addSectionToCanvas(READY_BLOCKS[1])}
+                  className="cursor-pointer rounded-xl border border-white/[0.1] bg-[#121218] p-4 text-left transition-colors hover:border-[#e7b86b]/60"
+                >
+                  <Plus className="h-4 w-4 text-[#e7b86b]" />
+                  <div className="mt-2 text-sm font-semibold text-[#f4f4f5]">Add custom hero</div>
+                  <p className="mt-1 text-xs text-[#71717a]">
+                    Begin with a clean editable hero block.
+                  </p>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`relative flex flex-1 justify-center overflow-hidden rounded-xl border transition-colors ${
+                dragOverCanvas
+                  ? 'border-[#e7b86b] bg-[#12100b]'
+                  : 'border-white/[0.1] bg-[#0b0b0f]'
+              }`}
+            >
+              <div
+                className="h-full min-h-[560px] overflow-hidden bg-[#09090b] transition-[width] duration-200"
+                style={{ width: frameWidth, maxWidth: '100%' }}
+              >
+                <iframe
+                  ref={canvasIframeRef}
+                  srcDoc={canvasDocSnapshot}
+                  title="Visual Page Studio Interactive Canvas"
+                  sandbox="allow-scripts allow-same-origin"
+                  className="h-full min-h-[580px] w-full border-0"
+                />
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Pane 3: Contextual Visual & Code Inspector (Appears Only When Needed) */}
+        {inspectorOpen && selectedBlock && (
+          <aside
+            aria-label="Selected section inspector"
+            className="flex flex-col border-t border-white/[0.08] bg-[#0b0b0f] lg:col-span-3 lg:border-l lg:border-t-0"
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[#f4f4f5]">
+                  {selectedBlock.label}
+                </p>
+                <p className="truncate font-mono text-[11px] text-[#71717a]">
+                  {selectedBlock.sourceTemplateName || 'Custom section'}
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => setConsoleLogs([])}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
+                onClick={() => setInspectorOpen(false)}
+                aria-label="Close inspector"
+                className="cursor-pointer rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white"
               >
-                <Trash2 className="h-3 w-3" />
-                <span>Clear</span>
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-[#1a1a22] bg-[#070709] p-2.5 font-mono text-xs">
-              {consoleLogs.length === 0 ? (
-                <div className="text-[#71717a]">No runtime logs yet. Interact with the preview or click Run build.</div>
-              ) : (
-                consoleLogs.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className={`flex gap-3 ${
-                      entry.level === 'error'
-                        ? 'text-red-400'
-                        : entry.level === 'warn'
-                          ? 'text-amber-300'
-                          : entry.level === 'info'
-                            ? 'text-[#e7b86b]'
-                            : 'text-[#d4d4d8]'
-                    }`}
-                  >
-                    <span className="shrink-0 text-[#71717a]">{entry.time}</span>
-                    <span className="break-all">{entry.message}</span>
+
+            <div className="grid grid-cols-2 border-b border-white/[0.08] bg-[#0e0e13] p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setInspectorTab('visual')}
+                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 font-medium ${
+                  inspectorTab === 'visual'
+                    ? 'bg-[#1a1a22] text-white'
+                    : 'text-[#a1a1aa] hover:text-white'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#e7b86b]" />
+                <span>Visual Styles</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorTab('code')}
+                className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 font-medium ${
+                  inspectorTab === 'code'
+                    ? 'bg-[#1a1a22] text-white'
+                    : 'text-[#a1a1aa] hover:text-white'
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5 text-[#e7b86b]" />
+                <span>Section Code</span>
+              </button>
+            </div>
+
+            <div className="max-h-[460px] flex-1 overflow-y-auto p-4 lg:max-h-[calc(100vh-215px)]">
+              {inspectorTab === 'visual' ? (
+                <div className="space-y-5 text-xs">
+                  {/* Clicked Canvas Element Controls */}
+                  {selectedTarget && selectedTarget.uid === selectedBlock.uid && (
+                    <div className="space-y-3 rounded-lg border border-[#38bdf8]/35 bg-[#0e151d] p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] font-semibold text-[#7dd3fc]">
+                          Selected &lt;{selectedTarget.tagName.toLowerCase()}&gt;
+                        </span>
+                      </div>
+
+                      {selectedTarget.tagName !== 'IMG' && (
+                        <label className="block">
+                          <span className="text-[#a1a1aa]">Text content</span>
+                          <input
+                            type="text"
+                            value={selectedTarget.text}
+                            onChange={(e) => patchTargetElement({ text: e.target.value })}
+                            className="mt-1 w-full rounded-md border border-white/[0.12] bg-[#0a0f15] px-2.5 py-1.5 text-xs text-white focus:border-[#38bdf8] focus:outline-none"
+                          />
+                        </label>
+                      )}
+
+                      {selectedTarget.tagName === 'A' && (
+                        <label className="block">
+                          <span className="text-[#a1a1aa]">Link destination (href)</span>
+                          <input
+                            type="text"
+                            value={selectedTarget.href}
+                            onChange={(e) => patchTargetElement({ href: e.target.value })}
+                            placeholder="https://... or #work"
+                            className="mt-1 w-full rounded-md border border-white/[0.12] bg-[#0a0f15] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#38bdf8] focus:outline-none"
+                          />
+                        </label>
+                      )}
+
+                      {selectedTarget.tagName === 'IMG' && (
+                        <>
+                          <label className="block">
+                            <span className="text-[#a1a1aa]">Image URL</span>
+                            <input
+                              type="text"
+                              value={selectedTarget.src}
+                              onChange={(e) => patchTargetElement({ src: e.target.value })}
+                              className="mt-1 w-full rounded-md border border-white/[0.12] bg-[#0a0f15] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#38bdf8] focus:outline-none"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="text-[#a1a1aa]">Alt text</span>
+                            <input
+                              type="text"
+                              value={selectedTarget.alt}
+                              onChange={(e) => patchTargetElement({ alt: e.target.value })}
+                              className="mt-1 w-full rounded-md border border-white/[0.12] bg-[#0a0f15] px-2.5 py-1.5 text-xs text-white focus:border-[#38bdf8] focus:outline-none"
+                            />
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Visual Color & Spacing Sliders */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#f4f4f5]">Section Appearance</span>
+                      <button
+                        type="button"
+                        onClick={resetSelectedOverrides}
+                        className="cursor-pointer font-mono text-[11px] text-[#71717a] hover:text-white"
+                      >
+                        Reset
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="flex flex-col gap-1 text-[11px] text-[#a1a1aa]">
+                        <span>Background</span>
+                        <input
+                          type="color"
+                          value={selectedBlock.overrides?.bgColor || palette.bg}
+                          onChange={(e) => updateSelectedOverrides({ bgColor: e.target.value })}
+                          className="h-8 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11px] text-[#a1a1aa]">
+                        <span>Text</span>
+                        <input
+                          type="color"
+                          value={selectedBlock.overrides?.textColor || palette.text}
+                          onChange={(e) => updateSelectedOverrides({ textColor: e.target.value })}
+                          className="h-8 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11px] text-[#a1a1aa]">
+                        <span>Accent</span>
+                        <input
+                          type="color"
+                          value={selectedBlock.overrides?.accentColor || palette.accent}
+                          onChange={(e) => updateSelectedOverrides({ accentColor: e.target.value })}
+                          className="h-8 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block">
+                      <div className="flex justify-between text-[#a1a1aa]">
+                        <span>Vertical Padding</span>
+                        <span className="font-mono text-[#e4e4e7]">
+                          {selectedBlock.overrides?.paddingY ?? 0}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={120}
+                        step={4}
+                        value={selectedBlock.overrides?.paddingY ?? 0}
+                        onChange={(e) =>
+                          updateSelectedOverrides({ paddingY: Number(e.target.value) })
+                        }
+                        className="mt-1.5 w-full accent-[#e7b86b]"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <div className="flex justify-between text-[#a1a1aa]">
+                        <span>Corner Radius</span>
+                        <span className="font-mono text-[#e4e4e7]">
+                          {selectedBlock.overrides?.borderRadius ?? 0}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={40}
+                        step={2}
+                        value={selectedBlock.overrides?.borderRadius ?? 0}
+                        onChange={(e) =>
+                          updateSelectedOverrides({ borderRadius: Number(e.target.value) })
+                        }
+                        className="mt-1.5 w-full accent-[#e7b86b]"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <div className="flex justify-between text-[#a1a1aa]">
+                        <span>Text Scale</span>
+                        <span className="font-mono text-[#e4e4e7]">
+                          {selectedBlock.overrides?.fontScale ?? 100}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={85}
+                        max={130}
+                        step={5}
+                        value={selectedBlock.overrides?.fontScale ?? 100}
+                        onChange={(e) =>
+                          updateSelectedOverrides({ fontScale: Number(e.target.value) })
+                        }
+                        className="mt-1.5 w-full accent-[#e7b86b]"
+                      />
+                    </label>
                   </div>
-                ))
+
+                  {/* Quick Section Position & Delete */}
+                  <div className="flex items-center gap-2 border-t border-white/[0.08] pt-4">
+                    <Link
+                      href="/guide/"
+                      className="text-[11px] text-[#71717a] underline underline-offset-4 hover:text-white"
+                    >
+                      Need help customizing?
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => removeBlock(selectedBlock.uid)}
+                      className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Remove section</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 text-xs">
+                  <label className="block">
+                    <span className="text-[#a1a1aa]">Section Label</span>
+                    <input
+                      type="text"
+                      value={selectedBlock.label}
+                      onChange={(e) => updateSelectedCodeField('label', e.target.value)}
+                      className="mt-1 w-full rounded-md border border-white/[0.1] bg-[#131319] px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[#e7b86b]">HTML</span>
+                    <textarea
+                      rows={8}
+                      value={selectedBlock.html}
+                      onChange={(e) => updateSelectedCodeField('html', e.target.value)}
+                      spellCheck={false}
+                      className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#08080b] p-2.5 font-mono text-[11px] leading-relaxed text-[#e4e4e7] focus:border-[#e7b86b] focus:outline-none"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[#e7b86b]">CSS (automatically scoped)</span>
+                    <textarea
+                      rows={6}
+                      value={selectedBlock.css}
+                      onChange={(e) => updateSelectedCodeField('css', e.target.value)}
+                      spellCheck={false}
+                      className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#08080b] p-2.5 font-mono text-[11px] leading-relaxed text-[#e4e4e7] focus:border-[#e7b86b] focus:outline-none"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[#e7b86b]">JavaScript</span>
+                    <textarea
+                      rows={4}
+                      value={selectedBlock.js}
+                      onChange={(e) => updateSelectedCodeField('js', e.target.value)}
+                      spellCheck={false}
+                      className="mt-1 w-full rounded-lg border border-white/[0.1] bg-[#08080b] p-2.5 font-mono text-[11px] leading-relaxed text-[#e4e4e7] focus:border-[#e7b86b] focus:outline-none"
+                    />
+                  </label>
+                </div>
               )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Multi-Framework Code Export Modal */}
+      {exportOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Export multi-framework source code"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExportOpen(false);
+          }}
+        >
+          <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0c0c10] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+              <div>
+                <h2 className="text-base font-semibold text-[#f4f4f5]">
+                  Export compiled code ({activeExportBundle.label})
+                </h2>
+                <p className="mt-0.5 text-xs text-[#a1a1aa]">
+                  Includes all {blocks.length} sections, scoped styles, and visual edits.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExportOpen(false)}
+                aria-label="Close export modal"
+                className="cursor-pointer rounded-lg border border-white/[0.1] bg-[#14141b] p-1.5 text-[#a1a1aa] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.08] bg-[#111116] px-5 py-2.5">
+              {EXPORT_FORMATS.map((fmt) => (
+                <button
+                  key={fmt.id}
+                  type="button"
+                  onClick={() => {
+                    setExportFormat(fmt.id);
+                    setCopiedCode(false);
+                  }}
+                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    exportFormat === fmt.id
+                      ? 'bg-[#f4f4f5] text-[#09090b]'
+                      : 'text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  {fmt.shortLabel}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-[#08080b] p-5">
+              <div className="mb-2 flex items-center justify-between text-xs text-[#a1a1aa]">
+                <span className="font-mono text-[#e7b86b]">{activeExportBundle.filename}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={copyExportCode}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#14141a] px-3 py-1 text-xs font-medium text-[#f4f4f5] hover:border-white/25"
+                  >
+                    {copiedCode ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy code</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadExportFile(activeExportBundle.filename, activeExportBundle.code)
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#e7b86b] px-3 py-1 text-xs font-semibold text-[#09090b] hover:bg-[#f1c981]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download {activeExportBundle.filename}</span>
+                  </button>
+                </div>
+              </div>
+
+              <pre className="max-h-[45vh] overflow-auto rounded-xl border border-white/[0.08] bg-[#0c0c10] p-4 font-mono text-xs leading-relaxed text-[#d4d4d8]">
+                {activeExportBundle.code}
+              </pre>
+
+              {activeExportBundle.secondaryFiles &&
+                activeExportBundle.secondaryFiles.map((sf) => (
+                  <div key={sf.filename} className="mt-4">
+                    <div className="mb-1.5 flex items-center justify-between text-xs">
+                      <span className="font-mono text-[#e7b86b]">{sf.filename}</span>
+                      <button
+                        type="button"
+                        onClick={() => downloadExportFile(sf.filename, sf.code)}
+                        className="cursor-pointer rounded border border-white/[0.1] bg-[#14141a] px-2.5 py-1 text-[11px] text-[#e4e4e7] hover:text-white"
+                      >
+                        Download {sf.filename}
+                      </button>
+                    </div>
+                    <pre className="max-h-[28vh] overflow-auto rounded-xl border border-white/[0.08] bg-[#0c0c10] p-4 font-mono text-xs leading-relaxed text-[#d4d4d8]">
+                      {sf.code}
+                    </pre>
+                  </div>
+                ))}
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

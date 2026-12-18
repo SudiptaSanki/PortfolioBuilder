@@ -2,11 +2,14 @@
 'use client';
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ArrowUpRight, Eye, Star } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Eye, Hammer, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import catalogStats from '@/data/catalog-stats.json';
 import featuredTemplates from '@/data/featured-templates.json';
 import HeroSearchBar from '@/components/HeroSearchBar';
+import NewReleaseBadge from '@/components/NewReleaseBadge';
 import TemplatePreviewModal from '@/components/TemplatePreviewModal';
+import { computeNewBadgeSelection } from '@/lib/newBadgePolicy';
 import { useAuth } from '@/context/AuthContext';
 import { getFirebaseDb } from '@/lib/firebase';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
@@ -403,6 +406,8 @@ export default function TemplatesCatalog() {
   const [activeCollection, setActiveCollection] = useState('All collections');
   const [sortBy, setSortBy] = useState('Featured');
   const [displayCount, setDisplayCount] = useState(24);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [industrySearch, setIndustrySearch] = useState('');
 
   const searchIndex = useMemo<SearchIndex<CatalogTemplate>>(() => {
     const loaded = getLoadedCatalog();
@@ -643,12 +648,21 @@ export default function TemplatesCatalog() {
     return () => window.removeEventListener('pb:apply-search', onGlobalSearch);
   }, [applySearchAndScroll]);
 
-  const visibleCategories = useMemo(() => {
-    const present = new Set(catalogStats.categories);
-    return ALL_CATEGORIES.filter(
-      (cat) => cat === 'All' || cat === 'saved' || present.has(cat)
-    );
-  }, []);
+  const orderedIndustries = useMemo(() => {
+    const q = industrySearch.trim().toLowerCase();
+    return [...(catalogStats.categoriesMeta || [])]
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .filter((c) => !q || c.label.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
+  }, [industrySearch]);
+
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFilterDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [filterDrawerOpen]);
 
   const visibleCollections = useMemo(() => {
     const presentTags = new Set(catalogStats.presentTags);
@@ -783,8 +797,25 @@ export default function TemplatesCatalog() {
 
   const partialFilteredMatches = useMemo<SearchMatch<CatalogTemplate>[]>(() => {
     if (searchResult.mode !== 'no-exact-combo') return [];
-    return searchResult.partialMatches.filter((m) => passesFacets(m.item));
+    const facetPassed = searchResult.partialMatches.filter((m) => passesFacets(m.item));
+    return facetPassed.length > 0 ? facetPassed : searchResult.partialMatches;
   }, [searchResult, passesFacets]);
+
+  const fallbackDisplayMatches = useMemo<SearchMatch<CatalogTemplate>[]>(() => {
+    if (!query.trim()) return [];
+    if (searchResult.strictMatches.length > 0) {
+      return searchResult.strictMatches.slice(0, 12);
+    }
+    if (searchResult.partialMatches.length > 0) {
+      return searchResult.partialMatches.slice(0, 12);
+    }
+    return searchResult.fallbackMatches.slice(0, 12);
+  }, [query, searchResult]);
+
+  const { badgedIds: newTemplateBadgeIds } = useMemo(
+    () => computeNewBadgeSelection(catalog, { entityType: 'template' }),
+    [catalog]
+  );
 
   useEffect(() => {
     const node = loadMoreRef.current;
@@ -815,6 +846,14 @@ export default function TemplatesCatalog() {
     resetPagination();
   }, [resetPagination]);
 
+  const activeFacetCount =
+    (activeCategory !== 'All' && activeCategory !== 'saved' ? 1 : 0) +
+    (activeRole !== 'All roles' ? 1 : 0) +
+    (activeStyle !== 'all' ? 1 : 0) +
+    (activeCollection !== 'All collections' ? 1 : 0) +
+    (activeStack !== 'All stacks' ? 1 : 0) +
+    (activeStructure !== 'All structures' ? 1 : 0);
+
   const hasActiveFilters =
     Boolean(query) ||
     activeCategory !== 'All' ||
@@ -826,183 +865,229 @@ export default function TemplatesCatalog() {
 
   const displayedTotalCount = hasActiveFilters ? filtered.length : catalogStats.templateCount;
 
+  const activeChips: Array<{
+    id: 'category' | 'style' | 'role' | 'stack' | 'collection' | 'structure';
+    label: string;
+  }> = [];
+  if (activeCategory !== 'All') {
+    activeChips.push({
+      id: 'category',
+      label: `Industry: ${CATEGORY_LABELS[activeCategory] || activeCategory}`,
+    });
+  }
+  if (activeStyle !== 'all') {
+    const st = STYLE_FILTERS.find((s) => s.tag === activeStyle);
+    activeChips.push({
+      id: 'style',
+      label: `Style: ${st?.label || activeStyle}`,
+    });
+  }
+  if (activeRole !== 'All roles') {
+    activeChips.push({
+      id: 'role',
+      label: `Role: ${activeRole}`,
+    });
+  }
+  if (activeStack !== 'All stacks') {
+    activeChips.push({
+      id: 'stack',
+      label: `Stack: ${activeStack}`,
+    });
+  }
+  if (activeCollection !== 'All collections') {
+    activeChips.push({
+      id: 'collection',
+      label: `Collection: ${activeCollection}`,
+    });
+  }
+  if (activeStructure !== 'All structures') {
+    activeChips.push({
+      id: 'structure',
+      label: `Structure: ${activeStructure}`,
+    });
+  }
+
+  const removeFilterChip = useCallback(
+    (id: 'category' | 'style' | 'role' | 'stack' | 'collection' | 'structure') => {
+      if (id === 'category') {
+        handleCategoryChange('All');
+        return;
+      }
+      if (id === 'style') setActiveStyle('all');
+      else if (id === 'role') setActiveRole('All roles');
+      else if (id === 'stack') setActiveStack('All stacks');
+      else if (id === 'collection') setActiveCollection('All collections');
+      else if (id === 'structure') setActiveStructure('All structures');
+      resetPagination();
+    },
+    [handleCategoryChange, resetPagination]
+  );
+
+  const isQuickAll =
+    activeCategory === 'All' &&
+    activeStyle === 'all' &&
+    activeCollection === 'All collections';
+  const isQuickFlagship =
+    activeCategory === 'All' &&
+    activeStyle === 'all' &&
+    activeCollection === 'Flagship & New Wave';
+  const isQuick3d = activeCategory === 'All' && activeStyle === '3d-webgl';
+  const isQuickSaved = activeCategory === 'saved';
+
   return (
     <div className="mx-auto max-w-[1400px] px-5 pb-20 pt-8 sm:px-6">
-      {/* Compact Catalog Header + Adaptive Live Preview Control */}
-      <div className="border-b border-white/[0.08] pb-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
+      {/* Compact Catalog Header */}
+      <div className="flex flex-col justify-between gap-4 pb-6 sm:flex-row sm:items-end">
+        <div>
+          <div className="flex items-baseline gap-3">
             <h1 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
-              {catalogStats.templateCount} portfolio templates
+              Templates
             </h1>
-            <p className="mt-1.5 text-sm text-[#a1a1aa]">
-              {catalogStats.industryCount} industries. Search by role, color, or style. Live previews adapt to your device.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setLiveMode((m) => (m === 'auto' ? 'paused' : 'auto'))}
-            aria-pressed={liveGridEnabled}
-            title={deviceProfile.summary}
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors duration-300 ${
-              liveGridEnabled
-                ? 'border-white/[0.14] bg-[#141418] text-[#f4f4f5] hover:border-white/25'
-                : 'border-white/[0.08] bg-[#111114] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
-            }`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                liveGridEnabled ? 'bg-emerald-400' : 'bg-[#52525b]'
-              }`}
-              aria-hidden="true"
-            />
-            <span>
-              Live previews:{' '}
-              {liveGridEnabled ? `Auto (${deviceProfile.label})` : 'Paused'}
+            <span className="font-mono text-sm tabular-nums text-[#71717a]">
+              {catalogStats.templateCount}
             </span>
-          </button>
+          </div>
+          <p className="mt-1.5 text-sm text-[#a1a1aa]">
+            Live previews across {catalogStats.industryCount} industries, scaled automatically for
+            your device.
+          </p>
         </div>
 
-        <HeroSearchBar
-          query={query}
-          totalCount={catalogStats.templateCount}
-          catalog={catalog}
-          searchIndex={searchIndex}
-          catalogLoading={catalogStatus === 'loading'}
-          onFocusLoad={ensureFullCatalog}
-          onQueryChange={handleQueryChange}
-          onSubmitToCatalog={applySearchAndScroll}
-        />
+        <button
+          type="button"
+          onClick={() => setLiveMode((m) => (m === 'auto' ? 'paused' : 'auto'))}
+          aria-pressed={liveGridEnabled}
+          title={deviceProfile.summary}
+          className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors duration-200 ${
+            liveGridEnabled
+              ? 'border-white/[0.14] bg-[#141418] text-[#f4f4f5] hover:border-white/25'
+              : 'border-white/[0.08] bg-[#111114] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
+          }`}
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              liveGridEnabled ? 'bg-emerald-400' : 'bg-[#52525b]'
+            }`}
+            aria-hidden="true"
+          />
+          <span>
+            Live previews: {liveGridEnabled ? `Auto (${deviceProfile.label})` : 'Paused'}
+          </span>
+        </button>
       </div>
 
-      {/* Filter Section */}
-      <section ref={catalogRef} id="catalog" className="pt-5">
-        {/* Single-Row Horizontally Scrollable Industry Rail */}
-        <div
-          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1"
-          role="navigation"
-          aria-label="Filter by industry"
-        >
-          {visibleCategories.map((cat) => {
-            const active = activeCategory === cat;
-            return (
+      {/* Unified Single-Row Marketplace Control Bar */}
+      <section ref={catalogRef} id="catalog">
+        <div className="flex flex-col gap-3 border-y border-white/[0.08] py-3.5 lg:flex-row lg:items-center lg:justify-between">
+          {/* Glitch-Free Compact Search Input */}
+          <div className="w-full lg:max-w-md xl:max-w-lg">
+            <HeroSearchBar
+              compact
+              query={query}
+              totalCount={catalogStats.templateCount}
+              catalog={catalog}
+              searchIndex={searchIndex}
+              catalogLoading={catalogStatus === 'loading'}
+              onFocusLoad={ensureFullCatalog}
+              onQueryChange={handleQueryChange}
+              onSubmitToCatalog={applySearchAndScroll}
+            />
+          </div>
+
+          {/* Right: Clean Quick Views + Filters Drawer Button + Sort */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#111114] p-0.5 text-xs"
+              role="group"
+              aria-label="Quick views"
+            >
               <button
-                key={cat}
                 type="button"
-                onClick={() => handleCategoryChange(cat)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-300 ${
-                  active
-                    ? 'border-[#f4f4f5] bg-[#f4f4f5] text-[#09090b]'
-                    : 'border-white/[0.08] bg-[#111114] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
+                onClick={() => {
+                  ensureFullCatalog();
+                  setActiveCategory('All');
+                  setActiveStyle('all');
+                  setActiveCollection('All collections');
+                  resetPagination();
+                }}
+                className={`cursor-pointer rounded-md px-2.5 py-1.5 font-medium transition-colors ${
+                  isQuickAll ? 'bg-[#f4f4f5] text-[#09090b]' : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
                 }`}
               >
-                {cat === 'saved' && (
-                  <Star
-                    className={`h-3.5 w-3.5 ${active ? 'fill-[#09090b] text-[#09090b]' : ''}`}
-                  />
-                )}
-                <span>{CATEGORY_LABELS[cat] || cat}</span>
-                {cat === 'saved' && favorites.length > 0 && (
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  ensureFullCatalog();
+                  setActiveCategory('All');
+                  setActiveStyle('all');
+                  setActiveCollection('Flagship & New Wave');
+                  resetPagination();
+                }}
+                className={`cursor-pointer rounded-md px-2.5 py-1.5 font-medium transition-colors ${
+                  isQuickFlagship
+                    ? 'bg-[#f4f4f5] text-[#09090b]'
+                    : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+                }`}
+              >
+                Flagship
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  ensureFullCatalog();
+                  setActiveCategory('All');
+                  setActiveCollection('All collections');
+                  setActiveStyle('3d-webgl');
+                  resetPagination();
+                }}
+                className={`cursor-pointer rounded-md px-2.5 py-1.5 font-medium transition-colors ${
+                  isQuick3d ? 'bg-[#f4f4f5] text-[#09090b]' : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+                }`}
+              >
+                3D & WebGL
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCategoryChange(isQuickSaved ? 'All' : 'saved')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 font-medium transition-colors ${
+                  isQuickSaved
+                    ? 'bg-[#f4f4f5] text-[#09090b]'
+                    : 'text-[#a1a1aa] hover:text-[#f4f4f5]'
+                }`}
+              >
+                <Star className={`h-3 w-3 ${isQuickSaved ? 'fill-[#09090b]' : ''}`} />
+                <span>Saved</span>
+                {favorites.length > 0 && (
                   <span className="font-mono text-[11px] tabular-nums opacity-75">
-                    ({favorites.length})
+                    {favorites.length}
                   </span>
                 )}
               </button>
-            );
-          })}
-        </div>
+            </div>
 
-        {/* Style & Facet Controls */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] pb-4">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {STYLE_FILTERS.map((sf) => {
-              const active = activeStyle === sf.tag;
-              return (
-                <button
-                  key={sf.tag}
-                  type="button"
-                  onClick={() => {
-                    ensureFullCatalog();
-                    setActiveStyle(sf.tag);
-                    resetPagination();
-                  }}
-                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors duration-300 ${
-                    active
-                      ? 'border-[#e7b86b]/60 bg-[#e7b86b]/15 text-[#f4f4f5]'
-                      : 'border-white/[0.08] bg-transparent text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
-                  }`}
-                >
-                  {sf.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={activeRole}
-              onFocus={ensureFullCatalog}
-              onChange={(e) => {
+            <button
+              type="button"
+              onClick={() => {
                 ensureFullCatalog();
-                setActiveRole(e.target.value);
-                resetPagination();
+                setFilterDrawerOpen(true);
               }}
-              aria-label="Filter by role"
-              className="max-w-[200px] cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
+              aria-expanded={filterDrawerOpen}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors duration-200 ${
+                activeFacetCount > 0
+                  ? 'border-[#e7b86b]/60 bg-[#e7b86b]/10 text-[#f4f4f5]'
+                  : 'border-white/[0.12] bg-[#141418] text-[#e4e4e7] hover:border-white/25 hover:text-white'
+              }`}
             >
-              <option value="All roles">All roles ({roleOptions.length})</option>
-              {roleOptions.map(([r, count]) => (
-                <option key={r} value={r}>
-                  {r} ({count})
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={activeCollection}
-              onChange={(e) => {
-                ensureFullCatalog();
-                setActiveCollection(e.target.value);
-                resetPagination();
-              }}
-              aria-label="Filter by collection"
-              className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
-            >
-              {visibleCollections.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-
-            <select
-              value={activeStack}
-              onChange={(e) => {
-                ensureFullCatalog();
-                setActiveStack(e.target.value);
-                resetPagination();
-              }}
-              aria-label="Filter by stack"
-              className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
-            >
-              {STACK_FILTERS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-
-            <select
-              value={activeStructure}
-              onChange={(e) => {
-                ensureFullCatalog();
-                setActiveStructure(e.target.value);
-                resetPagination();
-              }}
-              aria-label="Filter by page structure"
-              className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#111114] px-2.5 py-1.5 text-xs text-[#d4d4d8] outline-none focus:border-white/25"
-            >
-              {STRUCTURE_FILTERS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#e7b86b]" />
+              <span>Filters</span>
+              {activeFacetCount > 0 && (
+                <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e7b86b] px-1 font-mono text-[10px] font-semibold text-[#09090b] tabular-nums">
+                  {activeFacetCount}
+                </span>
+              )}
+            </button>
 
             <select
               value={sortBy}
@@ -1012,7 +1097,7 @@ export default function TemplatesCatalog() {
                 resetPagination();
               }}
               aria-label="Sort templates"
-              className="cursor-pointer rounded-lg border border-white/[0.14] bg-[#15151a] px-2.5 py-1.5 text-xs text-[#f4f4f5] outline-none focus:border-white/25"
+              className="cursor-pointer rounded-lg border border-white/[0.1] bg-[#111114] px-3 py-2 text-xs text-[#f4f4f5] outline-none hover:border-white/20 focus:border-white/30"
             >
               {SORT_OPTIONS.map((s) => (
                 <option key={s}>{s}</option>
@@ -1020,6 +1105,30 @@ export default function TemplatesCatalog() {
             </select>
           </div>
         </div>
+
+        {/* Active Filter Chips (only shown when user has narrowed filters) */}
+        {activeChips.length > 0 && (
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => removeFilterChip(chip.id)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#141418] px-2.5 py-1 text-xs text-[#e4e4e7] transition-colors hover:border-white/25 hover:text-white"
+              >
+                <span>{chip.label}</span>
+                <X className="h-3 w-3 text-[#71717a]" />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="cursor-pointer px-1 text-xs text-[#a1a1aa] underline decoration-white/20 underline-offset-4 hover:text-[#f4f4f5]"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
 
         {/* Search Semantic Diagnostic Strip */}
         {query.trim().length > 0 && (
@@ -1068,7 +1177,7 @@ export default function TemplatesCatalog() {
             {catalogStatus === 'loading' && (
               <span className="font-mono text-[#71717a]">Syncing full index...</span>
             )}
-            {hasActiveFilters && (
+            {hasActiveFilters && activeChips.length === 0 && (
               <button
                 type="button"
                 onClick={resetAllFilters}
@@ -1137,6 +1246,7 @@ export default function TemplatesCatalog() {
                         key={m.item.id || m.item.path || m.item.name}
                         template={m.item}
                         liveGridEnabled={liveGridEnabled}
+                        isNewRelease={newTemplateBadgeIds.has(m.item.id)}
                         missingConcepts={m.missingConcepts}
                         onPreview={() => setPreviewModalTemplate(m.item)}
                         onTagClick={(tag) => handleQueryChange(tag)}
@@ -1148,9 +1258,58 @@ export default function TemplatesCatalog() {
                 </div>
               )}
             </div>
+          ) : query.trim().length > 0 && activeCategory !== 'saved' ? (
+            <div>
+              <div className="rounded-xl border border-[#2a2a36] bg-[#111116] px-6 py-6">
+                <p className="text-sm font-medium text-[#f4f4f5]">
+                  No exact match for &ldquo;{query.trim()}&rdquo; under the current filters. Showing
+                  closest recommended templates below.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {searchResult.suggestedQueries.map((sq) => (
+                    <button
+                      key={sq}
+                      type="button"
+                      onClick={() => handleQueryChange(sq)}
+                      className="cursor-pointer rounded-lg border border-[#32323e] bg-[#16161d] px-3 py-1.5 font-mono text-xs text-[#f4f4f5] hover:border-[#e7b86b]"
+                    >
+                      Try &ldquo;{sq}&rdquo;
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="cursor-pointer rounded-lg border border-[#24242c] px-3 py-1.5 text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
+                  >
+                    Reset search and filters
+                  </button>
+                </div>
+              </div>
+
+              {fallbackDisplayMatches.length > 0 && (
+                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {fallbackDisplayMatches.map((m) => (
+                    <CatalogTemplateCard
+                      key={m.item.id || m.item.path || m.item.name}
+                      template={m.item}
+                      liveGridEnabled={liveGridEnabled}
+                      isNewRelease={newTemplateBadgeIds.has(m.item.id)}
+                      onPreview={() => setPreviewModalTemplate(m.item)}
+                      onTagClick={(tag) => handleQueryChange(tag)}
+                      isFavorite={favorites.includes(m.item.name)}
+                      toggleFavorite={() => toggleFavorite(m.item.name, m.item.path || '')}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="rounded-xl border border-[#1f1f24] bg-[#111114] py-20 text-center">
-              <p className="text-sm text-[#a1a1aa]">No templates match the active filters.</p>
+              <p className="text-sm text-[#a1a1aa]">
+                {activeCategory === 'saved'
+                  ? 'You have not saved any templates yet. Click the star on any card to bookmark it.'
+                  : 'No templates match the active filters.'}
+              </p>
               <button
                 type="button"
                 onClick={resetAllFilters}
@@ -1168,6 +1327,7 @@ export default function TemplatesCatalog() {
                   key={t.id || t.path || t.name}
                   template={t}
                   liveGridEnabled={liveGridEnabled}
+                  isNewRelease={newTemplateBadgeIds.has(t.id)}
                   onPreview={() => setPreviewModalTemplate(t)}
                   onTagClick={(tag) => handleQueryChange(tag)}
                   isFavorite={favorites.includes(t.name)}
@@ -1194,6 +1354,273 @@ export default function TemplatesCatalog() {
         )}
       </section>
 
+      {/* Structured Slide-Over Filter Drawer */}
+      {filterDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[105] flex justify-end bg-black/70 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter templates"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setFilterDrawerOpen(false);
+          }}
+        >
+          <div className="flex h-full w-full max-w-[400px] flex-col border-l border-white/[0.1] bg-[#0d0d10] shadow-2xl">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+              <div>
+                <h2 className="text-base font-semibold text-[#f4f4f5]">Filter templates</h2>
+                <p className="mt-0.5 text-xs text-[#71717a]">
+                  Narrow across {catalogStats.industryCount} industries, roles, styles, and stacks.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(false)}
+                aria-label="Close filters"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#141418] text-[#d4d4d8] hover:border-white/25 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Filter Sections */}
+            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+              {/* 1. Industry (A-Z with counts) */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="drawer-industry-search"
+                    className="text-xs font-semibold text-[#f4f4f5]"
+                  >
+                    Industry ({catalogStats.industryCount})
+                  </label>
+                  {activeCategory !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryChange('All')}
+                      className="cursor-pointer text-xs text-[#e7b86b] hover:underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="relative mt-2.5">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="drawer-industry-search"
+                    type="text"
+                    data-composite-input="true"
+                    value={industrySearch}
+                    onChange={(e) => setIndustrySearch(e.target.value)}
+                    placeholder="Find an industry..."
+                    className="w-full rounded-lg border border-white/[0.1] bg-[#141418] py-2 pl-8 pr-3 text-xs text-[#f4f4f5] placeholder-[#71717a] outline-none focus:border-white/30"
+                  />
+                </div>
+
+                <div className="mt-2.5 max-h-56 space-y-1 overflow-y-auto pr-1">
+                  {!industrySearch.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryChange('All')}
+                      className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${
+                        activeCategory === 'All'
+                          ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
+                          : 'text-[#d4d4d8] hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <span>All industries</span>
+                      <span className="font-mono text-[11px] tabular-nums opacity-75">
+                        {catalogStats.templateCount}
+                      </span>
+                    </button>
+                  )}
+                  {orderedIndustries.map((ind) => {
+                    const selected = activeCategory === ind.id;
+                    return (
+                      <button
+                        key={ind.id}
+                        type="button"
+                        onClick={() => handleCategoryChange(ind.id)}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${
+                          selected
+                            ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
+                            : 'text-[#d4d4d8] hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <span className="truncate">{ind.label}</span>
+                        <span className="ml-2 shrink-0 font-mono text-[11px] tabular-nums opacity-75">
+                          {ind.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Visual Style */}
+              <div className="border-t border-white/[0.08] pt-5">
+                <p className="text-xs font-semibold text-[#f4f4f5]">Visual style</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                  {STYLE_FILTERS.map((sf) => {
+                    const active = activeStyle === sf.tag;
+                    return (
+                      <button
+                        key={sf.tag}
+                        type="button"
+                        onClick={() => {
+                          ensureFullCatalog();
+                          setActiveStyle(sf.tag);
+                          resetPagination();
+                        }}
+                        className={`cursor-pointer rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                          active
+                            ? 'border-[#e7b86b]/70 bg-[#e7b86b]/15 font-medium text-[#f4f4f5]'
+                            : 'border-white/[0.08] bg-[#141418] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
+                        }`}
+                      >
+                        {sf.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Role / Profession */}
+              <div className="border-t border-white/[0.08] pt-5">
+                <label htmlFor="drawer-role-select" className="text-xs font-semibold text-[#f4f4f5]">
+                  Role / profession
+                </label>
+                <select
+                  id="drawer-role-select"
+                  value={activeRole}
+                  onFocus={ensureFullCatalog}
+                  onChange={(e) => {
+                    ensureFullCatalog();
+                    setActiveRole(e.target.value);
+                    resetPagination();
+                  }}
+                  className="mt-2.5 w-full cursor-pointer rounded-lg border border-white/[0.1] bg-[#141418] px-3 py-2 text-xs text-[#f4f4f5] outline-none focus:border-white/30"
+                >
+                  <option value="All roles">All roles ({roleOptions.length})</option>
+                  {roleOptions.map(([r, count]) => (
+                    <option key={r} value={r}>
+                      {r} ({count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 4. Tech Stack */}
+              <div className="border-t border-white/[0.08] pt-5">
+                <p className="text-xs font-semibold text-[#f4f4f5]">Tech stack</p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {STACK_FILTERS.map((st) => {
+                    const active = activeStack === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          ensureFullCatalog();
+                          setActiveStack(st);
+                          resetPagination();
+                        }}
+                        className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                          active
+                            ? 'border-[#f4f4f5] bg-[#f4f4f5] font-medium text-[#09090b]'
+                            : 'border-white/[0.08] bg-[#141418] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 5. Collection */}
+              <div className="border-t border-white/[0.08] pt-5">
+                <p className="text-xs font-semibold text-[#f4f4f5]">Collection</p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {visibleCollections.map((col) => {
+                    const active = activeCollection === col;
+                    return (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => {
+                          ensureFullCatalog();
+                          setActiveCollection(col);
+                          resetPagination();
+                        }}
+                        className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                          active
+                            ? 'border-[#e7b86b]/70 bg-[#e7b86b]/15 font-medium text-[#f4f4f5]'
+                            : 'border-white/[0.08] bg-[#141418] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
+                        }`}
+                      >
+                        {col}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 6. Page Structure */}
+              <div className="border-t border-white/[0.08] pt-5">
+                <p className="text-xs font-semibold text-[#f4f4f5]">Page structure</p>
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  {STRUCTURE_FILTERS.map((str) => {
+                    const active = activeStructure === str;
+                    return (
+                      <button
+                        key={str}
+                        type="button"
+                        onClick={() => {
+                          ensureFullCatalog();
+                          setActiveStructure(str);
+                          resetPagination();
+                        }}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-2 text-center text-xs transition-colors ${
+                          active
+                            ? 'border-[#f4f4f5] bg-[#f4f4f5] font-medium text-[#09090b]'
+                            : 'border-white/[0.08] bg-[#141418] text-[#a1a1aa] hover:border-white/20 hover:text-[#f4f4f5]'
+                        }`}
+                      >
+                        {str === 'All structures' ? 'All' : str}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Sticky Drawer Footer */}
+            <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] bg-[#09090b] px-5 py-4">
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="cursor-pointer rounded-lg border border-white/[0.1] bg-[#141418] px-3.5 py-2 text-xs font-medium text-[#d4d4d8] hover:border-white/25 hover:text-white"
+              >
+                Reset all
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(false)}
+                className="flex-1 cursor-pointer rounded-lg bg-[#f4f4f5] px-4 py-2 text-xs font-semibold text-[#09090b] hover:bg-white"
+              >
+                Show {displayedTotalCount} templates
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <TemplatePreviewModal
         template={previewModalTemplate}
         onClose={() => setPreviewModalTemplate(null)}
@@ -1205,6 +1632,7 @@ export default function TemplatesCatalog() {
 function CatalogTemplateCard({
   template,
   liveGridEnabled,
+  isNewRelease = false,
   missingConcepts,
   onPreview,
   onTagClick,
@@ -1213,6 +1641,7 @@ function CatalogTemplateCard({
 }: {
   template: CatalogTemplate;
   liveGridEnabled: boolean;
+  isNewRelease?: boolean;
   missingConcepts?: string[];
   onPreview: () => void;
   onTagClick: (tag: string) => void;
@@ -1297,9 +1726,6 @@ function CatalogTemplateCard({
   const headline = template.headline || template.name;
   const dotColor = CATEGORY_DOT_COLORS[template.category] || '#a1a1aa';
   const isActivelyLoading = liveGridEnabled && qState.loading && !qState.loaded;
-  const isRecentlyAdded = Boolean(
-    template.registeredAt && template.registeredAt >= catalogStats.recentCutoffDate
-  );
 
   const displayTags = useMemo(() => {
     const priority = tags.filter((t) =>
@@ -1476,11 +1902,7 @@ function CatalogTemplateCard({
               <h3 className="truncate text-base font-semibold tracking-tight text-[#f4f4f5]">
                 {template.name}
               </h3>
-              {isRecentlyAdded && (
-                <span className="shrink-0 rounded border border-[#e7b86b]/40 bg-[#e7b86b]/12 px-1.5 py-0.5 font-mono text-[11px] text-[#e7b86b]">
-                  Recent
-                </span>
-              )}
+              {isNewRelease && <NewReleaseBadge className="shrink-0" />}
             </div>
             <p className="mt-0.5 truncate text-xs text-[#a1a1aa]">
               {template.role || template.profession} · {template.theme || 'Editorial Theme'}
@@ -1541,14 +1963,22 @@ function CatalogTemplateCard({
         </div>
 
         {/* Actions */}
-        <div className="mt-5 flex gap-2.5">
+        <div className="mt-5 flex gap-2">
+          <Link
+            href={`/labs/?mode=studio&import=${encodeURIComponent(template.id)}`}
+            title="Extract sections and customize visually in Studio"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#2a2a35] bg-[#14141b] py-2 text-center text-xs font-medium text-[#e4e4e7] transition-colors hover:border-[#e7b86b]/60 hover:text-white"
+          >
+            <Hammer className="h-3.5 w-3.5 text-[#e7b86b]" />
+            <span>Edit in Studio</span>
+          </Link>
           <a
             href={githubUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 rounded-lg border border-[#24242c] bg-[#141418] py-2 text-center text-xs font-medium text-[#d4d4d8] transition-colors hover:border-[#3f3f4a] hover:text-white"
+            className="rounded-lg border border-[#24242c] bg-[#141418] px-3 py-2 text-center text-xs font-medium text-[#d4d4d8] transition-colors hover:border-[#3f3f4a] hover:text-white"
           >
-            View code
+            Code
           </a>
           <a
             href={targetLink}

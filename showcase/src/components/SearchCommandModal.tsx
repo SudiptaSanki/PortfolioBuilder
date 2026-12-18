@@ -81,6 +81,8 @@ export default function SearchCommandModal({ open, onClose }: SearchCommandModal
         corrections: [],
         strictMatches: [],
         partialMatches: [],
+        fallbackMatches: [],
+        suggestedQueries: SUGGESTED_QUERIES,
       };
     }
     return runSmartSearch(searchIndex, query);
@@ -88,7 +90,13 @@ export default function SearchCommandModal({ open, onClose }: SearchCommandModal
 
   if (!open) return null;
 
-  const list = (result.strictMatches.length > 0 ? result.strictMatches : result.partialMatches).slice(0, 8);
+  const list = (
+    result.strictMatches.length > 0
+      ? result.strictMatches
+      : result.partialMatches.length > 0
+        ? result.partialMatches
+        : result.fallbackMatches
+  ).slice(0, 8);
 
   const navigateToCatalog = (qVal: string) => {
     const cleaned = qVal.trim();
@@ -123,12 +131,13 @@ export default function SearchCommandModal({ open, onClose }: SearchCommandModal
           <input
             ref={inputRef}
             type="text"
+            data-composite-input="true"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${catalogStats.templateCount} templates by style, color, role, or vibe...`}
+            placeholder={`Search ${catalogStats.templateCount} templates by role, color, or style...`}
             autoComplete="off"
             spellCheck={false}
-            className="h-14 w-full bg-transparent px-3.5 text-sm text-[#f4f4f5] placeholder-[#71717a] outline-none sm:text-base"
+            className="h-14 w-full bg-transparent px-3.5 text-sm text-[#f4f4f5] placeholder-[#71717a] outline-none focus:outline-none focus-visible:outline-none sm:text-base"
           />
           {query && (
             <button
@@ -188,10 +197,12 @@ export default function SearchCommandModal({ open, onClose }: SearchCommandModal
                     </>
                   ) : result.mode === 'no-exact-combo' ? (
                     <span className="text-[#e7b86b]">
-                      0 exact matches combining {result.terms.map((t) => t.canonical).join(' + ')}
+                      Closest matches combining {result.terms.map((t) => t.canonical).join(' + ')}
                     </span>
                   ) : (
-                    <span>No matches found</span>
+                    <span className="text-[#e7b86b]">
+                      Showing recommended templates · pick a suggested search
+                    </span>
                   )}
                   {result.corrections.length > 0 && (
                     <span className="ml-2 font-mono text-[11px] text-[#71717a]">
@@ -200,19 +211,34 @@ export default function SearchCommandModal({ open, onClose }: SearchCommandModal
                   )}
                 </div>
 
-                {result.terms.length > 0 && (
+                {result.mode === 'empty' && result.suggestedQueries.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {result.terms.map((t) => (
+                    {result.suggestedQueries.slice(0, 4).map((sq) => (
                       <button
-                        key={t.canonical}
+                        key={sq}
                         type="button"
-                        onClick={() => setQuery(t.canonical)}
+                        onClick={() => setQuery(sq)}
                         className="cursor-pointer rounded border border-[#272731] bg-[#191920] px-2 py-0.5 font-mono text-[10.5px] text-[#d4d4d8] hover:border-[#e7b86b]"
                       >
-                        {t.canonical} ({t.matchCount})
+                        {sq}
                       </button>
                     ))}
                   </div>
+                ) : (
+                  result.terms.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {result.terms.map((t) => (
+                        <button
+                          key={t.canonical}
+                          type="button"
+                          onClick={() => setQuery(t.canonical)}
+                          className="cursor-pointer rounded border border-[#272731] bg-[#191920] px-2 py-0.5 font-mono text-[10.5px] text-[#d4d4d8] hover:border-[#e7b86b]"
+                        >
+                          {t.canonical} ({t.matchCount})
+                        </button>
+                      ))}
+                    </div>
+                  )
                 )}
               </div>
 

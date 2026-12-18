@@ -2,7 +2,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Code2, Monitor, Smartphone, Tablet, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Code2, Hammer, Monitor, Smartphone, Tablet, X } from 'lucide-react';
 import { resolveTemplateUrl } from '@/lib/urlResolver';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
@@ -107,6 +108,16 @@ export default function TemplatePreviewModal({ template, onClose }: TemplatePrev
 
           {/* Actions */}
           <div className="flex items-center gap-2">
+            {template.id && (
+              <Link
+                href={`/labs/?mode=studio&import=${encodeURIComponent(template.id)}`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7b86b]/45 bg-[#191610] px-3 py-1.5 text-xs font-semibold text-[#f3cb84] transition-colors hover:border-[#e7b86b]/80 hover:text-white"
+              >
+                <Hammer className="h-3.5 w-3.5" />
+                <span>Edit in Visual Studio</span>
+              </Link>
+            )}
             <a
               href={resolved.githubUrl}
               target="_blank"

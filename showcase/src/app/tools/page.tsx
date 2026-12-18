@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Accessibility,
   ArrowUpRight,
@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import NewReleaseBadge from '@/components/NewReleaseBadge';
 import toolsRegistry from '@/data/tools-registry.json';
+import { computeNewBadgeSelection } from '@/lib/newBadgePolicy';
 
 interface StudioTool {
   id: string;
@@ -53,6 +55,22 @@ export default function ToolsPage() {
   const [activeId, setActiveId] = useState<string>('svg-studio');
   const [frameReady, setFrameReady] = useState(false);
   const workbenchRef = useRef<HTMLElement | null>(null);
+
+  const { badgedIds: newToolBadgeIds } = useMemo(
+    () => computeNewBadgeSelection(STUDIO_TOOLS, { entityType: 'tool' }),
+    []
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const requested = new URLSearchParams(window.location.search).get('tool');
+    if (requested && STUDIO_TOOLS.some((t) => t.id === requested)) {
+      Promise.resolve().then(() => {
+        setActiveId(requested);
+        setFrameReady(false);
+      });
+    }
+  }, []);
 
   const activeTool = useMemo(
     () => STUDIO_TOOLS.find((t) => t.id === activeId) || STUDIO_TOOLS[0],
@@ -168,6 +186,7 @@ export default function ToolsPage() {
                   >
                     <ToolIcon icon={tool.icon} className="h-3.5 w-3.5" />
                     <span>{tool.name}</span>
+                    {newToolBadgeIds.has(tool.id) && <NewReleaseBadge />}
                   </button>
                 );
               })}

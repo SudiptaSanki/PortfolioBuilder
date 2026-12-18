@@ -33,6 +33,33 @@ export const metadata: Metadata = {
   },
 };
 
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "Portfolio Builder",
+      url: "https://portfoliobuilders.pages.dev/",
+      description: `Open-source directory of ${tplCount} live deployed portfolio websites across ${indCount} industries, ${compCount} interactive UI components, Visual Page Studio, and ${toolCount} browser dev tools.`,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://portfoliobuilders.pages.dev/templates/?q={search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Portfolio Builder & Visual Page Studio",
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Web",
+      isAccessibleForFree: true,
+      license: "https://opensource.org/licenses/MIT",
+      url: "https://portfoliobuilders.pages.dev/",
+      softwareHelp: "https://portfoliobuilders.pages.dev/guide/",
+    },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -43,6 +70,12 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://sudiptasanki.github.io" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://sudiptasanki.github.io" />
+        <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Summary Index" />
+        <link rel="alternate" type="text/plain" href="/llms-full.txt" title="LLM Full Reference" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
       </head>
       <body className="antialiased bg-[#09090b] text-[#f4f4f5]">
         <AuthProvider>

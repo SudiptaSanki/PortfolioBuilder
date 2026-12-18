@@ -130,3 +130,68 @@ describe('Harsh Typo-Tolerant Semantic Search Engine (917 Real Templates)', () =
     assert.equal(r.partialCount, 0);
   });
 });
+
+describe('Zero-Dead-End Search v2: Partial Prefixes, Broken Words & Guaranteed Fallbacks', () => {
+  function runFullQueries(queries) {
+    const script = `
+      import fs from 'node:fs';
+      import { createSearchIndex, runSmartSearch } from './showcase/src/lib/smartSearch.ts';
+      const catalog = JSON.parse(fs.readFileSync('showcase/public/data/templates-catalog.json', 'utf8'));
+      const idx = createSearchIndex(catalog);
+      const out = {};
+      for (const q of ${JSON.stringify(queries)}) {
+        const r = runSmartSearch(idx, q);
+        out[q] = {
+          mode: r.mode,
+          corrections: r.corrections,
+          strictCount: r.strictMatches.length,
+          partialCount: r.partialMatches.length,
+          fallbackCount: r.fallbackMatches.length,
+          suggestedQueries: r.suggestedQueries,
+          topId: (r.strictMatches[0] || r.partialMatches[0] || r.fallbackMatches[0])?.item?.id,
+        };
+      }
+      console.log(JSON.stringify(out));
+    `;
+    const stdout = execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return JSON.parse(stdout.trim());
+  }
+
+  const v2 = runFullQueries([
+    'y2',
+    'y',
+    '3',
+    'bru',
+    'brtlst',
+    'archtct',
+    'darkgold',
+    'gld',
+    'drk',
+    'ai',
+    '3d',
+    'zxqwpk nonsense',
+  ]);
+
+  it('resolves "y2" prefix directly to "y2k" with strict Y2K template matches', () => {
+    assert.equal(v2['y2'].mode, 'strict');
+    assert.equal(v2['y2'].corrections[0]?.to, 'y2k');
+    assert.ok(v2['y2'].strictCount >= 15);
+  });
+
+  it('resolves 1-char, 2-char, vowel-dropped skeletons, and mashed compounds without dead ends', () => {
+    for (const q of ['y', '3', 'bru', 'brtlst', 'archtct', 'darkgold', 'gld', 'drk', 'ai', '3d']) {
+      assert.equal(v2[q].mode, 'strict', `Expected strict resolution for "${q}"`);
+      assert.ok(v2[q].strictCount > 0, `Expected non-empty matches for "${q}"`);
+    }
+  });
+
+  it('guarantees non-empty fallbackMatches and suggestedQueries even on random gibberish', () => {
+    assert.equal(v2['zxqwpk nonsense'].mode, 'empty');
+    assert.ok(v2['zxqwpk nonsense'].fallbackCount >= 12);
+    assert.ok(v2['zxqwpk nonsense'].suggestedQueries.length >= 4);
+  });
+});

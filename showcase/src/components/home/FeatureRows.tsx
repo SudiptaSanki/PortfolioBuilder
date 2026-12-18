@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from 'next/link';
-import { ArrowRight, Check, Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
@@ -10,49 +10,54 @@ import Reveal from '@/components/home/Reveal';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
-/* ---------- Shared row layout ---------- */
+interface SpecPair {
+  label: string;
+  value: string;
+}
 
 interface RowProps {
-  path: string;
   title: string;
   body: string;
-  points: string[];
+  specs: [SpecPair, SpecPair];
   cta: { href: string; label: string };
   secondaryCta?: { href: string; label: string };
   visual: ReactNode;
   flip?: boolean;
 }
 
-function FeatureRow({ path, title, body, points, cta, secondaryCta, visual, flip }: RowProps) {
+function FeatureRow({ title, body, specs, cta, secondaryCta, visual, flip }: RowProps) {
   return (
     <Reveal className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
       <div className={`lg:col-span-5 ${flip ? 'lg:order-2' : ''}`}>
-        <p className="font-mono text-xs text-[#71717a]">{path}</p>
-        <h3 className="mt-3 text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">{title}</h3>
-        <p className="mt-4 text-base text-[#a1a1aa]">{body}</p>
-        <ul className="mt-6 space-y-3">
-          {points.map((p) => (
-            <li key={p} className="flex gap-3 text-sm text-[#d4d4d8]">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#e7b86b]" />
-              <span>{p}</span>
-            </li>
+        <h3 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
+          {title}
+        </h3>
+        <p className="mt-4 text-base leading-relaxed text-[#a1a1aa]">{body}</p>
+
+        <dl className="mt-8 grid grid-cols-2 gap-6 border-t border-white/[0.08] pt-6">
+          {specs.map((spec) => (
+            <div key={spec.label}>
+              <dt className="text-xs text-[#71717a]">{spec.label}</dt>
+              <dd className="mt-1 text-sm font-medium text-[#e4e4e7]">{spec.value}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
+
         <div className="mt-8 flex flex-wrap items-center gap-6">
           <Link
             href={cta.href}
-            className="group inline-flex items-center gap-2 text-sm font-semibold text-[#f4f4f5] transition-colors duration-300 hover:text-[#e7b86b]"
+            className="group inline-flex items-center gap-2 text-sm font-semibold text-[#f4f4f5] transition-colors duration-200 hover:text-[#e7b86b]"
           >
             <span>{cta.label}</span>
-            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
           {secondaryCta && (
             <Link
               href={secondaryCta.href}
-              className="group inline-flex items-center gap-2 text-sm font-medium text-[#a1a1aa] transition-colors duration-300 hover:text-[#f4f4f5]"
+              className="group inline-flex items-center gap-2 text-sm font-medium text-[#a1a1aa] transition-colors duration-200 hover:text-[#f4f4f5]"
             >
               <span>{secondaryCta.label}</span>
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           )}
         </div>
@@ -64,25 +69,32 @@ function FeatureRow({ path, title, body, points, cta, secondaryCta, visual, flip
 
 function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114] ${className}`}>{children}</div>
+    <div
+      className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114] ${className}`}
+    >
+      {children}
+    </div>
   );
 }
 
-/* ---------- Visual 1: search + industries (real counts) ---------- */
-
+/* Visual 1: Search & Industry Index */
 function SearchVisual() {
-  const cats = [...(catalogStats.categoriesMeta || [])].sort((a, b) => b.count - a.count).slice(0, 7);
+  const cats = [...(catalogStats.categoriesMeta || [])]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 7);
   const max = cats[0]?.count || 1;
   return (
     <Panel>
       <div className="border-b border-white/[0.07] p-4">
         <Link
           href="/templates/?q=dark%20gold%20architect"
-          className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 transition-colors duration-300 hover:border-white/20"
+          className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 transition-colors duration-200 hover:border-white/25"
         >
           <Search className="h-4 w-4 text-[#71717a]" />
           <span className="flex-1 truncate text-sm text-[#f4f4f5]">dark gold architect</span>
-          <span className="hidden font-mono text-xs text-[#71717a] sm:inline">color · tone · role</span>
+          <span className="hidden font-mono text-xs text-[#71717a] sm:inline">
+            color · tone · role
+          </span>
         </Link>
       </div>
       <div className="p-4 sm:p-6">
@@ -97,9 +109,11 @@ function SearchVisual() {
             <li key={c.id}>
               <Link
                 href={`/templates/?category=${encodeURIComponent(c.id)}`}
-                className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-lg px-3 py-2 transition-colors duration-300 hover:bg-white/[0.04]"
+                className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-lg px-3 py-2 transition-colors duration-200 hover:bg-white/[0.04]"
               >
-                <span className="truncate text-sm text-[#d4d4d8] group-hover:text-white">{c.label}</span>
+                <span className="truncate text-sm text-[#d4d4d8] group-hover:text-white">
+                  {c.label}
+                </span>
                 <span className="font-mono text-xs tabular-nums text-[#a1a1aa]">{c.count}</span>
                 <span className="col-span-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
                   <span
@@ -119,8 +133,7 @@ function SearchVisual() {
   );
 }
 
-/* ---------- Visual 2: Labs editor (real group counts + export formats) ---------- */
-
+/* Visual 2: Component Labs & Sandbox */
 function LabsVisual() {
   const catCount = new Map<string, number>(
     (componentsMeta.categories || []).map((c: any) => [c.name, c.count])
@@ -145,7 +158,6 @@ function LabsVisual() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-12">
-        {/* Group list */}
         <ul className="hidden border-r border-white/[0.07] p-3 sm:col-span-4 sm:block">
           {groups.map((g, i) => (
             <li
@@ -160,7 +172,6 @@ function LabsVisual() {
           ))}
         </ul>
 
-        {/* Code + live preview */}
         <div className="sm:col-span-8">
           <pre className="overflow-x-auto border-b border-white/[0.07] p-4 font-mono text-xs leading-relaxed text-[#a1a1aa]">
             <code>
@@ -179,7 +190,7 @@ function LabsVisual() {
               <span className="text-[#e7b86b]">article</span>
               <span className="text-[#d4d4d8]"> class</span>
               <span className="text-[#71717a]">=</span>
-              <span className="text-[#a3c9a8]">&quot;tilt-card&quot;</span>
+              <span className="text-[#a3c9a8]">&quot;reveal-card&quot;</span>
               <span className="text-[#71717a]">{'>'}</span>
               <span className="text-[#71717a]">…</span>
               <span className="text-[#71717a]">{'</'}</span>
@@ -196,11 +207,11 @@ function LabsVisual() {
               ))}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-white/10 bg-[#181818] p-4">
+              <div className="rounded-xl border border-white/10 bg-[#141418] p-4">
                 <p className="text-xs text-[#71717a]">Hover reveal card</p>
                 <p className="mt-1 text-sm font-medium text-[#f4f4f5]">Card effects</p>
               </div>
-              <div className="rounded-xl border border-[#e7b86b]/40 bg-[#181818] p-4">
+              <div className="rounded-xl border border-[#e7b86b]/40 bg-[#141418] p-4">
                 <p className="text-xs text-[#71717a]">Split word reveal</p>
                 <p className="mt-1 text-sm font-medium text-[#f4f4f5]">Text effects</p>
               </div>
@@ -221,8 +232,7 @@ function LabsVisual() {
   );
 }
 
-/* ---------- Visual 3: agent transcript (real tool names, real template ids) ---------- */
-
+/* Visual 3: Agent Kit & MCP Server */
 function AgentVisual({ templates }: { templates: any[] }) {
   const picks = templates
     .filter((t) => t.palette && parseInt(String(t.palette.bg).slice(1, 3), 16) < 40)
@@ -238,18 +248,26 @@ function AgentVisual({ templates }: { templates: any[] }) {
       </div>
       <div className="space-y-5 p-4 font-mono text-xs leading-relaxed sm:p-6">
         <div>
-          <p className="text-[#71717a]">you</p>
-          <p className="mt-1 text-sm text-[#f4f4f5]">Find a dark portfolio for an infrastructure engineer and start from its code.</p>
+          <p className="text-[#71717a]">prompt</p>
+          <p className="mt-1 text-sm text-[#f4f4f5]">
+            Find a dark portfolio for an infrastructure engineer and start from its source.
+          </p>
         </div>
 
         <div className="rounded-xl border border-white/[0.07] bg-[#111114] p-4">
           <p>
             <span className="text-[#e7b86b]">search_templates</span>
-            <span className="text-[#71717a]"> {'{'} query: &quot;dark infrastructure&quot;, limit: 3 {'}'}</span>
+            <span className="text-[#71717a]">
+              {' '}
+              {'{'} query: &quot;dark infrastructure&quot;, limit: 3 {'}'}
+            </span>
           </p>
           <ul className="mt-3 space-y-2">
             {picks.map((t) => (
-              <li key={t.id} className="grid grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-3">
+              <li
+                key={t.id}
+                className="grid grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-3"
+              >
                 <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: t.palette.accent }} />
                 <span className="truncate text-[#d4d4d8]">{t.id}</span>
                 <span className="hidden text-[#71717a] sm:inline">{t.role}</span>
@@ -262,7 +280,10 @@ function AgentVisual({ templates }: { templates: any[] }) {
           <div className="rounded-xl border border-white/[0.07] bg-[#111114] p-4">
             <p>
               <span className="text-[#e7b86b]">get_template_code</span>
-              <span className="text-[#71717a]"> {'{'} templateId: &quot;{picks[0].id}&quot; {'}'}</span>
+              <span className="text-[#71717a]">
+                {' '}
+                {'{'} templateId: &quot;{picks[0].id}&quot; {'}'}
+              </span>
             </p>
             <p className="mt-3 text-[#a1a1aa]">template.json · index.html · styles.css · main.js</p>
           </div>
@@ -278,8 +299,7 @@ function AgentVisual({ templates }: { templates: any[] }) {
   );
 }
 
-/* ---------- Visual 4: hosting shards (from load-balancer snapshot) ---------- */
-
+/* Visual 4: Multi-Host Shards */
 const PROVIDER_LABEL: Record<string, string> = {
   'github-pages': 'GitHub Pages',
   'cloudflare-pages': 'Cloudflare Pages',
@@ -310,8 +330,12 @@ function HostingVisual() {
               className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 border-b border-white/[0.05] px-4 py-3 last:border-b-0 sm:px-6"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[#f4f4f5]">{PROVIDER_LABEL[s.provider] || s.provider}</p>
-                <p className="truncate font-mono text-xs text-[#71717a]">{(s.supportedStacks || []).join(' · ')}</p>
+                <p className="truncate text-sm font-medium text-[#f4f4f5]">
+                  {PROVIDER_LABEL[s.provider] || s.provider}
+                </p>
+                <p className="truncate font-mono text-xs text-[#71717a]">
+                  {(s.supportedStacks || []).join(' · ')}
+                </p>
               </div>
               <span className="text-right font-mono text-sm tabular-nums text-[#d4d4d8]">
                 {fmt(s.current?.templates || 0)}
@@ -327,73 +351,66 @@ function HostingVisual() {
   );
 }
 
-/* ---------- Section ---------- */
-
 export default function FeatureRows({ templates }: { templates: any[] }) {
   return (
     <section aria-labelledby="features-heading" className="mx-auto max-w-[1400px] px-5 py-24 sm:px-6">
       <Reveal className="max-w-[680px]">
-        <h2 id="features-heading" className="text-4xl font-semibold tracking-tight text-[#f4f4f5] sm:text-5xl">
-          Everything around the template, too
+        <h2 id="features-heading" className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-5xl">
+          Built for browsing, customizing, and shipping
         </h2>
-        <p className="mt-4 text-lg text-[#a1a1aa]">
-          Search that understands design words, a component lab for the sections you still need, and a server that
-          hands all of it to your coding agent.
+        <p className="mt-4 text-base leading-relaxed text-[#a1a1aa] sm:text-lg">
+          Search across colors and layouts extracted from real source files, test components in a live
+          sandbox, and expose the entire catalog to coding agents.
         </p>
       </Reveal>
 
       <div className="mt-20 space-y-24 lg:space-y-32">
         <FeatureRow
-          path="/templates/"
-          title="Search the way you would describe a site"
-          body={`Type a color, a mood, or a job title. Search reads the colors, layouts, and styles pulled from the code of all ${catalogStats.templateCount} templates, and it forgives typos.`}
-          points={[
-            'Preview any template on desktop, tablet, or phone before you open it',
-            `Filter by ${catalogStats.industryCount} industries and hundreds of specific roles`,
-            'Open the live site or jump straight to its source on GitHub',
+          title="Search by color, layout, or role"
+          body={`Type a job title, palette, or design style. Search indexes colors, typography, and layout traits pulled directly from all ${catalogStats.templateCount} templates and corrects common typos automatically.`}
+          specs={[
+            { label: 'Coverage', value: `${catalogStats.industryCount} industries · 372 roles` },
+            { label: 'Preview modes', value: 'Adaptive grid + full modal' },
           ]}
-          cta={{ href: '/templates/', label: 'Search templates' }}
+          cta={{ href: '/templates/', label: 'Open template directory' }}
           visual={<SearchVisual />}
         />
 
         <FeatureRow
           flip
-          path="/labs/"
-          title={`Build missing sections from ${fmt(componentsMeta.totalPieces)} components`}
-          body="Browse text effects, backgrounds, galleries, cards, and 3D pieces in six groups. Drop them into the Sandbox Builder, edit HTML, CSS, and JS live, and watch the console as you go."
-          points={[
-            'Switch between desktop, tablet, and mobile viewports while you edit',
-            `Export a standalone HTML file or a React component`,
-            `${componentsMeta.categoryCount} categories and ${catalogStats.packCount} standalone component packs`,
+          title={`Assemble missing sections from ${fmt(componentsMeta.totalPieces)} components`}
+          body="Browse text motion, backgrounds, galleries, navigation, and 3D interactions grouped cleanly inside Labs. Edit HTML, CSS, and JavaScript live with viewport toggles and runtime console output."
+          specs={[
+            {
+              label: 'Library depth',
+              value: `${componentsMeta.categoryCount} categories · ${catalogStats.packCount} packs`,
+            },
+            { label: 'Export formats', value: 'HTML, CSS, Tailwind, React' },
           ]}
           cta={{ href: '/labs/', label: 'Open Component Labs' }}
           visual={<LabsVisual />}
         />
 
         <FeatureRow
-          path="/agent-kit/"
-          title="Let your coding agent read the catalog"
-          body="A small MCP server ships with the repo. Point your editor at it and your agent can search templates, read their source, look up components, and follow written design skills."
-          points={[
-            'Six tools, no dependencies, runs locally over stdio',
-            'Eight design skills, six page prompts, and four page recipes',
-            'Config snippets for five editors and agent tools',
+          title="Connect your editor via local MCP"
+          body="A zero-dependency stdio MCP server ships inside the repository. Wire it into Claude Code, Cursor, VS Code, Windsurf, or Antigravity so your agent inspects real templates and design rules instead of guessing."
+          specs={[
+            { label: 'Server tools', value: '6 read and recommendation tools' },
+            { label: 'Agent Kit docs', value: '8 skills · 6 prompts · 4 recipes' },
           ]}
-          cta={{ href: '/agent-kit/', label: 'Connect the MCP server' }}
+          cta={{ href: '/agent-kit/', label: 'View Agent Kit and MCP setup' }}
           visual={<AgentVisual templates={templates} />}
         />
 
         <FeatureRow
           flip
-          path="/info/"
-          title="Every template runs on a free host"
-          body="Each template deploys to a host that suits its stack. Static HTML sits on GitHub Pages, Next.js on Vercel, and Vue or React builds on Netlify. A deploy only touches the hosts whose templates changed."
-          points={[
-            'Live preview links for every template',
-            'New hosts can be added without moving existing sites',
-            'Your copy deploys anywhere that serves static files',
+          title="Isolated free hosting shards and browser tools"
+          body="Static HTML sits on GitHub Pages, Next.js runs on Vercel, Vue and React deploy to Netlify, and Firebase Hosting serves interactive demos. Seven offline-ready browser tools cover SVG generation, shaders, and type scales."
+          specs={[
+            { label: 'Deploy routing', value: 'Per-shard GitHub Actions CI' },
+            { label: 'Browser utilities', value: `${catalogStats.toolCount} standalone dev tools` },
           ]}
-          cta={{ href: '/info/', label: 'See how hosting works' }}
+          cta={{ href: '/info/', label: 'Inspect hosting architecture' }}
           secondaryCta={{ href: '/tools/', label: `Open ${catalogStats.toolCount} browser tools` }}
           visual={<HostingVisual />}
         />

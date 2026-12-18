@@ -24,6 +24,8 @@ interface HeroSearchBarProps {
   catalog: SearchableTemplate[];
   searchIndex: SearchIndex<SearchableTemplate> | null;
   catalogLoading: boolean;
+  compact?: boolean;
+  className?: string;
   onFocusLoad: () => void;
   onQueryChange: (value: string) => void;
   onSubmitToCatalog: (value: string) => void;
@@ -35,6 +37,8 @@ export default function HeroSearchBar({
   catalog,
   searchIndex,
   catalogLoading,
+  compact = false,
+  className = '',
   onFocusLoad,
   onQueryChange,
   onSubmitToCatalog,
@@ -55,11 +59,11 @@ export default function HeroSearchBar({
     [activeIndex, query]
   );
 
-  const previewList = useMemo(
-    () =>
-      (result.strictMatches.length > 0 ? result.strictMatches : result.partialMatches).slice(0, 6),
-    [result]
-  );
+  const previewList = useMemo(() => {
+    if (result.strictMatches.length > 0) return result.strictMatches.slice(0, 6);
+    if (result.partialMatches.length > 0) return result.partialMatches.slice(0, 6);
+    return result.fallbackMatches.slice(0, 6);
+  }, [result]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -99,20 +103,28 @@ export default function HeroSearchBar({
   const showDropdown = open && query.trim().length > 0;
 
   return (
-    <div ref={containerRef} className="relative mt-8 max-w-2xl">
+    <div
+      ref={containerRef}
+      className={`relative ${compact ? 'w-full' : 'mt-7 max-w-2xl'} ${className}`}
+    >
       <form
         onSubmit={handleSubmit}
         role="search"
         aria-label="Search portfolio templates"
-        className="group relative flex items-center rounded-xl border border-[#32323e] bg-[#121217] transition-colors focus-within:border-[#e7b86b]"
+        className={`group relative flex items-center border border-white/[0.12] bg-[#111114] transition-[border-color,background-color] duration-200 hover:border-white/[0.2] focus-within:border-white/35 focus-within:bg-[#141418] ${
+          compact ? 'rounded-lg' : 'rounded-xl'
+        }`}
       >
         <Search
-          className="pointer-events-none ml-4 h-5 w-5 shrink-0 text-[#a1a1aa] transition-colors group-focus-within:text-[#e7b86b]"
+          className={`pointer-events-none shrink-0 text-[#71717a] transition-colors group-focus-within:text-[#e7b86b] ${
+            compact ? 'ml-3.5 h-4 w-4' : 'ml-4 h-4 w-4'
+          }`}
           aria-hidden="true"
         />
         <input
           ref={inputRef}
           type="text"
+          data-composite-input="true"
           value={query}
           onFocus={() => {
             onFocusLoad();
@@ -125,7 +137,7 @@ export default function HeroSearchBar({
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={`Search ${totalCount} templates by style, color, role, or vibe...`}
+          placeholder={`Search ${totalCount} templates by role, color, or style...`}
           role="combobox"
           aria-label="Search templates by style, color, role, or keyword"
           aria-expanded={showDropdown}
@@ -133,7 +145,9 @@ export default function HeroSearchBar({
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
-          className="h-14 w-full bg-transparent px-3.5 text-sm text-[#f4f4f5] placeholder-[#71717a] outline-none sm:text-[15px]"
+          className={`w-full bg-transparent text-[#f4f4f5] placeholder-[#71717a] outline-none focus:outline-none focus-visible:outline-none ${
+            compact ? 'h-10 px-3 text-sm' : 'h-12 px-3.5 text-sm sm:text-[15px]'
+          }`}
         />
 
         {query && (
@@ -145,43 +159,49 @@ export default function HeroSearchBar({
               inputRef.current?.focus();
             }}
             aria-label="Clear search query"
-            className="mr-1.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#71717a] transition-colors hover:bg-[#1e1e26] hover:text-[#f4f4f5]"
+            className="mr-1.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#71717a] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         )}
 
-        <kbd className="mr-2 hidden shrink-0 rounded border border-[#2a2a34] bg-[#18181f] px-1.5 py-0.5 font-mono text-[11px] text-[#71717a] sm:inline-block">
-          /
-        </kbd>
+        {!compact && (
+          <kbd className="mr-2 hidden shrink-0 rounded border border-white/[0.08] bg-[#18181d] px-1.5 py-0.5 font-mono text-[11px] text-[#71717a] sm:inline-block">
+            /
+          </kbd>
+        )}
 
-        <button
-          type="submit"
-          className="mr-2 inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-4 text-xs font-medium text-[#09090b] transition-colors hover:bg-white sm:text-sm"
-        >
-          <span>Search</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </button>
+        {!compact && (
+          <button
+            type="submit"
+            className="mr-1.5 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-3.5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white sm:text-sm"
+          >
+            <span>Search</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        )}
       </form>
 
-      {/* Quiet inline prompt examples (not a pill wall) */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#71717a]">
-        <span>Try:</span>
-        {QUICK_EXAMPLES.map((example) => (
-          <button
-            key={example}
-            type="button"
-            onClick={() => {
-              onFocusLoad();
-              onSubmitToCatalog(example);
-              setOpen(false);
-            }}
-            className="cursor-pointer text-[#a1a1aa] underline decoration-[#2c2c36] underline-offset-4 transition-colors hover:text-[#f4f4f5] hover:decoration-[#e7b86b]"
-          >
-            {example}
-          </button>
-        ))}
-      </div>
+      {/* Quiet inline prompt examples (only in full hero mode) */}
+      {!compact && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#71717a]">
+          <span>Try:</span>
+          {QUICK_EXAMPLES.map((example) => (
+            <button
+              key={example}
+              type="button"
+              onClick={() => {
+                onFocusLoad();
+                onSubmitToCatalog(example);
+                setOpen(false);
+              }}
+              className="cursor-pointer text-[#a1a1aa] underline decoration-white/15 underline-offset-4 transition-colors hover:text-[#f4f4f5] hover:decoration-[#e7b86b]"
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Live Semantic Preview Dropdown */}
       {showDropdown && (
@@ -189,7 +209,9 @@ export default function HeroSearchBar({
           id="hero-search-listbox"
           role="listbox"
           aria-label="Instant search matches"
-          className="absolute left-0 right-0 top-[60px] z-40 overflow-hidden rounded-xl border border-[#2c2c36] bg-[#101014] shadow-2xl shadow-black/60"
+          className={`absolute left-0 right-0 z-40 overflow-hidden rounded-xl border border-white/[0.12] bg-[#101014] shadow-2xl shadow-black/60 ${
+            compact ? 'top-[46px]' : 'top-[54px]'
+          }`}
         >
           {/* Status / Typo Correction Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f26] bg-[#141419] px-4 py-2.5 text-xs">
@@ -205,10 +227,12 @@ export default function HeroSearchBar({
                 </span>
               ) : result.mode === 'no-exact-combo' ? (
                 <span className="text-[#e7b86b]">
-                  0 exact matches combining {result.terms.map((t) => t.canonical).join(' + ')}
+                  Closest matches for {result.terms.map((t) => t.canonical).join(' + ')}
                 </span>
               ) : (
-                <span className="text-[#a1a1aa]">No matching templates found</span>
+                <span className="text-[#e7b86b]">
+                  Showing recommended templates · try a suggested tag
+                </span>
               )}
 
               {result.corrections.length > 0 && (
@@ -218,23 +242,42 @@ export default function HeroSearchBar({
               )}
             </div>
 
-            {result.terms.length > 0 && (
+            {result.mode === 'empty' && result.suggestedQueries.length > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5">
-                {result.terms.map((t) => (
+                {result.suggestedQueries.slice(0, 4).map((sq) => (
                   <button
-                    key={t.canonical}
+                    key={sq}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
-                      onQueryChange(t.canonical);
+                      onQueryChange(sq);
                       setActiveIdx(0);
                     }}
                     className="cursor-pointer rounded border border-[#272731] bg-[#191920] px-2 py-0.5 font-mono text-[10.5px] text-[#d4d4d8] hover:border-[#e7b86b]"
                   >
-                    {t.canonical} ({t.matchCount})
+                    {sq}
                   </button>
                 ))}
               </div>
+            ) : (
+              result.terms.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {result.terms.map((t) => (
+                    <button
+                      key={t.canonical}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        onQueryChange(t.canonical);
+                        setActiveIdx(0);
+                      }}
+                      className="cursor-pointer rounded border border-[#272731] bg-[#191920] px-2 py-0.5 font-mono text-[10.5px] text-[#d4d4d8] hover:border-[#e7b86b]"
+                    >
+                      {t.canonical} ({t.matchCount})
+                    </button>
+                  ))}
+                </div>
+              )
             )}
           </div>
 
@@ -315,7 +358,7 @@ export default function HeroSearchBar({
           )}
 
           {/* Footer CTA */}
-          {(result.strictMatches.length > 0 || result.partialMatches.length > 0) && (
+          {previewList.length > 0 && (
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
@@ -328,7 +371,7 @@ export default function HeroSearchBar({
               <span>
                 {result.mode === 'strict'
                   ? `View all ${result.strictMatches.length} matching templates in catalog`
-                  : `Inspect partial matches and filter options in catalog`}
+                  : `Browse matching and recommended templates in catalog`}
               </span>
               <span className="font-mono text-[11px] text-[#71717a]">Enter</span>
             </button>

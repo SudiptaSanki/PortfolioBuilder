@@ -9,25 +9,29 @@ const FOOTER_COLS = [
     title: 'Product',
     links: [
       { label: 'Templates', href: '/templates/' },
+      { label: 'Visual Page Studio', href: '/labs/?mode=studio' },
       { label: 'Component Labs', href: '/labs/' },
-      { label: 'Agent Kit', href: '/agent-kit/' },
-      { label: 'Dev tools', href: '/tools/' },
+      { label: 'Studio tools', href: '/tools/' },
+      { label: 'Agent Kit & MCP', href: '/agent-kit/' },
     ],
   },
   {
-    title: 'Project',
+    title: 'Project & Guide',
     links: [
-      { label: 'Overview', href: '/info/' },
-      { label: 'Admin', href: '/admin/' },
-      { label: 'GitHub', href: REPO, external: true },
+      { label: 'How it works', href: '/guide/' },
+      { label: 'Sponsors', href: '/sponsors/' },
+      { label: 'Architecture', href: '/info/' },
+      { label: 'Admin console', href: '/admin/' },
+      { label: 'AI manual (llms.txt)', href: '/llms-full.txt', external: true },
+    ],
+  },
+  {
+    title: 'Community & Legal',
+    links: [
+      { label: 'Terms & Attribution', href: '/terms/' },
+      { label: 'GitHub repository', href: REPO, external: true },
       { label: 'Contribute', href: `${REPO}/blob/main/CONTRIBUTING.md`, external: true },
-    ],
-  },
-  {
-    title: 'Community',
-    links: [
       { label: 'Code of conduct', href: `${REPO}/blob/main/CODE_OF_CONDUCT.md`, external: true },
-      { label: 'Report an issue', href: `${REPO}/issues`, external: true },
       { label: 'MIT license', href: `${REPO}/blob/main/LICENSE`, external: true },
     ],
   },
@@ -74,7 +78,12 @@ export default function SiteFooter() {
         ))}
       </div>
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] px-5 py-6 text-xs text-[#71717a] sm:px-6">
-        <span>MIT licensed. Built in the open on GitHub.</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>MIT licensed. Educational and open-source showcase.</span>
+          <Link href="/terms/" className="text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]">
+            Terms &amp; Attribution
+          </Link>
+        </div>
         <span className="font-mono">catalog {catalogStats.checksum}</span>
       </div>
     </footer>
