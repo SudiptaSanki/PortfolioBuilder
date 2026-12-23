@@ -84,5 +84,5 @@ npm run build
 All standard pull requests target the `develop` branch (`feature/* -> develop -> release/* -> main`). Contributors can submit lightweight static templates on shared hosting, self-hosted templates via **Track 1** or **Track 2**, or standalone component packs and tools with `npm run submit:component`. See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/contributing/component-submission.md](docs/contributing/component-submission.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 <!-- autobot:start -->
-<!-- s:ff004ce2 t:2026-12-23T14:46:14.982Z a:improved performance b:4637 -->
+<!-- s:2656cb03 t:2026-12-23T14:46:20.195Z a:updated test coverage b:7218 -->
 <!-- autobot:end -->
