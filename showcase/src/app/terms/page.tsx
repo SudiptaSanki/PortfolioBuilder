@@ -1,7 +1,38 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import {
+  SITE_ORIGIN,
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+  serializeJsonLd,
+} from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Terms, Attribution & Contributor Policy',
+  description:
+    'Educational purpose, MIT license terms, open-source asset attribution, contributor ownership retention, and takedown review policy for Portfolio Builder.',
+  path: '/terms/',
+  keywords: ['MIT license portfolio templates', 'attribution policy', 'contributor terms'],
+});
+
+const termsStructuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      url: `${SITE_ORIGIN}/terms/`,
+      name: 'Terms, Attribution, and Contributor Policy',
+      isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+    },
+    buildBreadcrumbJsonLd([
+      { name: 'Home', path: '/' },
+      { name: 'Terms & Attribution', path: '/terms/' },
+    ]),
+  ],
+};
 
 const REPO = 'https://github.com/SudiptaSanki/PortfolioBuilder';
 
@@ -17,6 +48,10 @@ const SECTIONS = [
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-[#09090b] text-[#f4f4f5]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(termsStructuredData) }}
+      />
       <SiteHeader />
 
       <main className="mx-auto max-w-[1400px] px-5 py-12 sm:px-6 sm:py-16">

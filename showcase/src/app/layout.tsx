@@ -1,61 +1,159 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import SmoothScroll from "@/components/SmoothScroll";
-import { AuthProvider } from "@/context/AuthContext";
-import catalogStats from "@/data/catalog-stats.json";
-import componentsMeta from "@/data/components-meta.json";
+import type { Metadata } from 'next';
+import { Geist, Geist_Mono } from 'next/font/google';
+import './globals.css';
+import SmoothScroll from '@/components/SmoothScroll';
+import { AuthProvider } from '@/context/AuthContext';
+import catalogStats from '@/data/catalog-stats.json';
+import componentsMeta from '@/data/components-meta.json';
+import {
+  GITHUB_REPO,
+  OG_IMAGE_PATH,
+  OG_IMAGE_URL,
+  SITE_NAME,
+  SITE_ORIGIN,
+  serializeJsonLd,
+} from '@/lib/seo';
 
 const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+  variable: '--font-geist-sans',
+  subsets: ['latin'],
 });
 
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
 });
 
-const tplCount = catalogStats.templateCount.toLocaleString("en-US");
+const tplCount = catalogStats.templateCount.toLocaleString('en-US');
 const indCount = catalogStats.industryCount;
-const compCount = componentsMeta.totalPieces.toLocaleString("en-US");
+const compCount = componentsMeta.totalPieces.toLocaleString('en-US');
 const packCount = catalogStats.packCount;
-const packModCount = catalogStats.packModuleCount.toLocaleString("en-US");
+const packModCount = catalogStats.packModuleCount.toLocaleString('en-US');
 const toolCount = catalogStats.toolCount;
 
+const defaultTitle = `Portfolio Builder: ${tplCount} Live Portfolio Templates & ${compCount} UI Components`;
+const defaultDescription = `Browse ${tplCount} live open-source portfolio templates across ${indCount} industries (HTML, React, Next.js, Vue, 3D WebGL), ${compCount} copyable CSS and JS UI components, ${packCount} packs (${packModCount} modules), Visual Page Studio, and ${toolCount} browser tools.`;
+
 export const metadata: Metadata = {
-  title: `Portfolio Builder: ${tplCount} Live Portfolio Templates, ${compCount} UI Components & ${packCount} Packs`,
-  description: `Browse ${tplCount} deployed open-source portfolio templates across ${indCount} industries, ${compCount} copyable CSS and JavaScript components, ${packCount} standalone component packs (${packModCount} modules), and ${toolCount} browser dev and SVG tools.`,
+  metadataBase: new URL(SITE_ORIGIN),
+  applicationName: SITE_NAME,
+  title: {
+    default: defaultTitle,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: defaultDescription,
+  keywords: [
+    'portfolio templates',
+    'free portfolio website templates',
+    'open source portfolio builder',
+    'UI components library',
+    'CSS JS effects',
+    '3D WebGL portfolio',
+    'React portfolio template',
+    'Next.js portfolio template',
+    'Vue portfolio template',
+    'HTML portfolio template',
+    'Visual Page Studio',
+    'MCP server portfolio',
+  ],
+  authors: [{ name: SITE_NAME, url: GITHUB_REPO }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  manifest: '/site.webmanifest',
+  category: 'technology',
   openGraph: {
-    title: "Portfolio Builder: Live Portfolio Templates, UI Components & SVG/Dev Tools",
-    description: `${tplCount} open-source portfolio templates, ${compCount} live CSS/JS UI components, ${packCount} component packs, and ${toolCount} standalone frontend tools.`,
-    type: "website",
+    title: defaultTitle,
+    description: defaultDescription,
+    url: `${SITE_ORIGIN}/`,
+    siteName: SITE_NAME,
+    type: 'website',
+    locale: 'en_US',
+    images: [
+      {
+        url: OG_IMAGE_PATH,
+        width: 1200,
+        height: 630,
+        alt: `Portfolio Builder: ${tplCount} Live Portfolio Templates and ${compCount} UI Components`,
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: defaultTitle,
+    description: defaultDescription,
+    images: [OG_IMAGE_PATH],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
 };
 
 const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
+  '@context': 'https://schema.org',
+  '@graph': [
     {
-      "@type": "WebSite",
-      name: "Portfolio Builder",
-      url: "https://portfoliobuilders.pages.dev/",
-      description: `Open-source directory of ${tplCount} live deployed portfolio websites across ${indCount} industries, ${compCount} interactive UI components, Visual Page Studio, and ${toolCount} browser dev tools.`,
+      '@type': 'Organization',
+      '@id': `${SITE_ORIGIN}/#organization`,
+      name: SITE_NAME,
+      url: `${SITE_ORIGIN}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${SITE_ORIGIN}/icon.png`,
+        width: 512,
+        height: 512,
+      },
+      sameAs: [GITHUB_REPO],
+      description: `Open-source web design directory and frontend studio hosting ${tplCount} live portfolio websites and ${compCount} reusable UI components under the MIT license.`,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_ORIGIN}/#website`,
+      name: SITE_NAME,
+      alternateName: ['PortfolioBuilder', 'Portfolio Builders'],
+      url: `${SITE_ORIGIN}/`,
+      publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+      inLanguage: 'en-US',
+      description: defaultDescription,
       potentialAction: {
-        "@type": "SearchAction",
-        target: "https://portfoliobuilders.pages.dev/templates/?q={search_term_string}",
-        "query-input": "required name=search_term_string",
+        '@type': 'SearchAction',
+        target: `${SITE_ORIGIN}/templates/?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
       },
     },
     {
-      "@type": "SoftwareApplication",
-      name: "Portfolio Builder & Visual Page Studio",
-      applicationCategory: "DeveloperApplication",
-      operatingSystem: "Web",
+      '@type': 'SoftwareApplication',
+      '@id': `${SITE_ORIGIN}/#app`,
+      name: 'Portfolio Builder & Visual Page Studio',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Web',
       isAccessibleForFree: true,
-      license: "https://opensource.org/licenses/MIT",
-      url: "https://portfoliobuilders.pages.dev/",
-      softwareHelp: "https://portfoliobuilders.pages.dev/guide/",
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+      license: 'https://opensource.org/licenses/MIT',
+      url: `${SITE_ORIGIN}/`,
+      image: OG_IMAGE_URL,
+      softwareHelp: `${SITE_ORIGIN}/guide/`,
+      codeRepository: GITHUB_REPO,
+      featureList: [
+        `${tplCount} live deployed portfolio templates across ${indCount} industries`,
+        `${compCount} copyable CSS and JavaScript UI components across 26 categories`,
+        `${packCount} standalone multi-stack component packs (${packModCount} modules)`,
+        'No-code Visual Page Studio with live section import and synced blob: tab preview',
+        '7-format code export (HTML, Split, Tailwind, React, Next.js, Vue, Svelte)',
+        `${toolCount} browser frontend and SVG generator tools`,
+        'Zero-dependency local stdio MCP server for AI coding agents',
+      ],
     },
   ],
 };
@@ -75,13 +173,15 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://esm.sh" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://portfolio4builders.web.app" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://portfolio4builders.vercel.app" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://portfolio4builders.netlify.app" crossOrigin="anonymous" />
         <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Summary Index" />
         <link rel="alternate" type="text/plain" href="/llms-full.txt" title="LLM Full Reference" />
+        <link rel="alternate" type="application/json" href="/.well-known/agent.json" title="AI Agent Manifest" />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
         />
       </head>
       <body className="antialiased bg-[#09090b] text-[#f4f4f5]">

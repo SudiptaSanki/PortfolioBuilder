@@ -1,12 +1,43 @@
 import type { Metadata } from 'next';
-import catalogStats from '@/data/catalog-stats.json';
-import componentsMeta from '@/data/components-meta.json';
+import {
+  SITE_ORIGIN,
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+  serializeJsonLd,
+} from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Sponsor Portfolio Builder: Founding & Ecosystem Brand Placements',
-  description: `Showcase your developer, cloud, AI, or design brand across ${catalogStats.templateCount} live portfolio templates, ${componentsMeta.totalPieces.toLocaleString('en-US')} UI components, Visual Page Studio, and our open-source GitHub repository.`,
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Sponsors & Open-Source Hosting Backers',
+  description:
+    'Support free open-source hosting for Portfolio Builder templates, Component Labs, and browser studio tools through transparent sponsorship tiers.',
+  path: '/sponsors/',
+  keywords: ['open source sponsorship', 'developer tool sponsors', 'Portfolio Builder sponsors'],
+});
+
+const sponsorsStructuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      url: `${SITE_ORIGIN}/sponsors/`,
+      name: 'Portfolio Builder Sponsors',
+      isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+    },
+    buildBreadcrumbJsonLd([
+      { name: 'Home', path: '/' },
+      { name: 'Sponsors', path: '/sponsors/' },
+    ]),
+  ],
 };
 
 export default function SponsorsLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(sponsorsStructuredData) }}
+      />
+      {children}
+    </>
+  );
 }

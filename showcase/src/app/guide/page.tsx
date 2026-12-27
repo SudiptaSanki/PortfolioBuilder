@@ -20,6 +20,7 @@ import SiteFooter from '@/components/SiteFooter';
 import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
 import toolsRegistry from '@/data/tools-registry.json';
+import { GUIDE_FAQS } from '@/lib/seo';
 
 const LLMS_FULL_URL = 'https://portfoliobuilders.pages.dev/llms-full.txt';
 const LLMS_SUMMARY_URL = 'https://portfoliobuilders.pages.dev/llms.txt';
@@ -177,7 +178,7 @@ export default function GuidePage() {
               icon={<LayoutTemplate className="h-4 w-4 text-[#e7b86b]" />}
               title={`Templates Directory (/templates/)`}
               href="/templates/"
-              cta="Browse 917 templates"
+              cta={`Browse ${tplCount} templates`}
               description={`Search and filter all ${tplCount} deployed templates across ${catalogStats.industryCount} industries using the slide-over Filters drawer, preview across Desktop/Tablet/Mobile, or send any template's sections into Visual Page Studio.`}
             />
             <PageGuideCard
@@ -356,7 +357,7 @@ export default function GuidePage() {
         </section>
 
         {/* Section 4: How "New" Badges Work Automatically */}
-        <section className="pt-12">
+        <section className="border-b border-white/[0.08] py-12">
           <h2 className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
             How automated release badges work
           </h2>
@@ -369,6 +370,25 @@ export default function GuidePage() {
             Updates to website buttons, navigation, or bugfixes inside existing templates never
             trigger release badges.
           </p>
+        </section>
+
+        {/* Section 5: Direct Q&A for Quick Answers (AEO) */}
+        <section className="pt-12" aria-labelledby="guide-faq-heading">
+          <h2 id="guide-faq-heading" className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
+            Frequently asked questions
+          </h2>
+          <div className="mt-5 divide-y divide-white/[0.08] border-y border-white/[0.08]">
+            {GUIDE_FAQS.map((faq) => (
+              <details key={faq.q} className="py-4">
+                <summary className="cursor-pointer list-none text-sm font-medium text-[#f4f4f5] hover:text-white">
+                  {faq.q}
+                </summary>
+                <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-[#a1a1aa]">
+                  {faq.a}
+                </p>
+              </details>
+            ))}
+          </div>
         </section>
       </main>
 
