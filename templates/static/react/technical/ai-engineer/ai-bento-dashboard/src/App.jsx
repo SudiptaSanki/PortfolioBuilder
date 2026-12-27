@@ -19,7 +19,7 @@ function App() {
         fontSize: '0.85rem',
         opacity: 0.75
       }}>
-        &copy; {new Date().getFullYear()} Modern AI Architecture &bull; Alex Rivera
+        &copy; {new Date().getFullYear()} Modern AI Architecture &bull; Rohan Mehta
       </footer>
     </div>
   );

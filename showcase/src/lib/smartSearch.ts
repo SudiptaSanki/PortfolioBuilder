@@ -105,12 +105,12 @@ const SINGLE_CHAR_CONCEPTS: Record<string, string> = {
 };
 
 const DEFAULT_SUGGESTED_QUERIES = [
+  '3d websites',
+  'cyberpunk 3d',
+  'fantasy 3d',
+  'ai bento',
   'y2k gaming',
-  'dark gold architect',
   'cream minimal doctor',
-  'brutalist 3d',
-  'neon green fitness',
-  'editorial photographer',
 ];
 
 // Generic query filler words stripped ONLY when other substantive terms exist
@@ -129,7 +129,13 @@ const COMPOUND_PATTERNS: Array<[RegExp, string]> = [
   [/\bgame\s+dev(?:eloper|elopment)?\b/gi, 'gamedev'],
   [/\bvideo\s+game(?:s)?\b/gi, 'gaming'],
   [/\be[\s-]?sports?\b/gi, 'esports'],
+  [/\b3\s*d\s+web(?:site|sites|page|pages)?\b/gi, '3d'],
   [/\b3\s*d\b/gi, '3d'],
+  [/\bcyber\s+punk\b/gi, 'cyberpunk'],
+  [/\bmulti[\s-]?verse\b/gi, 'multiverse'],
+  [/\bday[\s/-]?night\b/gi, 'daynight'],
+  [/\bchat[\s-]?bot\b/gi, 'chatbot'],
+  [/\bbento\s+grid\b/gi, 'bento'],
   [/\bweb\s+gl\b/gi, 'webgl'],
   [/\be[\s-]?commerce\b/gi, 'ecommerce'],
   [/\bonline\s+(?:shop|store)\b/gi, 'ecommerce'],
@@ -425,7 +431,77 @@ const SEMANTIC_EXPANSIONS: Record<string, Array<[string, number]>> = {
   ],
   bento: [
     ['bento', 1.0],
+    ['dashboard', 0.84],
     ['masonry', 0.78],
+  ],
+  dashboard: [
+    ['dashboard', 1.0],
+    ['bento', 0.84],
+    ['analytics', 0.80],
+    ['telemetry', 0.76],
+    ['ai', 0.66],
+  ],
+  fantasy: [
+    ['fantasy', 1.0],
+    ['dragon', 0.90],
+    ['castle', 0.88],
+    ['magical', 0.86],
+    ['magic', 0.86],
+    ['enchanted', 0.86],
+    ['storybook', 0.78],
+    ['medieval', 0.76],
+    ['realm', 0.80],
+  ],
+  dragon: [
+    ['dragon', 1.0],
+    ['fantasy', 0.90],
+    ['castle', 0.80],
+    ['3d-webgl', 0.70],
+  ],
+  multiverse: [
+    ['multiverse', 1.0],
+    ['portal', 0.92],
+    ['dimension', 0.88],
+    ['nexus', 0.80],
+    ['cyberpunk', 0.70],
+    ['fantasy', 0.70],
+  ],
+  portal: [
+    ['portal', 1.0],
+    ['multiverse', 0.92],
+    ['gateway', 0.86],
+    ['dimension', 0.82],
+  ],
+  globe: [
+    ['globe', 1.0],
+    ['earth', 0.86],
+    ['planet', 0.82],
+    ['orbital', 0.78],
+  ],
+  chatbot: [
+    ['chatbot', 1.0],
+    ['assistant', 0.88],
+    ['ai', 0.74],
+    ['interactive', 0.72],
+  ],
+  daynight: [
+    ['daynight', 1.0],
+    ['light-dark', 0.96],
+    ['toggle', 0.74],
+  ],
+  react: [
+    ['react', 1.0],
+    ['vite', 0.76],
+    ['frontend', 0.74],
+    ['nextjs', 0.70],
+  ],
+  designer: [
+    ['designer', 1.0],
+    ['creative', 0.84],
+    ['artist', 0.80],
+    ['ui', 0.78],
+    ['ux', 0.78],
+    ['studio', 0.72],
   ],
   motion: [
     ['kinetic-motion', 0.92],
@@ -1048,6 +1124,22 @@ function splitMashedCompound(token: string, index: SearchIndex): string[] | null
   return null;
 }
 
+const LONG_FILLER_WORDS = Array.from(FILLER_WORDS).filter((w) => w.length >= 5);
+
+function isFillerOrTypoFiller(token: string, index?: SearchIndex): boolean {
+  if (FILLER_WORDS.has(token)) return true;
+  if (token.length < 5) return false;
+  if (index && (index.vocab.has(token) || Boolean(SEMANTIC_EXPANSIONS[token]))) {
+    return false;
+  }
+  for (const fw of LONG_FILLER_WORDS) {
+    if (Math.abs(fw.length - token.length) > 1) continue;
+    if (fw[0] !== token[0]) continue;
+    if (damerauLevenshtein(token, fw, 1) <= 1) return true;
+  }
+  return false;
+}
+
 function normalizeQueryToTokens(rawQuery: string, index?: SearchIndex): string[] {
   let q = rawQuery.toLowerCase().trim();
   if (!q) return [];
@@ -1066,7 +1158,7 @@ function normalizeQueryToTokens(rawQuery: string, index?: SearchIndex): string[]
   const multiChar = allClean.filter((t) => t.length >= 2);
   const rawTokens = multiChar.length > 0 ? multiChar : allClean;
 
-  const substantive = rawTokens.filter((t) => !FILLER_WORDS.has(t));
+  const substantive = rawTokens.filter((t) => !isFillerOrTypoFiller(t, index));
   const baseTokens = substantive.length > 0 ? substantive : rawTokens;
 
   // Split mashed compound words like "darkgold" -> ["dark", "gold"] or "y2kgaming" -> ["y2k", "gaming"]

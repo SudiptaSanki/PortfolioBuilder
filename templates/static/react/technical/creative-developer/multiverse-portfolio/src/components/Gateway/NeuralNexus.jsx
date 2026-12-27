@@ -172,7 +172,7 @@ export default function NeuralNexus({ onSelect }) {
         transition: 'opacity 0.1s'
       }}>
         <p>MATRIX_INTEGRITY: 100%</p>
-        <p>© ALEX RIVERA</p>
+        <p>© TARIQ MENSAH</p>
       </div>
     </div>
   );

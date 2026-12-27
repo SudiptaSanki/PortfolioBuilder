@@ -132,7 +132,7 @@ const Footer = () => {
     <FooterContainer>
       <FooterInner>
         <TopRow>
-          <Brand>Alex Rivera</Brand>
+          <Brand>Maya Lin</Brand>
 
           <NavRow>
             <FooterLink href="#about">About</FooterLink>
@@ -155,7 +155,7 @@ const Footer = () => {
         </TopRow>
 
         <BottomRow>
-          <span>&copy; {new Date().getFullYear()} Alex Rivera. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} Maya Lin. All rights reserved.</span>
           <BackToTop type="button" onClick={scrollToTop}>
             <ArrowUp size={14} />
             Back to top

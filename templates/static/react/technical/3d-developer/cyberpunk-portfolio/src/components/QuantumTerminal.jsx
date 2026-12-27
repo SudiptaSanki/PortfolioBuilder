@@ -266,7 +266,7 @@ export default function QuantumTerminal() {
           </div>
           <div className="qt-user-line">
             <span className="material-symbols-outlined">verified_user</span>
-            USER IDENTIFIED: <span className="qt-user-badge">ADMIN_ALEX</span>
+            USER IDENTIFIED: <span className="qt-user-badge">ADMIN_DEVON</span>
           </div>
         </div>
       </div>
@@ -282,7 +282,7 @@ export default function QuantumTerminal() {
         <div className="qt-footer-right">
           <div className="qt-footer-c">THE_QUANTUM_TERMINAL</div>
           <div>v3.0.0-GOD_MODE</div>
-          <div>© 2024 ALEX RIVERA</div>
+          <div>© 2024 DEVON SATO</div>
         </div>
       </div>
     </div>

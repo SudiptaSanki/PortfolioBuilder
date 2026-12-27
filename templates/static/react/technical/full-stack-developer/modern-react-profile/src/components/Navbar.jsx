@@ -106,7 +106,7 @@ const Navbar = ({ theme, toggleTheme }) => {
 
   return (
     <Nav>
-      <Logo href="#hero">Alex Rivera</Logo>
+      <Logo href="#hero">Maya Lin</Logo>
 
       <NavLinks>
         <NavLink href="#about">About</NavLink>

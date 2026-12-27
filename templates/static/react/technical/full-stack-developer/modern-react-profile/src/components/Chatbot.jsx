@@ -212,9 +212,9 @@ const SendBtn = styled.button`
 
 const responses = {
   hi: "Hello. I'm Nova, the portfolio assistant. Ask about skills, projects, or how to get in touch.",
-  hello: "Hi there. Ask about Alex's skills, projects, or contact details.",
+  hello: "Hi there. Ask about Maya's skills, projects, or contact details.",
   help: "Try asking about:\n- Projects\n- Skills\n- Contact info\n- About",
-  about: "Alex builds responsive web applications and scalable backend tools with React, Node.js, and Python.",
+  about: "Maya builds responsive web applications and scalable backend tools with React, Node.js, and Python.",
   skills: "Core stack includes Python, JavaScript, React, Node.js, C++, and cloud deployment tools.",
   projects: "Check the Projects section above to browse Atlas Learning, KeyPulse Trainer, and Studio North.",
   contact: "You can reach out by email or LinkedIn in the Contact section below.",

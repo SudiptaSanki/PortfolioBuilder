@@ -199,4 +199,30 @@ describe('Zero-Dead-End Search v2: Partial Prefixes, Broken Words & Guaranteed F
     assert.ok(v2['zxqwpk nonsense'].fallbackCount >= 12);
     assert.ok(v2['zxqwpk nonsense'].suggestedQueries.length >= 4);
   });
+
+  it('matches 3D, cyberpunk, fantasy, multiverse, bento, and misspelled filler queries cleanly', () => {
+    const custom = runTsSearchQueries([
+      '3d websit',
+      'cyber portfolio designer',
+      'cybrpunk desiner',
+      'fantsy dragon',
+      'multivers portal',
+      'bnto ai',
+      '3d globe',
+      'day night developer',
+    ]);
+    assert.equal(custom['3d websit'].mode, 'strict');
+    assert.ok(custom['3d websit'].strictCount >= 50);
+    assert.equal(custom['cyber portfolio designer'].mode, 'strict');
+    assert.ok(custom['cyber portfolio designer'].strictTop.some((x) => x.id === 'multiverse-portfolio' || x.id === 'cyberpunk-portfolio'));
+    assert.equal(custom['cybrpunk desiner'].mode, 'strict');
+    assert.equal(custom['cybrpunk desiner'].strictTop[0]?.id, 'multiverse-portfolio');
+    assert.equal(custom['fantsy dragon'].strictTop[0]?.id, 'fantasy-portfolio');
+    assert.equal(custom['multivers portal'].strictTop[0]?.id, 'multiverse-portfolio');
+    assert.equal(custom['bnto ai'].strictTop[0]?.id, 'ai-bento-dashboard');
+    assert.ok(custom['3d globe'].strictCount <= 15);
+    assert.ok(custom['3d globe'].strictTop.some((x) => x.id === 'cyberpunk-portfolio'));
+    assert.equal(custom['day night developer'].strictTop[0]?.id, 'modern-react-profile');
+    assert.ok(custom['day night developer'].strictCount <= 10);
+  });
 });

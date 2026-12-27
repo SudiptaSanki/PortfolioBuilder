@@ -115,7 +115,18 @@ function writeShardDirectoryIndex(outDir, provider, shardInfo, stagedItems) {
   const rows = stagedItems
     .map((item) => {
       const href = `./${item.deployPath}/`;
-      return `      <li>
+      const searchBlob = [
+        item.name,
+        item.role,
+        item.stack,
+        item.deployPath,
+        item.description || '',
+        ...(item.tags || []),
+        ...(item.aliases || []),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return `      <li data-search="${escapeHtml(searchBlob)}">
         <a href="${href}">
           <span class="name">${escapeHtml(item.name)}</span>
           <span class="meta">${escapeHtml(item.role)} &middot; ${escapeHtml(item.stack)} &middot; /${escapeHtml(item.deployPath)}</span>
@@ -135,24 +146,106 @@ function writeShardDirectoryIndex(outDir, provider, shardInfo, stagedItems) {
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #f4f4f5; }
     main { max-width: 860px; margin: 0 auto; padding: 48px 24px; }
     h1 { font-size: 26px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.02em; }
-    p { color: #a1a1aa; font-size: 14px; margin: 0 0 28px; line-height: 1.6; }
-    a.home { display: inline-block; margin-bottom: 28px; padding: 8px 14px; border-radius: 8px; background: #f4f4f5; color: #09090b; font-size: 13px; font-weight: 500; text-decoration: none; }
+    p { color: #a1a1aa; font-size: 14px; margin: 0 0 20px; line-height: 1.6; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px; }
+    a.home { display: inline-flex; align-items: center; padding: 9px 14px; border-radius: 8px; background: #f4f4f5; color: #09090b; font-size: 13px; font-weight: 600; text-decoration: none; }
+    a.home:hover { background: #ffffff; }
+    .search-box { position: relative; flex: 1; min-width: 240px; display: flex; align-items: center; border-radius: 9px; border: 1px solid #27272a; background: #111114; }
+    .search-box:focus-within { border-color: #71717a; }
+    .search-icon { position: absolute; left: 12px; width: 16px; height: 16px; color: #a1a1aa; pointer-events: none; }
+    .search-box input { width: 100%; height: 38px; padding: 0 36px 0 38px; border: 0; background: transparent; color: #f4f4f5; font-size: 13px; outline: none; }
+    .search-box input::placeholder { color: #71717a; }
+    .clear-btn { position: absolute; right: 8px; display: none; border: 0; background: transparent; color: #a1a1aa; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+    .clear-btn.visible { display: inline-block; }
+    .count { font-size: 12px; color: #71717a; margin: 0 0 12px; font-family: ui-monospace, monospace; }
     ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
     li a { display: block; padding: 14px 16px; border-radius: 10px; border: 1px solid #1f1f24; background: #111114; color: #f4f4f5; text-decoration: none; }
     li a:hover { border-color: #3f3f48; }
+    li.hidden { display: none; }
     .name { display: block; font-size: 15px; font-weight: 600; }
     .meta { display: block; margin-top: 4px; font-size: 12px; color: #a1a1aa; font-family: ui-monospace, monospace; }
+    .empty { display: none; padding: 20px; border-radius: 10px; border: 1px solid #1f1f24; background: #111114; color: #a1a1aa; font-size: 13px; }
+    .empty a { color: #f4f4f5; text-decoration: underline; }
   </style>
 </head>
 <body>
   <main>
     <h1>${escapeHtml(shardInfo?.name || provider)}</h1>
-    <p>Dedicated hosting shard for <strong>${escapeHtml(provider)}</strong> (${stagedItems.length} deployed ${stagedItems.length === 1 ? 'template' : 'templates'}). Browse the full catalog on Portfolio Builder.</p>
-    <a class="home" href="https://portfoliobuilders.pages.dev">Open Portfolio Builder Showcase</a>
-    <ul>
+    <p>Dedicated hosting shard for <strong>${escapeHtml(provider)}</strong> (${stagedItems.length} deployed ${stagedItems.length === 1 ? 'template' : 'templates'}). Search this shard below or browse the full catalog on Portfolio Builder.</p>
+    <div class="actions">
+      <div class="search-box" role="search">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="shard-search" type="search" placeholder="Search by name, 3D, cyberpunk, fantasy, bento, role..." aria-label="Search templates on this shard" autocomplete="off" spellcheck="false">
+        <button id="shard-clear" class="clear-btn" type="button" aria-label="Clear search">&times;</button>
+      </div>
+      <a id="showcase-link" class="home" href="https://portfoliobuilders.pages.dev/templates/">Browse Full Gallery</a>
+    </div>
+    <p id="shard-count" class="count">Showing ${stagedItems.length} of ${stagedItems.length}</p>
+    <ul id="shard-list">
 ${rows || '      <li><span class="meta">No templates currently assigned to this shard.</span></li>'}
     </ul>
+    <div id="shard-empty" class="empty">
+      No exact match on this shard. <a id="empty-showcase-link" href="https://portfoliobuilders.pages.dev/templates/">Search all templates in the main gallery</a>.
+    </div>
   </main>
+  <script>
+    (function () {
+      var input = document.getElementById('shard-search');
+      var clearBtn = document.getElementById('shard-clear');
+      var countEl = document.getElementById('shard-count');
+      var emptyEl = document.getElementById('shard-empty');
+      var showcaseLink = document.getElementById('showcase-link');
+      var emptyShowcaseLink = document.getElementById('empty-showcase-link');
+      var items = Array.prototype.slice.call(document.querySelectorAll('#shard-list li[data-search]'));
+      var total = items.length;
+      var filler = { website: 1, websites: 1, portfolio: 1, portfolios: 1, template: 1, templates: 1, site: 1, sites: 1, design: 1, page: 1 };
+      function editNear(a, b) {
+        if (Math.abs(a.length - b.length) > 1) return false;
+        if (a === b) return true;
+        var i = 0, j = 0, edits = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] === b[j]) { i++; j++; continue; }
+          if (++edits > 1) return false;
+          if (a.length > b.length) i++;
+          else if (b.length > a.length) j++;
+          else { i++; j++; }
+        }
+        return true;
+      }
+      function tokenMatches(tok, blob, words) {
+        if (blob.indexOf(tok) !== -1) return true;
+        if (tok.length >= 4) {
+          for (var w = 0; w < words.length; w++) {
+            if (words[w].length >= 4 && editNear(tok, words[w])) return true;
+          }
+        }
+        return false;
+      }
+      function filter() {
+        var raw = (input.value || '').trim();
+        clearBtn.classList.toggle('visible', raw.length > 0);
+        var url = raw ? 'https://portfoliobuilders.pages.dev/templates/?q=' + encodeURIComponent(raw) : 'https://portfoliobuilders.pages.dev/templates/';
+        showcaseLink.href = url;
+        emptyShowcaseLink.href = url;
+        var rawTokens = raw.toLowerCase().replace(/[^a-z0-9+#-]+/g, ' ').split(/\\s+/).filter(Boolean);
+        var tokens = rawTokens.filter(function (t) { return !filler[t]; });
+        if (!tokens.length) tokens = rawTokens;
+        var shown = 0;
+        for (var i = 0; i < items.length; i++) {
+          var li = items[i];
+          var blob = li.getAttribute('data-search') || '';
+          var words = blob.split(/[^a-z0-9]+/).filter(Boolean);
+          var ok = !tokens.length || tokens.every(function (t) { return tokenMatches(t, blob, words); });
+          li.classList.toggle('hidden', !ok);
+          if (ok) shown++;
+        }
+        countEl.textContent = 'Showing ' + shown + ' of ' + total;
+        emptyEl.style.display = shown === 0 && total > 0 ? 'block' : 'none';
+      }
+      input.addEventListener('input', filter);
+      clearBtn.addEventListener('click', function () { input.value = ''; filter(); input.focus(); });
+    })();
+  </script>
 </body>
 </html>
 `;
@@ -440,6 +533,9 @@ function main() {
       name: data.name || data.id,
       role: data.role || '',
       stack: data.stack || data.framework || '',
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      aliases: Array.isArray(data.aliases) ? data.aliases : [],
+      description: data.description || '',
       deployPath,
     });
   }

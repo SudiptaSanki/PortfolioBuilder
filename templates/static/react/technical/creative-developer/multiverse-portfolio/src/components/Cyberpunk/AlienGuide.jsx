@@ -15,7 +15,7 @@ const TOUR_STEPS = {
     },
     {
       x: '30%', y: '35%',
-      message: "Here's the AGENT PROFILE — ALEX is a Full-Stack Developer working globally. Check out the bio data and status!",
+      message: "Here's the AGENT PROFILE — TARIQ is a Full-Stack Developer working globally. Check out the bio data and status!",
       pointer: 'left',
     },
     {
@@ -49,7 +49,7 @@ const TOUR_STEPS = {
   contact: [
     {
       x: '75%', y: '40%',
-      message: "Fill in your details here and hit TRANSMIT to send a message directly to ALEX. Encrypted channel! 📡",
+      message: "Fill in your details here and hit TRANSMIT to send a message directly to TARIQ. Encrypted channel! 📡",
       pointer: 'right',
     },
     {

@@ -94,7 +94,7 @@ const FantasyLayout = ({ onBack }) => {
         fontFamily: "'MedievalSharp', cursive", fontSize: 9, color: 'rgba(212,165,66,0.25)', textAlign: 'right', lineHeight: 1.8,
       }}>
         <p>REALM INTEGRITY: 100% ✦</p>
-        <p>© ALEX RIVERA ✦</p>
+        <p>© TARIQ MENSAH ✦</p>
       </div>
     </div>
   );

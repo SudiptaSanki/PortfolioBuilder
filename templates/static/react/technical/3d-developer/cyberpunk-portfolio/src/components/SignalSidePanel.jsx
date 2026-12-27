@@ -233,7 +233,7 @@ const SignalSidePanel = ({ navigateTo }) => {
                     textAlign: 'center',
                   }}
                 >
-                  ✅ TRANSMISSION SUCCESSFUL — Message delivered to ALEX
+                  ✅ TRANSMISSION SUCCESSFUL — Message delivered to DEVON
                 </motion.div>
               )}
               {status === 'error' && (

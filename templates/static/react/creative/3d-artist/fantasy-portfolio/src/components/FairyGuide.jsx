@@ -7,7 +7,7 @@ import FairyChat from './FairyChat';
 const TOUR_STEPS = {
   home: [
     { x: '50%', y: '16px', message: "✨ Welcome to the Kingdom, traveler! This enchanted header lets you navigate between the realms — Kingdom, Dragon's Lair, and Giant's Grove!", pointer: 'top' },
-    { x: '30%', y: '35%', message: "🏰 Behold the Archmage's profile! ALEX is a master coder working globally — read the ancient scroll to learn more!", pointer: 'left' },
+    { x: '30%', y: '35%', message: "🏰 Behold the Archmage's profile! CLARA is a master coder working globally — read the ancient scroll to learn more!", pointer: 'left' },
     { x: '30%', y: '65%', message: "⚡ These are the Six Enchantments — powerful skills the Archmage has mastered. Hover over each to feel their magic!", pointer: 'left' },
     { x: '85%', y: '40%', message: "🔮 The Magic Orb of Power! Gaze into it to see the Archmage's realm statistics. A window into digital sorcery!", pointer: 'right' },
     { x: '50%', y: '92%', message: "✨ The Navigation Orbs — magical portals to each realm! Kingdom, Dragon's Lair, and Giant's Grove await. Tour complete! 🌟", pointer: 'bottom' },

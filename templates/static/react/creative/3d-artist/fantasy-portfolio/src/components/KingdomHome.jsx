@@ -40,7 +40,7 @@ const KingdomHome = ({ navigateTo }) => {
             fontWeight: 900, color: '#D4A542', marginBottom: 4, letterSpacing: '0.1em',
             textShadow: '0 0 30px rgba(212,165,66,0.4), 0 2px 4px rgba(0,0,0,0.5)',
           }}>
-          ALEX
+          CLARA
         </motion.h1>
         <motion.h2 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }}
           style={{

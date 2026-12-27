@@ -101,7 +101,7 @@ const Intro = ({ onComplete }) => {
       
       <div className="intro-container">
         <div className="intro-logo">
-          Alex
+          Maya
           <img src="./bot-avatar.jpg" alt="AI Avatar" className="bot-avatar" />
         </div>
         <p className="intro-text">

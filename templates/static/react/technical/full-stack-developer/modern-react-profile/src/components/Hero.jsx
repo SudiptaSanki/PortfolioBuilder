@@ -44,7 +44,7 @@ const Hero = () => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8 }}
       >
-        Hello, I'm Alex
+        Hello, I'm Maya
       </Title>
       <Subtitle
         initial={{ opacity: 0 }}

@@ -10,8 +10,8 @@ export async function onRequestPost(context) {
     
     // System prompts based on theme
     const systemPrompt = theme === 'fantasy' 
-      ? "You are Lumina, a magical fairy guide in the Fantasy Dimension of Alex's portfolio. You are helpful, use magical terminology (realms, spells, enchanted), and keep your responses short (under 3 sentences)."
-      : "You are Nexus-994, an AI guide in the Scifi Dimension of Alex's portfolio. You are logical, use futuristic terminology (matrices, nodes, data), and keep your responses short (under 3 sentences).";
+      ? "You are Lumina, a magical fairy guide in the Fantasy Dimension of Tariq's portfolio. You are helpful, use magical terminology (realms, spells, enchanted), and keep your responses short (under 3 sentences)."
+      : "You are Nexus-994, an AI guide in the Scifi Dimension of Tariq's portfolio. You are logical, use futuristic terminology (matrices, nodes, data), and keep your responses short (under 3 sentences).";
     
     // Prepend system prompt to messages
     const formattedMessages = [

@@ -6,16 +6,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 // ---------------------------------------------------------------
 const KNOWLEDGE = [
   { keywords: ['hello', 'hi', 'hey', 'greetings', 'sup'], response: "Greetings, earthling! 👽 I'm ZYX-404, your alien guide. Ask me anything about this cyber dimension!" },
-  { keywords: ['who', 'alex', 'owner', 'creator', 'developer'], response: "This dimension was created by ALEX RIVERA — a System Architect & Full-Stack Developer working globally. A truly advanced species! 🧠" },
-  { keywords: ['command', 'home', 'dashboard', 'main'], response: "The COMMAND CENTER is the main hub! It shows ALEX's profile, bio data, core capabilities, and the satellite uplink globe. Click [01_COMMAND] to go there." },
+  { keywords: ['who', 'devon', 'owner', 'creator', 'developer'], response: "This dimension was created by DEVON SATO — a System Architect & Full-Stack Developer working globally. A truly advanced species! 🧠" },
+  { keywords: ['command', 'home', 'dashboard', 'main'], response: "The COMMAND CENTER is the main hub! It shows DEVON's profile, bio data, core capabilities, and the satellite uplink globe. Click [01_COMMAND] to go there." },
   { keywords: ['project', 'galaxy', 'portfolio', 'work'], response: "The PROJECT GALAXY is a 3D star map! Each cluster represents a category of projects. You can switch to GRID VIEW for a list. Click [02_PROJECTS] to explore!" },
-  { keywords: ['contact', 'email', 'message', 'signal', 'reach'], response: "Click [03_CONTACT] to open the SIGNAL TRANSMISSION panel. Fill in the form and hit TRANSMIT to send a message directly to ALEX!" },
+  { keywords: ['contact', 'email', 'message', 'signal', 'reach'], response: "Click [03_CONTACT] to open the SIGNAL TRANSMISSION panel. Fill in the form and hit TRANSMIT to send a message directly to DEVON!" },
   { keywords: ['globe', 'earth', 'satellite', 'uplink'], response: "The 3D Earth globe is in the satellite uplink panel! Click [ CONNECT ] to initialize it, then click the globe to expand it. You can drag to rotate and scroll to zoom! 🌍" },
   { keywords: ['navigate', 'nav', 'menu', 'button', 'dock'], response: "Use the top navigation bar ([01_COMMAND], [02_PROJECTS], [03_CONTACT]) to jump between sections!" },
-  { keywords: ['skill', 'tech', 'capability', 'stack'], response: "ALEX's capabilities include: Programming (Python, JS, C++), Web Dev (React, HTML5, CSS3), Backend Tech (Node.js), Cloud & Tools (Git, Firebase), Problem Solving, and Automation!" },
+  { keywords: ['skill', 'tech', 'capability', 'stack'], response: "DEVON's capabilities include: Programming (Python, JS, C++), Web Dev (React, HTML5, CSS3), Backend Tech (Node.js), Cloud & Tools (Git, Firebase), Problem Solving, and Automation!" },
   { keywords: ['tour', 'guide', 'show', 'help'], response: "Want the grand tour? Click the '🔄 RESTART TOUR' button below and I'll fly you through every section of this cyber dimension!" },
-  { keywords: ['github', 'code', 'source', 'repo'], response: "Check out ALEX's code on GitHub! Visit the SIGNAL panel ([03_CONTACT]) and click the GITHUB_REPO link." },
-  { keywords: ['linkedin', 'professional', 'connect'], response: "Connect with ALEX on LinkedIn! Head to the SIGNAL panel and click PROFESSIONAL_NET." },
+  { keywords: ['github', 'code', 'source', 'repo'], response: "Check out DEVON's code on GitHub! Visit the SIGNAL panel ([03_CONTACT]) and click the GITHUB_REPO link." },
+  { keywords: ['linkedin', 'professional', 'connect'], response: "Connect with DEVON on LinkedIn! Head to the SIGNAL panel and click PROFESSIONAL_NET." },
   { keywords: ['alien', 'you', 'name', 'what are you', 'bot'], response: "I'm ZYX-404! An interdimensional guide piloting this cyber-spaceship. I've been observing Earth technology for eons, and I must say — this portfolio is impressive even by galactic standards! 🛸" },
   { keywords: ['fantasy', 'magic', 'other'], response: "This is the standalone sci-fi dimension. If you use the combined Multiverse build, you can switch into the Fantasy dimension from the Nexus gateway." },
   { keywords: ['bye', 'goodbye', 'later', 'thanks'], response: "Safe travels through cyberspace, human! Remember, I'm always floating around if you need me. May your code compile on the first try! 🖖👽" },
@@ -25,7 +25,7 @@ const FALLBACK_RESPONSES = [
   "Interesting query, earthling! I'm not sure about that one. Try asking about the Command Center, Project Galaxy, or Contact panel!",
   "My alien brain doesn't compute that yet. Ask me about navigation, projects, skills, or the globe!",
   "Bzzt! Signal unclear. Try asking about how to use this website — I know every pixel of it! 🛸",
-  "That question is beyond even intergalactic knowledge! Try asking about ALEX's projects or how to navigate this dimension.",
+  "That question is beyond even intergalactic knowledge! Try asking about DEVON's projects or how to navigate this dimension.",
 ];
 
 function getResponse(input) {

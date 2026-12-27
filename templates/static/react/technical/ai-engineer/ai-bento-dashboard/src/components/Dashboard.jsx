@@ -85,7 +85,7 @@ const Dashboard = () => {
           </div>
           
           <h1 style={{ fontSize: '3rem', fontWeight: '800', lineHeight: '1.1', marginBottom: '1rem' }}>
-            ALEX RIVERA
+            ROHAN MEHTA
             <span style={{ display: 'block', fontSize: '1.5rem', fontWeight: '400', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
               AI/ML ENGINEER
             </span>

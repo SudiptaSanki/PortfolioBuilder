@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 // Fantasy knowledge base for the fairy chatbot
 const KNOWLEDGE = [
   { keywords: ['hello', 'hi', 'hey', 'greetings'], response: "✨ Greetings, noble traveler! I am Lumina, your fairy guide through this enchanted realm. Ask me anything about the kingdom!" },
-  { keywords: ['who', 'alex', 'owner', 'creator', 'developer'], response: "🏰 This realm was forged by ALEX RIVERA — the Archmage of Code and Keeper of the Digital Realm. A master of the programming arts!" },
+  { keywords: ['who', 'tariq', 'owner', 'creator', 'developer'], response: "🏰 This realm was forged by TARIQ MENSAH — the Archmage of Code and Keeper of the Digital Realm. A master of the programming arts!" },
   { keywords: ['kingdom', 'home', 'castle', 'main'], response: "🏰 The Kingdom is the great hall! Here you'll find the Archmage's profile, enchantments (skills), and a Magic Orb of power. Navigate there using the castle icon!" },
   { keywords: ['project', 'dragon', 'lair', 'work', 'spellbook'], response: "🐉 The Dragon's Lair holds ancient spellbooks — each one a project crafted by the Archmage! Brave the dragon to discover the treasures within!" },
   { keywords: ['contact', 'email', 'message', 'giant', 'grove', 'raven'], response: "🌿 Visit the Giant's Grove to send a message via enchanted scroll! The gentle giant will help deliver your words to the Archmage." },

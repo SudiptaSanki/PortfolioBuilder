@@ -54,7 +54,7 @@ const CommandCenter = ({ navigateTo }) => {
                     </div>
                     <h1 className="text-4xl lg:text-6xl font-display font-black text-white mb-2 tracking-wider"
                         style={{ textShadow: '0 0 30px rgba(0,240,255,0.5)' }}>
-                        ALEX
+                        TARIQ
                     </h1>
                     <h2 className="text-lg lg:text-xl font-display text-primary mb-8 tracking-widest">
                         SYSTEM_ARCHITECT <span className="text-white/30">|</span> FULL-STACK DEV

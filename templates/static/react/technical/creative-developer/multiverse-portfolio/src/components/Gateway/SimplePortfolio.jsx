@@ -117,7 +117,7 @@ export default function SimplePortfolio({ onSelect }) {
       {/* Sticky Navbar */}
       <nav className="fixed top-0 left-0 w-full z-50 bg-[#0a0c10]/80 backdrop-blur-md border-b border-white/10 px-6 py-4 flex justify-between items-center">
         <div className="text-xl font-bold font-sans text-white cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          ALEX<span className="text-gray-500">.DEV</span>
+          TARIQ<span className="text-gray-500">.DEV</span>
         </div>
         <div className="flex gap-6 text-sm font-sans text-gray-300">
           <button onClick={() => document.getElementById('projects-section').scrollIntoView({ behavior: 'smooth' })} className="hover:text-white transition-colors">Projects</button>
@@ -135,7 +135,7 @@ export default function SimplePortfolio({ onSelect }) {
           className="mb-24"
         >
           <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-500 font-sans">
-            Hi. I'm Alex. <br />
+            Hi. I'm Tariq. <br />
             A Creative Developer.
           </h1>
           <p className="text-gray-400 text-lg md:text-xl max-w-2xl font-sans">

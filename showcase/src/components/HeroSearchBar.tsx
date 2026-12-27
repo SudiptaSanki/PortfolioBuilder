@@ -11,11 +11,12 @@ import {
 import { resolveTemplateUrl } from '@/lib/urlResolver';
 
 const QUICK_EXAMPLES = [
+  '3d websites',
+  'cyberpunk 3d',
+  'fantasy 3d',
+  'ai bento',
   'y2k gaming',
-  'dark gold architect',
   'cream minimal doctor',
-  'brutalist 3d',
-  'neon green fitness',
 ];
 
 interface HeroSearchBarProps {
@@ -101,6 +102,7 @@ export default function HeroSearchBar({
   };
 
   const showDropdown = open && query.trim().length > 0;
+  const showEmptyHints = open && compact && query.trim().length === 0;
 
   return (
     <div
@@ -116,7 +118,7 @@ export default function HeroSearchBar({
         }`}
       >
         <Search
-          className={`pointer-events-none shrink-0 text-[#71717a] transition-colors group-focus-within:text-[#e7b86b] ${
+          className={`pointer-events-none shrink-0 text-[#a1a1aa] transition-colors group-focus-within:text-[#e7b86b] ${
             compact ? 'ml-3.5 h-4 w-4' : 'ml-4 h-4 w-4'
           }`}
           aria-hidden="true"
@@ -137,10 +139,10 @@ export default function HeroSearchBar({
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={`Search ${totalCount} templates by role, color, or style...`}
+          placeholder={`Search ${totalCount} templates by role, 3D, cyberpunk, color, or style...`}
           role="combobox"
           aria-label="Search templates by style, color, role, or keyword"
-          aria-expanded={showDropdown}
+          aria-expanded={showDropdown || showEmptyHints}
           aria-controls="hero-search-listbox"
           aria-autocomplete="list"
           autoComplete="off"
@@ -162,6 +164,18 @@ export default function HeroSearchBar({
             className="mr-1.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#71717a] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
           >
             <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+
+        {compact && (
+          <button
+            type="submit"
+            aria-label="Search templates"
+            title="Search templates"
+            className="mr-1.5 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.06] px-2.5 text-xs font-medium text-[#e4e4e7] transition-colors hover:border-white/[0.2] hover:bg-white/[0.12] hover:text-white"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Search</span>
           </button>
         )}
 
@@ -200,6 +214,37 @@ export default function HeroSearchBar({
               {example}
             </button>
           ))}
+        </div>
+      )}
+
+      {/* Quick Search Hints when compact search box is focused and empty */}
+      {showEmptyHints && (
+        <div
+          id="hero-search-listbox"
+          className="absolute left-0 right-0 top-[46px] z-40 overflow-hidden rounded-xl border border-white/[0.12] bg-[#101014] p-3.5 shadow-2xl shadow-black/60"
+        >
+          <p className="mb-2 text-[11px] font-medium text-[#71717a]">
+            Popular searches (typo-tolerant)
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onFocusLoad();
+                  onQueryChange(example);
+                  onSubmitToCatalog(example);
+                  setOpen(false);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#16161b] px-2.5 py-1 text-xs text-[#d4d4d8] transition-colors hover:border-[#e7b86b]/60 hover:text-white"
+              >
+                <Search className="h-3 w-3 text-[#71717a]" aria-hidden="true" />
+                <span>{example}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
