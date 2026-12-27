@@ -27,3 +27,12 @@
 5. **Verify Live Before Bulk Template Edits**:
    - Never mass-modify, consolidate, or delete templates under `templates/` without first delivering a grouped report with complete live `https://` preview links and receiving explicit user approval of which templates to update.
    - Separate runtime asset/copy defects (HTML/CSS/JS loaded in the browser) from metadata-only issues (`template.json`, `CREDITS.md`), and verify JS strings (`\u2014`, awards, metrics) directly instead of trusting catalog tags alone.
+
+## Hosting & Shard Zero-Identity Rulebook
+
+6. **Template Shards Hold Zero Independent Identity (Root Redirect Only)**:
+   - `https://portfoliobuilders.pages.dev/` is the ONLY public Showcase, catalog, search, and brand page.
+   - Template hosting shards (`portfolio4builders.web.app`, `portfolio4builders.vercel.app`, `portfolio4builders.netlify.app`, `templates-01.portfoliobuilders.pages.dev`, `sudiptasanki.github.io/PortfolioBuilder`, `portfoliobuilders.workers.dev`, and any future shard accounts) exist ONLY to serve template subpaths (`/<category>/<role>/<slug>/...`).
+   - NEVER render a directory listing, link list, search bar, pool name, or standalone landing page on any shard root (`/`).
+   - Every shard root (`/` and `/index.html`) MUST redirect immediately to `https://portfoliobuilders.pages.dev/` via provider-level HTTP 301/308 redirects plus a zero-link HTML fallback, `robots.txt` (`Disallow: /`), and `X-Robots-Tag: noindex, nofollow`, while preserving HTTP 200 and `frame-ancestors` headers on all template subpaths.
+   - Full policy and checklist: `docs/architecture/HOSTING-AND-SHARD-RULEBOOK.md` (enforced by `tests/deploy-plan.test.js`).

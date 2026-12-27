@@ -2,6 +2,8 @@
 
 Template hosting shards for Vercel, Netlify, Firebase Hosting, and Cloudflare Pages deploy through one workflow: `.github/workflows/deploy-shards.yml`.
 
+> **Mandatory Rulebook:** Every template shard MUST redirect `/` and `/index.html` immediately to `https://portfoliobuilders.pages.dev/` with zero directory UI, zero links, `robots.txt` (`Disallow: /`), and `X-Robots-Tag: noindex, nofollow`. See [HOSTING-AND-SHARD-RULEBOOK.md](./HOSTING-AND-SHARD-RULEBOOK.md).
+
 ## How a Push Picks Shards
 
 When commits land on `main` touching template files or deploy configuration, the `plan` job runs `scripts/plan-shard-deploys.js` against the push diff (`before..HEAD`):

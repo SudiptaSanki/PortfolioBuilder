@@ -43,6 +43,6 @@ export default {
       );
     }
 
-    return Response.redirect(env.SHOWCASE_URL || 'https://portfoliobuilders.pages.dev', 302);
+    return Response.redirect(env.SHOWCASE_URL || 'https://portfoliobuilders.pages.dev/', 301);
   },
 };

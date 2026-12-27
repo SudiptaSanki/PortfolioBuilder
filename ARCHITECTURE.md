@@ -35,7 +35,9 @@ The UI components library (`Effects Shelf`, 5,965 live pieces) lives at `showcas
 
 ## 3. Isolated Per-Shard CI/CD (GitHub Actions Environments)
 
-Each hosting shard stages **only** the templates assigned to it via `scripts/stage-provider.js <provider> <outDir> --shard <shardId>`, orchestrated from `.github/workflows/deploy-shards.yml` (see [SHARD-DEPLOY-PIPELINE.md](docs/architecture/SHARD-DEPLOY-PIPELINE.md)):
+Each hosting shard stages **only** the templates assigned to it via `scripts/stage-provider.js <provider> <outDir> --shard <shardId>`, orchestrated from `.github/workflows/deploy-shards.yml` (see [SHARD-DEPLOY-PIPELINE.md](docs/architecture/SHARD-DEPLOY-PIPELINE.md) and [HOSTING-AND-SHARD-RULEBOOK.md](docs/architecture/HOSTING-AND-SHARD-RULEBOOK.md)):
+
+- **Zero-identity shard roots:** Every template shard domain (`portfolio4builders.web.app`, `portfolio4builders.vercel.app`, `portfolio4builders.netlify.app`, `templates-01.portfoliobuilders.pages.dev`, `sudiptasanki.github.io/PortfolioBuilder`, `portfoliobuilders.workers.dev`) serves ONLY its deployed template subpaths and immediately redirects bare `/` and `/index.html` to `https://portfoliobuilders.pages.dev/` with zero links, zero directory lists, `robots.txt` (`Disallow: /`), and `X-Robots-Tag: noindex, nofollow`.
 
 - **Diff-scoped dispatcher (`scripts/plan-shard-deploys.js`):** Every push to `main` maps changed files to the exact affected `shard` IDs in `deployments/shards.json`. Unrelated shards are never built or notified.
 - **Per-account GitHub Environments:** Vercel (`vercel-runtime-01`), Netlify (`netlify-static-01`), Firebase Hosting (`firebase-static-01`), and Cloudflare Pages (`cloudflare-static-01`) each bind to a matching GitHub Environment storing generic provider secrets (`VERCEL_TOKEN`, `NETLIFY_AUTH_TOKEN`, `FIREBASE_SERVICE_ACCOUNT`, `CLOUDFLARE_API_TOKEN`, etc.). Missing environment secrets emit a warning and skip cleanly.

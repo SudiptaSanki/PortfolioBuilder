@@ -21,6 +21,6 @@ See [SHARD-DEPLOY-PIPELINE.md](../../docs/architecture/SHARD-DEPLOY-PIPELINE.md)
 
 ## Live URL Pattern
 
-- Root shard index: `https://portfolio4builders.vercel.app/`
+- Root `/` and `/index.html`: permanent HTTP 308 redirect to `https://portfoliobuilders.pages.dev/` (no standalone shard page; see `docs/architecture/HOSTING-AND-SHARD-RULEBOOK.md`).
 - Individual Next.js projects: `https://portfolio4builders.vercel.app/<category>/<role>/<slug>/`
 - Example: `https://portfolio4builders.vercel.app/business/nextjs-developer/next-corporate/`
