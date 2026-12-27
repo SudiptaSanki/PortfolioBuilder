@@ -48,6 +48,7 @@ export default function GuidePage() {
 
   const tplCount = catalogStats.templateCount.toLocaleString('en-US');
   const compCount = componentsMeta.totalPieces.toLocaleString('en-US');
+  const packCount = catalogStats.packCount;
 
   return (
     <div className="min-h-screen bg-[#09090b] text-[#f4f4f5]">
@@ -183,15 +184,15 @@ export default function GuidePage() {
               icon={<Layers className="h-4 w-4 text-[#e7b86b]" />}
               title={`Labs: Browse Components (/labs/)`}
               href="/labs/"
-              cta="Browse 7,357 components"
-              description={`Click any of the ${compCount} CSS and JS components across 26 categories (or 8 standalone packs) to test live motion, tune sliders for speed/radius/glow, copy code, or send the piece into Visual Page Studio.`}
+              cta={`Browse ${compCount} components`}
+              description={`Click any of the ${compCount} CSS and JS components across 26 categories (or ${packCount} standalone packs) to test live motion, tune sliders for speed/radius/glow, copy code, or send the piece into Visual Page Studio.`}
             />
             <PageGuideCard
               icon={<Hammer className="h-4 w-4 text-[#e7b86b]" />}
               title="Labs: Visual Page Studio (/labs/?mode=studio)"
               href="/labs/?mode=studio"
               cta="Launch Visual Studio"
-              description="Combine sections extracted from any of the 917 templates with custom UI blocks. Reorder via drag-and-drop, edit inline without coding, edit raw HTML/CSS/JS when needed, launch a synced blob: tab, and export in 6 frameworks."
+              description={`Combine sections extracted from any of the ${tplCount} templates with custom UI blocks. Reorder via drag-and-drop, edit inline without coding, edit raw HTML/CSS/JS when needed, launch a synced blob: tab, and export in 7 formats.`}
             />
             <PageGuideCard
               icon={<Wrench className="h-4 w-4 text-[#e7b86b]" />}

@@ -245,7 +245,8 @@ function wirePending() {
   pending.forEach(function (p) {
     if (p.m.kind === "curated") {
       try { wireCurated(p.m.id, p.stage); } catch (err) { console.warn("wire failed:", p.m.id, err); }
-    } else if (p.c.js) {
+    } else if (p.m.kind === "gen" && p.c.js) {
+      /* Built-in procedural Effects Shelf modules only; user-pasted code never runs here */
       try { new Function("root", p.c.js)(p.stage); }
       catch (err) { console.warn("wire failed:", p.m.id, err); }
     }
@@ -336,7 +337,37 @@ function buildCard(m) {
     toast(on ? m.name + " added to the kit" : m.name + " removed from the kit");
   });
 
+  var studioBtn = document.createElement("button");
+  studioBtn.type = "button";
+  studioBtn.className = "card-copy";
+  studioBtn.textContent = "+ Studio";
+  studioBtn.title = "Insert this component into Visual Page Studio";
+  studioBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var p = palFor(m);
+    var cssVars = ":root{--bg:" + (p.bg || "#09090b") + ";--surface:" + (p.surface || "#121217") + ";--ink:" + (p.ink || "#f4f4f5") + ";--muted:" + (p.muted || "#a1a1aa") + ";--accent:" + (p.accent || "#e7b86b") + ";}\n";
+    var payload = {
+      id: m.id,
+      name: m.name,
+      category: m.cat,
+      html: resolveVars(c.html || "", p),
+      css: cssVars + resolveVars(c.rawCss || "", p),
+      js: c.js || "",
+      jsMode: "scoped-root"
+    };
+    try { localStorage.setItem("pb:pending-studio-component", JSON.stringify(payload)); } catch (err) {}
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: "pb-add-to-studio", component: payload }, window.location.origin);
+        toast("Added " + m.name + " to Visual Page Studio");
+        return;
+      } catch (err) {}
+    }
+    window.open("/labs/?mode=studio", "_blank", "noopener");
+  });
+
   foot.appendChild(kit);
+  foot.appendChild(studioBtn);
   foot.appendChild(copy);
 
   art.appendChild(view);

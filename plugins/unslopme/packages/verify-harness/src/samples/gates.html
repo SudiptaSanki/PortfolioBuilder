@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gate sample — a page that fails both 1.3.0 gates</title>
+  <style>
+    body { margin: 0; background: #0d1117; color: #e8eef6; font-family: system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 24px; }
+    h1 { font-size: 2rem; margin: 0 0 8px; }
+    .row { display: flex; gap: 12px; margin: 24px 0; }
+    .btn { background: #14b8a6; color: #04110f; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 600; }
+    /* The only hover change is the cursor: the resting state and the pointer state
+       are visually identical, which is exactly what the hover-delta gate fails. */
+    .btn:hover { cursor: pointer; }
+    .answer { display: block; margin: 24px 0; border: 1px solid #243040; border-radius: 10px; }
+    canvas { display: block; width: 100%; height: 180px; background: #151c25; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gate sample</h1>
+    <p>This page exists to fail the hover-delta, streaming-container and canvas-motion checks.</p>
+    <div class="row">
+      <button class="btn" type="button">Send invoice</button>
+      <button class="btn" type="button">Save draft</button>
+    </div>
+    <div class="answer" id="answer" role="log" aria-live="polite"></div>
+    <canvas id="scene" width="640" height="180" aria-label="Moving bars"></canvas>
+  </main>
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let t = 0;
+    function frame() {
+      t += 0.02;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < 8; i += 1) {
+        const h = 40 + 60 * Math.abs(Math.sin(t + i));
+        ctx.fillStyle = '#14b8a6';
+        ctx.fillRect(20 + i * 74, 180 - h, 44, h);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    // A streamed answer arrives after paint, into a container with no reserved height.
+    setTimeout(() => {
+      document.getElementById('answer').textContent =
+        'Here is a long streamed answer that arrives after the page has already painted, so everything below it moves down.';
+    }, 700);
+  </script>
+</body>
+</html>

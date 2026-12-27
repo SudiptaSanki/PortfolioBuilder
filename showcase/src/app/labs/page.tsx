@@ -30,6 +30,8 @@ import {
   MISSING_COMPONENT_AUDIT,
   type EnrichedGroup,
 } from '@/lib/componentTaxonomy';
+import { isValidTemplateId, sanitizeQueryParam } from '@/lib/studioSanitize';
+import type { StudioPageDocument } from '@/lib/codeCompilers';
 
 type PrimaryWorkspace = 'components' | 'studio';
 type ShelfViewMode = 'shelf' | 'motion' | 'symbols' | 'packs';
@@ -52,6 +54,8 @@ export default function LabsPage() {
 
   const [initialImportTemplateId, setInitialImportTemplateId] = useState<string | null>(null);
   const [incomingComponent, setIncomingComponent] = useState<IncomingStudioComponent | null>(null);
+  const [handoffDoc, setHandoffDoc] = useState<StudioPageDocument | null>(null);
+  const [handoffNonce, setHandoffNonce] = useState<number>(0);
 
   const [shelfReady, setShelfReady] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -109,6 +113,9 @@ export default function LabsPage() {
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (typeof window !== 'undefined' && ev.origin !== window.location.origin) return;
+      if (!iframeRef.current?.contentWindow || ev.source !== iframeRef.current.contentWindow) {
+        return;
+      }
       if (ev.data?.type === 'pb-shelf-ready') {
         setShelfReady(true);
         const pending = pendingNavRef.current;
@@ -124,14 +131,23 @@ export default function LabsPage() {
       if (ev.data?.type === 'pb-add-to-studio' && ev.data?.component) {
         const c = ev.data.component;
         setIncomingComponent({
-          id: String(c.id || 'comp'),
-          name: String(c.name || 'UI Component'),
-          category: String(c.category || 'Component'),
+          id: String(c.id || 'comp').slice(0, 120),
+          name: String(c.name || 'UI Component').slice(0, 120),
+          category: String(c.category || 'Component').slice(0, 80),
           html: String(c.html || ''),
           css: String(c.css || ''),
           js: String(c.js || ''),
+          jsMode: c.jsMode === 'global' ? 'global' : 'scoped-root',
           nonce: Date.now(),
         });
+        try {
+          iframeRef.current?.contentWindow?.postMessage(
+            { type: 'pb-studio-ack', id: String(c.id || 'comp') },
+            window.location.origin
+          );
+        } catch {
+          // Ignore cross-frame timing errors
+        }
         setWorkspace('studio');
         setMobileSidebarOpen(false);
       }
@@ -140,28 +156,31 @@ export default function LabsPage() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Parse deep links (?mode=studio|builder, ?import=<id>, ?tab=..., ?cat=...)
+  // Parse deep links (?mode=studio|builder, ?handoff=1, ?import=<id>, ?tab=..., ?cat=...)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const modeParam = params.get('mode');
-    const tabParam = params.get('tab');
-    const catParam = params.get('cat');
-    const importId = params.get('import');
+    const modeParam = sanitizeQueryParam(params.get('mode'), 32);
+    const tabParam = sanitizeQueryParam(params.get('tab'), 32);
+    const catParam = sanitizeQueryParam(params.get('cat'), 80);
+    const importRaw = sanitizeQueryParam(params.get('import'), 120);
+    const importId = isValidTemplateId(importRaw) ? importRaw : '';
+    const handoffParam = sanitizeQueryParam(params.get('handoff'), 16);
 
     let pendingLocal: IncomingStudioComponent | null = null;
     try {
       const raw = localStorage.getItem('pb:pending-studio-component');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.html) {
+        if (parsed && typeof parsed.html === 'string' && parsed.html.trim()) {
           pendingLocal = {
-            id: String(parsed.id || 'comp'),
-            name: String(parsed.name || 'UI Component'),
-            category: String(parsed.category || 'Component'),
+            id: String(parsed.id || 'comp').slice(0, 120),
+            name: String(parsed.name || 'UI Component').slice(0, 120),
+            category: String(parsed.category || 'Component').slice(0, 80),
             html: String(parsed.html || ''),
             css: String(parsed.css || ''),
             js: String(parsed.js || ''),
+            jsMode: parsed.jsMode === 'global' ? 'global' : 'scoped-root',
             nonce: Date.now(),
           };
           localStorage.removeItem('pb:pending-studio-component');
@@ -171,7 +190,42 @@ export default function LabsPage() {
       // Ignore storage access errors
     }
 
+    let pendingHandoff: StudioPageDocument | null = null;
+    if (handoffParam === '1') {
+      try {
+        const rawDoc = sessionStorage.getItem('pb:studio-handoff-doc');
+        sessionStorage.removeItem('pb:studio-handoff-doc');
+        if (rawDoc) {
+          const parsedDoc = JSON.parse(rawDoc);
+          if (
+            parsedDoc &&
+            typeof parsedDoc === 'object' &&
+            Array.isArray(parsedDoc.blocks) &&
+            parsedDoc.blocks.length > 0 &&
+            parsedDoc.blocks.every(
+              (b: unknown) =>
+                Boolean(b) &&
+                typeof b === 'object' &&
+                typeof (b as { uid?: unknown }).uid === 'string' &&
+                typeof (b as { html?: unknown }).html === 'string'
+            ) &&
+            parsedDoc.palette &&
+            typeof parsedDoc.palette === 'object'
+          ) {
+            pendingHandoff = parsedDoc as StudioPageDocument;
+          }
+        }
+      } catch {
+        // Ignore malformed handoff payload
+      }
+    }
+
     Promise.resolve().then(() => {
+      if (pendingHandoff) {
+        setHandoffDoc(pendingHandoff);
+        setHandoffNonce(Date.now());
+        setWorkspace('studio');
+      }
       if (pendingLocal) {
         setIncomingComponent(pendingLocal);
         setWorkspace('studio');
@@ -274,7 +328,10 @@ export default function LabsPage() {
               type="button"
               role="tab"
               aria-selected={workspace === 'studio'}
-              onClick={() => setWorkspace('studio')}
+              onClick={() => {
+                setWorkspace('studio');
+                setShelfReady(false);
+              }}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:gap-2 sm:px-3.5 sm:text-sm ${
                 workspace === 'studio'
                   ? 'bg-[#e7b86b] text-[#09090b]'
@@ -311,13 +368,15 @@ export default function LabsPage() {
 
       {/* Main Content Workspace */}
       <div className="flex flex-1 flex-col">
-        {/* Workspace 2: Visual Page Studio */}
-        {workspace === 'studio' && (
+        {/* Workspace 2: Visual Page Studio (kept mounted so edits survive tab switches) */}
+        <div className={workspace === 'studio' ? 'flex flex-1 flex-col' : 'hidden'}>
           <LabsSandboxBuilder
             initialTemplateId={initialImportTemplateId}
             incomingComponent={incomingComponent}
+            handoffDoc={handoffDoc}
+            handoffNonce={handoffNonce}
           />
-        )}
+        </div>
 
         {/* Workspace 1: Browse Components & Packs */}
         {workspace === 'components' && (
@@ -585,7 +644,10 @@ export default function LabsPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setWorkspace('studio')}
+                        onClick={() => {
+                setWorkspace('studio');
+                setShelfReady(false);
+              }}
                         className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-[#e7b86b] px-4 py-2 text-sm font-semibold text-[#09090b] hover:bg-[#f0c77e]"
                       >
                         <Hammer className="h-4 w-4" />
@@ -645,6 +707,7 @@ export default function LabsPage() {
                   ref={iframeRef}
                   src="/effects-shelf/index.html?embed=labs"
                   title="Portfolio Builder Component Shelf"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox"
                   onLoad={() => setShelfReady(true)}
                   className={`h-full min-h-[calc(100vh-114px)] w-full border-0 transition-opacity duration-300 ${
                     shelfReady ? 'opacity-100' : 'opacity-0'

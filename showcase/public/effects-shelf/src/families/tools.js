@@ -168,7 +168,7 @@ F({
   html: (v) => `<div class="${v.c}">
   <span class="${v.c}-lab">API key · production</span>
   <div class="${v.c}-field">
-    <code data-key="sk_live_9f2c81b7d4">••••••••••••••••</code>
+    <code data-key="pb_demo_key_9f2c81b7d4">••••••••••••••••</code>
     <button type="button" class="${v.c}-reveal" aria-label="Reveal key">◉</button>
     <button type="button" class="${v.c}-copy" aria-label="Copy key">Copy</button>
   </div>

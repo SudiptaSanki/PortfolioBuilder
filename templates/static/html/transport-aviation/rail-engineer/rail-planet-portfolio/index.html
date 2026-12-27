@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Nadia Lindqvist — Systems & Quantitative Product Engineer</title>
+    <meta
+      name="description"
+      content="Nadia Lindqvist builds the systems that make numbers trustworthy: grid telemetry, matching engines and timing traces. Take the little train around the planet to read her story."
+    />
+    <meta name="theme-color" content="#19162D" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Nadia Lindqvist — ride the rail planet" />
+    <meta
+      property="og:description"
+      content="A 3D low-poly planet with a railway loop and nine stations: about, education, experience, projects, skills, honors, gallery, contact."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C1A3D'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%239CC45A'/%3E%3Cpath d='M6 20c4-4 16-4 20 0' stroke='%23C47B45' stroke-width='2.4' fill='none'/%3E%3Ccircle cx='16' cy='13' r='3' fill='%23D2563E'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" as="image" href="./nadia-cutout.webp" />
+    <script type="module" crossorigin src="./assets/index-C-KIkuwc.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/style-58wV7QJI.css">
+  </head>
+  <body>
+    <div class="stage">
+      <canvas id="scene" aria-label="A small planet with a circular railway, a train and nine station buildings" role="img"></canvas>
+      <div class="stage__grade" aria-hidden="true"></div>
+    </div>
+
+    <!-- top chrome -->
+    <div class="chrome chrome--left">
+      <button id="resumePill" class="pill" type="button" aria-label="Résumé">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V6A1.5 1.5 0 0 1 7.5 4.5Z" /><path d="M14 4.6V9h4" /></svg>
+        <span>Résumé</span>
+      </button>
+    </div>
+    <div class="chrome chrome--right">
+      <button id="soundPill" class="pill pill--icon" type="button" aria-pressed="false" aria-label="Turn on the train sounds" title="Train sounds">
+        <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z" /><path d="M16 9.5l4 5M20 9.5l-4 5" /></svg>
+        <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.6a7.4 7.4 0 0 1 0 10.8" /></svg>
+      </button>
+      <button id="contactPill" class="pill" type="button" aria-label="Contact">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h17v11h-17z" /><path d="m4 8 8 6 8-6" /></svg>
+        <span>Contact</span>
+      </button>
+    </div>
+
+    <!-- split-flap departure board -->
+    <section id="board" class="board glass" aria-label="Departure board" hidden>
+      <button id="boardPrev" class="arrow" type="button" aria-label="Previous stop">
+        <span class="chevron chevron--left" aria-hidden="true"></span>
+      </button>
+      <div class="board__rows">
+        <div class="board__row">
+          <span class="board__caption">NOW</span>
+          <div class="cells" id="nowCells" aria-hidden="true"></div>
+        </div>
+        <div class="board__row">
+          <span class="board__caption">NEXT</span>
+          <div class="cells" id="nextCells" aria-hidden="true"></div>
+        </div>
+      </div>
+      <button id="boardNext" class="arrow" type="button" aria-label="Next stop">
+        <span class="chevron" aria-hidden="true"></span>
+      </button>
+      <p class="sr-only" id="boardStatus" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- stops rail -->
+    <nav id="stops" class="bar glass" aria-label="Stops" hidden>
+      <div class="bar__group">
+        <button id="cabBtn" class="stop" type="button" aria-label="Driver's seat" aria-pressed="false" title="Driver's seat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 15.5h15v-3a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2z" /><path d="M7 19h2M15 19h2M9 10.5V7h6v3.5" /></svg>
+        </button>
+        <button id="loopBtn" class="stop stop--loop" type="button" aria-label="Ride the loop" title="Ride the loop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 9.2A7.6 7.6 0 0 1 12 4.4a7.6 7.6 0 0 1 7.2 5" /><path d="m12 7 1.4 2.6M19.4 9.3l-1.5 2.6 2.7.5" /><path d="M19.2 14.8A7.6 7.6 0 0 1 12 19.6a7.6 7.6 0 0 1-7.2-5" /><path d="M4.6 14.7l1.5-2.6-2.7-.5" /></svg>
+        </button>
+      </div>
+      <ul class="bar__list" id="stopList"></ul>
+      <button id="resetBtn" class="bar__reset" type="button" aria-label="Reset journey" title="Reset journey">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1" /><path d="M20 4.6v4.2h-4.2" /></svg>
+      </button>
+    </nav>
+
+    <!-- opening hero card -->
+    <div class="veil" id="hero">
+      <main class="hero" aria-labelledby="heroName">
+        <div class="hero__photo">
+          <img id="heroPortrait" src="./nadia-cutout.webp" width="1001" height="1138" alt="Portrait of Nadia Lindqvist" />
+        </div>
+        <div class="hero__copy">
+          <h1 id="heroName"><span>Nadia</span> <span>Lindqvist</span></h1>
+          <p class="hero__intro" id="heroIntro"></p>
+          <ul class="hero__links" id="heroLinks" aria-label="Quick links"></ul>
+          <div class="hero__actions">
+            <button id="rideBtn" class="btn btn--primary" type="button">
+              Ride the train <span class="btn-arrow" aria-hidden="true"></span>
+            </button>
+            <button id="expressBtn" class="btn btn--ghost" type="button">Express: 30-second version</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- station dialog -->
+    <aside id="dock" class="dock glass" role="dialog" aria-labelledby="dockTitle" hidden>
+      <button class="dock__handle" id="dockHandle" type="button" aria-label="Expand or collapse the station card">
+        <span aria-hidden="true"></span>
+      </button>
+      <header class="dock__head">
+        <div class="dock__titleRow">
+          <h2 class="dock__title" id="dockTitle"></h2>
+          <p class="dock__platform" id="dockPlatform"></p>
+        </div>
+      </header>
+      <div class="dock__scroll" id="dockBody"></div>
+      <footer class="dock__footer">
+        <button id="continueBtn" class="btn btn--primary dock__primary" type="button"></button>
+        <button id="closeBtn" class="btn btn--ghost" type="button">Close</button>
+      </footer>
+    </aside>
+
+    <!-- express overlay -->
+    <div class="sheet" id="express" hidden role="dialog" aria-modal="true" aria-labelledby="expressTitle">
+      <div class="sheet__panel">
+        <header class="sheet__head">
+          <div>
+            <p class="eyebrow">Express · 30-second version</p>
+            <h2 id="expressTitle">Nadia Lindqvist</h2>
+            <p class="sheet__lede" id="expressLede"></p>
+          </div>
+          <div class="sheet__tools">
+            <button id="expressPrint" class="btn btn--ghost btn--sm" type="button">Print</button>
+            <button id="expressClose" class="btn btn--primary btn--sm" type="button">Back to the planet</button>
+          </div>
+        </header>
+        <div class="sheet__body" id="expressBody"></div>
+        <footer class="sheet__foot">
+          <a class="textlink" href="mailto:hello@nadia-lindqvist.dev">hello@nadia-lindqvist.dev</a>
+          <div class="sheet__jumps" id="expressJumps"></div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- résumé overlay -->
+    <div class="sheet" id="resume" hidden role="dialog" aria-modal="true" aria-labelledby="resumeTitle">
+      <div class="sheet__panel">
+        <header class="sheet__head">
+          <div>
+            <p class="eyebrow">Résumé</p>
+            <h2 id="resumeTitle">Nadia Lindqvist</h2>
+            <p class="sheet__lede">Systems &amp; Quantitative Product Engineer · Stockholm</p>
+          </div>
+          <div class="sheet__tools">
+            <button id="resumePrint" class="btn btn--ghost btn--sm" type="button">Print</button>
+            <button id="resumeClose" class="btn btn--primary btn--sm" type="button">Close</button>
+          </div>
+        </header>
+        <div class="sheet__body" id="resumeBody"></div>
+      </div>
+    </div>
+
+    <!-- gallery lightbox -->
+    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Gallery photo">
+      <button class="lightbox__close" id="lightboxClose" type="button" aria-label="Close photo">×</button>
+      <button class="lightbox__nav lightbox__nav--prev" id="lightboxPrev" type="button" aria-label="Previous photo">‹</button>
+      <figure class="lightbox__figure">
+        <img id="lightboxImg" src="" alt="" />
+        <figcaption>
+          <strong id="lightboxTitle"></strong>
+          <span id="lightboxCaption"></span>
+        </figcaption>
+      </figure>
+      <button class="lightbox__nav lightbox__nav--next" id="lightboxNext" type="button" aria-label="Next photo">›</button>
+    </div>
+
+    <p class="hint" id="hint" hidden>Drag to look around · ← → to change station · Esc to close</p>
+
+  </body>
+</html>

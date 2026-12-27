@@ -22,6 +22,13 @@ interface FeaturedShowcaseWallProps {
 }
 
 const PER_ROW = 6;
+const TILE_LOAD_TIMEOUT_MS = 4000;
+const SHOWCASE_EXCLUDED_IDS: string[] = Array.isArray((catalogStats as any).excludedFromShowcaseIds)
+  ? (catalogStats as any).excludedFromShowcaseIds
+  : [];
+const SHOWCASE_EXCLUDED_TAGS: string[] = Array.isArray((catalogStats as any).excludedFromShowcaseTags)
+  ? (catalogStats as any).excludedFromShowcaseTags
+  : [];
 
 function getWallBudget(profile: DevicePreviewProfile): {
   maxLive: number;
@@ -48,46 +55,73 @@ export default function FeaturedShowcaseWall({
   const [selectedTemplate, setSelectedTemplate] = useState<any | null>(null);
   const [motionPaused, setMotionPaused] = useState(false);
   const [inView, setInView] = useState(false);
+  const [docHidden, setDocHidden] = useState(false);
   const [shuffleKey, setShuffleKey] = useState(0);
   const [deviceProfile, setDeviceProfile] = useState<DevicePreviewProfile>(
     SSR_DEFAULT_PREVIEW_PROFILE
   );
-  // Deterministic SSR initial sample; upgraded on client with full randomized 917-template pool
+  // Deterministic SSR initial sample; upgraded when wall approaches viewport
   const [rows, setRows] = useState<ShowcaseRowSpec[]>(() =>
-    sampleShowcaseRows(templates, { perRow: PER_ROW, randomize: false })
+    sampleShowcaseRows(templates, {
+      perRow: PER_ROW,
+      randomize: false,
+      excludeIds: SHOWCASE_EXCLUDED_IDS,
+      excludeTags: SHOWCASE_EXCLUDED_TAGS,
+    })
   );
 
   // Staggered live-iframe queue state across all 3 moving rows
   const [mountedIds, setMountedIds] = useState<Set<string>>(() => new Set());
   const [loadedIds, setLoadedIds] = useState<Set<string>>(() => new Set());
+  const [timedOutIds, setTimedOutIds] = useState<Set<string>>(() => new Set());
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const fullPoolRef = useRef<any[]>(getLoadedCatalog() || templates);
   const profileRef = useRef<DevicePreviewProfile>(SSR_DEFAULT_PREVIEW_PROFILE);
+  const fetchedCatalogRef = useRef(false);
+  const loadedIdsRef = useRef<Set<string>>(new Set());
+  const tileTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  // Detect browser/device tier and load full 917-template catalog for randomized multi-era sampling
+  // Detect browser/device tier on mount (do not fetch 1.15 MB catalog until near viewport)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let active = true;
-
     const profile = detectDevicePreviewProfile();
     profileRef.current = profile;
-    const budget = getWallBudget(profile);
+    const raf = requestAnimationFrame(() => setDeviceProfile(profile));
+    const onVisibility = () => setDocHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Lazy-fetch full catalog once the wall approaches viewport and shuffle cleanly
+  useEffect(() => {
+    if (!inView || fetchedCatalogRef.current || typeof window === 'undefined') return;
+    fetchedCatalogRef.current = true;
+    let active = true;
+    const budget = getWallBudget(profileRef.current);
 
     const dealFresh = (pool: any[]) => {
       if (!active) return;
       fullPoolRef.current = pool;
-      setDeviceProfile(profile);
+      tileTimersRef.current.forEach((t) => clearTimeout(t));
+      tileTimersRef.current.clear();
       setRows(
         sampleShowcaseRows(pool, {
           perRow: PER_ROW,
           randomize: true,
           exclude3d: budget.exclude3d,
           max3dPerRow: budget.exclude3d ? 0 : 1,
+          excludeIds: SHOWCASE_EXCLUDED_IDS,
+          excludeTags: SHOWCASE_EXCLUDED_TAGS,
         })
       );
       setMountedIds(new Set());
+      loadedIdsRef.current = new Set();
       setLoadedIds(new Set());
+      setTimedOutIds(new Set());
       setShuffleKey((k) => k + 1);
     };
 
@@ -107,9 +141,9 @@ export default function FeaturedShowcaseWall({
     return () => {
       active = false;
     };
-  }, [templates]);
+  }, [inView, templates]);
 
-  // Activate live iframe loading automatically when the wall approaches viewport
+  // Activate/suspend live iframes based on viewport visibility
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
@@ -119,9 +153,7 @@ export default function FeaturedShowcaseWall({
 
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setInView(true);
-        }
+        setInView(Boolean(entries[0]?.isIntersecting));
       },
       { rootMargin: '320px 0px', threshold: 0.01 }
     );
@@ -129,12 +161,14 @@ export default function FeaturedShowcaseWall({
     return () => io.disconnect();
   }, []);
 
-  // Build interleaved load priority across rows: row0[0], row1[0], row2[0], row0[1], ...
+  // Build interleaved load priority across rows; right-scrolling rows start visible at the right edge
   const interleavedIds = useMemo(() => {
     const ids: string[] = [];
     for (let col = 0; col < PER_ROW; col++) {
       for (const row of rows) {
-        const item = row.templates[col];
+        const pickIdx =
+          row.direction === 'right' ? Math.max(0, row.templates.length - 1 - col) : col;
+        const item = row.templates[pickIdx];
         if (!item) continue;
         const resolved = resolveTemplateUrl(item);
         if (resolved.isAvailable && resolved.embeddable) {
@@ -145,15 +179,18 @@ export default function FeaturedShowcaseWall({
     return ids;
   }, [rows]);
 
-  // Pump staggered auto-loading iframes cleanly within device budget
+  const shouldRenderIframes = inView && !docHidden;
+
+  // Pump staggered auto-loading iframes cleanly within device budget + safety timeouts
   useEffect(() => {
-    if (!inView || interleavedIds.length === 0) return;
+    if (!shouldRenderIframes || interleavedIds.length === 0) return;
 
     const budget = getWallBudget(deviceProfile);
     const targetIds = interleavedIds.slice(0, budget.maxLive);
     let idx = 0;
     let cancelled = false;
     const timers: Array<ReturnType<typeof setTimeout>> = [];
+    const perTileTimers = tileTimersRef.current;
 
     const mountNextBatch = () => {
       if (cancelled || idx >= targetIds.length) return;
@@ -165,6 +202,21 @@ export default function FeaturedShowcaseWall({
         for (const id of batch) next.add(id);
         return next;
       });
+
+      for (const id of batch) {
+        if (perTileTimers.has(id) || loadedIdsRef.current.has(id)) continue;
+        const st = setTimeout(() => {
+          perTileTimers.delete(id);
+          if (loadedIdsRef.current.has(id)) return;
+          setTimedOutIds((prev) => {
+            if (prev.has(id)) return prev;
+            const next = new Set(prev);
+            next.add(id);
+            return next;
+          });
+        }, TILE_LOAD_TIMEOUT_MS);
+        perTileTimers.set(id, st);
+      }
 
       if (idx < targetIds.length) {
         const t = setTimeout(mountNextBatch, budget.staggerMs * 4);
@@ -178,25 +230,45 @@ export default function FeaturedShowcaseWall({
     return () => {
       cancelled = true;
       timers.forEach((t) => clearTimeout(t));
+      perTileTimers.forEach((t) => clearTimeout(t));
+      perTileTimers.clear();
     };
-  }, [inView, interleavedIds, deviceProfile, shuffleKey]);
+  }, [shouldRenderIframes, interleavedIds, deviceProfile, shuffleKey]);
 
   const handleShuffle = useCallback(() => {
     const budget = getWallBudget(profileRef.current);
+    tileTimersRef.current.forEach((t) => clearTimeout(t));
+    tileTimersRef.current.clear();
     setRows(
       sampleShowcaseRows(fullPoolRef.current, {
         perRow: PER_ROW,
         randomize: true,
         exclude3d: budget.exclude3d,
         max3dPerRow: budget.exclude3d ? 0 : 1,
+        excludeIds: SHOWCASE_EXCLUDED_IDS,
+        excludeTags: SHOWCASE_EXCLUDED_TAGS,
       })
     );
     setMountedIds(new Set());
+    loadedIdsRef.current = new Set();
     setLoadedIds(new Set());
+    setTimedOutIds(new Set());
     setShuffleKey((k) => k + 1);
   }, []);
 
   const markLoaded = useCallback((id: string) => {
+    const timer = tileTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      tileTimersRef.current.delete(id);
+    }
+    loadedIdsRef.current.add(id);
+    setTimedOutIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     setLoadedIds((prev) => {
       if (prev.has(id)) return prev;
       const next = new Set(prev);
@@ -304,8 +376,9 @@ export default function FeaturedShowcaseWall({
                     <LiveShowcaseTile
                       key={id}
                       template={t}
-                      mounted={mountedIds.has(id)}
+                      mounted={shouldRenderIframes && mountedIds.has(id)}
                       loaded={loadedIds.has(id)}
+                      timedOut={timedOutIds.has(id)}
                       onLoad={() => markLoaded(id)}
                       onSelect={() => setSelectedTemplate(t)}
                     />
@@ -329,17 +402,20 @@ function LiveShowcaseTile({
   template,
   mounted,
   loaded,
+  timedOut,
   onLoad,
   onSelect,
 }: {
   template: any;
   mounted: boolean;
   loaded: boolean;
+  timedOut: boolean;
   onLoad: () => void;
   onSelect: () => void;
 }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.32);
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -361,7 +437,15 @@ function LiveShowcaseTile({
   const mutedFg = isLight ? 'rgba(24,24,27,0.72)' : 'rgba(244,244,245,0.72)';
   const subtleSurface = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
   const subtleBorder = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
-  const isLoading = mounted && !loaded;
+  const isLoading = mounted && !loaded && !timedOut;
+  const showScreenshot =
+    !imgFailed &&
+    template.previewKind === 'screenshot' &&
+    typeof template.preview === 'string' &&
+    template.preview.startsWith('https://');
+  const sandboxAttr = resolved.isSameOriginFallback
+    ? 'allow-scripts'
+    : 'allow-scripts allow-same-origin';
 
   return (
     <button
@@ -418,14 +502,26 @@ function LiveShowcaseTile({
           </div>
         </div>
 
-        {/* Auto-Loaded Real Live Iframe */}
+        {/* Verified Screenshot Thumbnail Underneath (when available) */}
+        {showScreenshot && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={template.preview}
+            alt={template.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="absolute inset-0 z-[2] h-full w-full object-cover object-top"
+          />
+        )}
+
+        {/* Auto-Loaded Real Live Iframe (no loading="lazy" so budget-selected right-edge tiles boot immediately) */}
         {mounted && resolved.isAvailable && resolved.embeddable && (
           <iframe
             src={resolved.previewUrl}
             title={template.name}
-            loading="lazy"
             onLoad={onLoad}
-            sandbox="allow-scripts allow-same-origin"
+            sandbox={sandboxAttr}
             style={{
               position: 'absolute',
               top: 0,

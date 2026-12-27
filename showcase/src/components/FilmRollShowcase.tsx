@@ -415,7 +415,7 @@ export default function FilmRollShowcase({
                         <iframe
                           src={res.previewUrl}
                           title={t.name}
-                          sandbox="allow-scripts allow-same-origin"
+                          sandbox={res.isSameOriginFallback ? 'allow-scripts' : 'allow-scripts allow-same-origin'}
                           onLoad={() => setLoadedLiveId(t.id)}
                           style={{
                             position: 'absolute',
@@ -522,7 +522,7 @@ export default function FilmRollShowcase({
                           <iframe
                             src={resolved.previewUrl}
                             title={t.name}
-                            sandbox="allow-scripts allow-same-origin"
+                            sandbox={resolved.isSameOriginFallback ? 'allow-scripts' : 'allow-scripts allow-same-origin'}
                             onLoad={() => setLoadedLiveId(t.id)}
                             style={{
                               position: 'absolute',

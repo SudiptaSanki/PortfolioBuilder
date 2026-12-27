@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Broken sample — every check should fire</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #1b2430;
+    font: 16px/1.55 "Segoe UI", system-ui, Arial, sans-serif;
+  }
+  .wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  h1 { font-size: 2.2rem; margin: 24px 0 8px; }
+  h4 { font-size: 1.05rem; margin: 24px 0 8px; color: #26323f; }
+  p { margin: 0 0 14px; }
+  /* Deliberate defect: a fixed 1200px artwork that cannot fit a phone. */
+  .hero-art { width: 1200px; height: 180px; border-radius: 12px; background: linear-gradient(90deg, #1e3a5f, #3f6f8f); }
+  .grid { display: flex; gap: 16px; flex-wrap: wrap; margin: 18px 0; }
+  .stat { background: #f2f5f8; border-radius: 10px; padding: 14px 18px; }
+  .btn {
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: #1e3a5f; color: #ffffff; border: 0; border-radius: 8px;
+    padding: 10px 18px;
+  }
+  /* Deliberate defect: a pill too narrow for its label. */
+  .pill {
+    width: 96px; overflow: hidden; white-space: nowrap;
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: #dce6f2; color: #1e3a5f; border: 1px solid #b9cde3;
+    border-radius: 999px; padding: 9px 14px;
+  }
+  /* Deliberate defect: no focus ring anywhere. */
+  a:focus, button:focus, summary:focus { outline: none; }
+  /* Deliberate defect: animation that ignores prefers-reduced-motion. */
+  @keyframes floaty {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-14px); }
+  }
+  .blob {
+    width: 90px; height: 90px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #8fb6d9, #1e3a5f);
+    animation: floaty 3.5s ease-in-out infinite;
+  }
+  .low-contrast { color: #9a9a9a; font-size: 14px; }
+  .backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    display: grid; place-items: center;
+    background: rgba(10, 18, 28, 0.6);
+    padding: 20px;
+  }
+  .backdrop[hidden] { display: none; }
+  .broken-dialog { background: #ffffff; border-radius: 14px; padding: 24px; width: min(420px, 100%); }
+  footer { border-top: 1px solid #e2e8ef; margin-top: 32px; padding: 20px 0; color: #4a5a6a; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Broken sample page</h1>
+    <p>This page intentionally contains one of each defect the harness must catch.</p>
+    <div class="hero-art" aria-hidden="true"></div>
+
+    <h4>Media</h4>
+    <div class="grid">
+      <img src="missing-trail-map.png" width="240" height="160" alt="Trail map that does not exist">
+      <svg width="42" height="42" aria-hidden="true"></svg>
+      <div class="blob" aria-hidden="true"></div>
+    </div>
+
+    <h4>Controls</h4>
+    <div class="grid">
+      <button class="btn" id="deadButton">Download guide</button>
+      <button class="pill" id="clippedPill">Start free trial today</button>
+      <button class="btn" id="openBroken">Open dialog</button>
+    </div>
+
+    <h1>Second page title</h1>
+    <p class="low-contrast">Grey on white at fourteen pixels. This line is meant to fail a WCAG AA contrast audit.</p>
+
+    <p>A real paragraph of body copy that should read comfortably in any viewport.</p>
+  </div>
+
+  <footer>
+    <div class="wrap">Broken sample · used by the UnslopMe self-test</div>
+  </footer>
+
+  <div class="backdrop" id="brokenBackdrop" hidden>
+    <div class="broken-dialog" role="dialog" aria-modal="true" aria-labelledby="brokenTitle">
+      <h2 id="brokenTitle">A dialog that ignores Escape</h2>
+      <p>Only the button below closes it, which is exactly the defect under test.</p>
+      <button class="btn" id="closeBroken">Close</button>
+    </div>
+  </div>
+
+  <script>
+    console.error('UnslopMe sample: cart bundle missing (intentional)');
+    setTimeout(function () {
+      throw new Error('UnslopMe sample: interactive bundle failed to boot');
+    }, 20);
+
+    document.getElementById('openBroken').addEventListener('click', function () {
+      document.getElementById('brokenBackdrop').hidden = false;
+    });
+    document.getElementById('closeBroken').addEventListener('click', function () {
+      document.getElementById('brokenBackdrop').hidden = true;
+    });
+  </script>
+</body>
+</html>

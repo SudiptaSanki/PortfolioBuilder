@@ -2,22 +2,45 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow signed-in users to read/write only their own favorites
-    match /users/{userId}/favorites/{templateId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Role-based access control: admin membership documents are managed via
-    // Firebase Console or Admin SDK only; signed-in users may check their own role.
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Signed-in users can manage only their own bounded favorite entries
+    match /users/{userId}/favorites/{templateId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && templateId.size() > 0 && templateId.size() <= 120
+        && request.resource.data.keys().hasOnly(['name', 'path', 'timestamp'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 120))
+        && (!('path' in request.resource.data) || (request.resource.data.path is string && request.resource.data.path.size() <= 240))
+        && request.resource.data.timestamp is string && request.resource.data.timestamp.size() <= 40;
+    }
+
+    // Admin membership documents are managed via Firebase Console or Admin SDK only
     match /admins/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
+      allow read: if isSignedIn() && request.auth.uid == userId;
       allow write: if false;
     }
 
     // Admin review decisions for duplicate/similarity candidates
     match /reviewDecisions/{candidateId} {
-      allow read, write: if request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow read: if isAdmin();
+      allow write: if isAdmin()
+        && candidateId.size() > 0 && candidateId.size() <= 160
+        && request.resource.data.decision in ['approved', 'valid_variation', 'needs_changes', 'rejected_duplicate'];
+    }
+
+    // Fail closed for every other collection or document path
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

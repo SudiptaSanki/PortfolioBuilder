@@ -110,7 +110,7 @@ function findCommunityManifests(dir, fileList = []) {
   return fileList;
 }
 
-function checkAbsoluteAssetPaths(templateDir, framework) {
+function checkAbsoluteAssetPaths(templateDir, framework, allowedBasePath = '') {
   const violations = [];
   const filesToScan = [];
 
@@ -140,7 +140,13 @@ function checkAbsoluteAssetPaths(templateDir, framework) {
       let match;
       while ((match = absoluteRegex.exec(content)) !== null) {
         const foundPath = match[1];
-        if (framework === 'nextjs' && (foundPath.startsWith('/_next/') || foundPath.startsWith('/favicon.ico'))) continue;
+        if (
+          framework === 'nextjs' &&
+          (foundPath.startsWith('/_next/') ||
+            foundPath.startsWith('/favicon.ico') ||
+            foundPath.includes('/_next/') ||
+            (allowedBasePath && (foundPath === allowedBasePath || foundPath.startsWith(`${allowedBasePath}/`))))
+        ) continue;
         violations.push({
           file: path.relative(repoRoot, htmlFile).replace(/\\/g, '/'),
           path: foundPath
@@ -390,7 +396,8 @@ for (const filePath of metadataFiles) {
 
   // 6. Asset Path Compatibility Check (required for shared subpath shards; relaxed for self-hosted root domains)
   if (!community) {
-    const pathViolations = checkAbsoluteAssetPaths(templateDir, data.framework);
+    const depBase = data.deployment?.path ? `/${String(data.deployment.path).replace(/^\/+|\/+$/g, '')}` : '';
+    const pathViolations = checkAbsoluteAssetPaths(templateDir, data.framework, depBase);
     if (pathViolations.length > 0) {
       for (const v of pathViolations.slice(0, 3)) {
         templateErrors.push(`Forbidden root-relative path '${v.path}' in file ${v.file}`);

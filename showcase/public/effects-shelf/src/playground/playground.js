@@ -37,7 +37,7 @@ export function fillHeader(m) {
   pgBadges.appendChild(idb);
   pgNote.textContent = m.note || "";
   pgNote.hidden = !m.note;
-  document.title = m.name + " — Effects Shelf playground";
+  document.title = m.name + " | Effects Shelf playground";
 }
 
 export function applyTuning() {
@@ -274,7 +274,7 @@ export function closePlayground(opts) {
   PG.mount = null;
   PG.color = "";
   PG.codeCache = null;
-  document.title = "Effects Shelf — " + TOTAL.toLocaleString("en-US") + " CSS & JS components, live and copyable";
+  document.title = "Effects Shelf | " + TOTAL.toLocaleString("en-US") + " CSS & JS components, live and copyable";
   if (!hasRendered()) apply();
   if (location.hash) {
     try { history.replaceState(null, "", location.pathname + location.search); }
@@ -386,13 +386,15 @@ export function initPlayground() {
       if (!PG.m) return;
       var pal = currentPal();
       var bundle = exportContent(PG.m, pal, PG.tune, { customColor: PG.color !== PG.defColor });
+      var tokenCss = pal && pal.bg ? varsBlock(pal) + "\n" : "";
       var payload = {
         id: PG.m.id,
         name: PG.m.name,
         category: PG.m.cat,
         html: bundle.html || "",
-        css: (bundle.css || "") + (pal && pal.bg ? "" : ""),
-        js: bundle.js || ""
+        css: tokenCss + (bundle.css || ""),
+        js: bundle.js || "",
+        jsMode: "scoped-root"
       };
       try {
         localStorage.setItem("pb:pending-studio-component", JSON.stringify(payload));
@@ -426,7 +428,7 @@ export function initPlayground() {
     var w = null;
     try { w = window.open(url, "_blank", "noopener"); } catch (e) { w = null; }
     if (!w) {
-      toast("Pop-up blocked — the address is in the URL bar; open " + url + " in a new tab");
+      toast("Pop-up blocked: open " + url + " in a new tab");
       try { history.replaceState({ pg: PG.m.id }, "", "#playground/" + encodeURIComponent(PG.m.id)); } catch (e) {}
     } else {
       toast("Opened in a new window");

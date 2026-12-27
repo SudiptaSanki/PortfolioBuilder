@@ -1,0 +1,230 @@
+/* ==============================================================
+   Miro & Vault — lab.css
+   The caliber simulator: bench stage, escapement animation,
+   segmented controls, lighting presets, readouts, glossary.
+   ============================================================== */
+
+.lab-head {
+  padding: calc(var(--hdr-h) + clamp(48px, 8vw, 104px)) 0 clamp(28px, 4vw, 52px);
+  border-bottom: 1px solid var(--line-soft);
+}
+.lab-title {
+  margin-top: 16px;
+  font-size: clamp(42px, 6.6vw, 86px);
+  color: transparent;
+  background: var(--chrome);
+  -webkit-background-clip: text;
+  background-clip: text;
+  width: max-content;
+  max-width: 100%;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, .5));
+}
+.lab-lede { margin-top: 20px; max-width: 56ch; }
+
+.lab-band { background: linear-gradient(180deg, #0B1017, #0A0E14); }
+.lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: clamp(22px, 3vw, 46px);
+  align-items: start;
+}
+
+/* ------------------------------------------------------------- bench */
+.bench {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #06090E;
+  overflow: hidden;
+  box-shadow: var(--shadow-panel);
+  transition: box-shadow .4s var(--ease);
+}
+.bench[data-light="vault"] { box-shadow: 0 30px 70px -40px #000, 0 0 90px -30px rgba(59, 130, 246, .18); }
+.bench[data-light="uv"] { box-shadow: 0 30px 70px -40px #000, 0 0 90px -20px rgba(129, 92, 255, .3); }
+
+.bench__head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px;
+  font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--mist);
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(13, 18, 25, .8);
+}
+.bench__light-name { color: var(--amber); }
+
+.bench__stage {
+  position: relative;
+  aspect-ratio: 4 / 3.3;
+  min-height: 330px;
+  overflow: hidden;
+}
+.bench__photo {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% 32%;
+  transition: filter .5s var(--ease), opacity .5s var(--ease);
+}
+.bench__grade { position: absolute; inset: 0; transition: background .5s var(--ease); }
+.bench[data-light="bench"] .bench__photo { filter: saturate(.6) brightness(.55) contrast(1.06) sepia(.16); }
+.bench[data-light="bench"] .bench__grade {
+  background:
+    radial-gradient(70% 60% at 34% 22%, rgba(255, 214, 154, .2), transparent 62%),
+    linear-gradient(160deg, rgba(8, 11, 16, .8) 0%, rgba(8, 11, 16, .3) 55%, rgba(8, 11, 16, .82) 100%);
+}
+.bench[data-light="vault"] .bench__photo { filter: saturate(.42) brightness(.3) contrast(1.2); }
+.bench[data-light="vault"] .bench__grade {
+  background:
+    radial-gradient(46% 40% at 50% 42%, transparent 30%, rgba(6, 9, 14, .88) 82%),
+    radial-gradient(30% 24% at 30% 68%, rgba(59, 130, 246, .16), transparent 70%);
+}
+.bench[data-light="uv"] .bench__photo { filter: saturate(.3) brightness(.42) contrast(1.14) hue-rotate(18deg); }
+.bench[data-light="uv"] .bench__grade {
+  background:
+    radial-gradient(80% 70% at 50% 50%, rgba(129, 92, 255, .3), rgba(26, 16, 48, .86) 88%);
+}
+.bench[data-light="day"] .bench__photo { filter: saturate(.8) brightness(1.02) contrast(.96); }
+.bench[data-light="day"] .bench__grade {
+  background: linear-gradient(180deg, rgba(214, 226, 238, .16), rgba(214, 226, 238, .05) 60%, rgba(8, 11, 16, .55));
+}
+
+.escapement {
+  position: absolute;
+  left: 50%; top: 52%;
+  width: min(76%, 400px);
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+.ewheel { transform-origin: 200px 118px; }
+.fork { transform-origin: 200px 262px; }
+.balance { transform-origin: 200px 318px; }
+
+.bench__readouts {
+  position: absolute;
+  left: 14px; right: 14px; bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.readout {
+  padding: 9px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(10, 14, 20, .82);
+  backdrop-filter: blur(5px);
+  display: flex; flex-direction: column; gap: 1px;
+}
+.readout__l {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8.5px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--mist-dim);
+}
+.readout__v { font-size: 17px; color: var(--amber); font-weight: 500; }
+.readout__v.is-warn { color: #F87171; }
+.readout__u { font-size: 9px; color: var(--mist); letter-spacing: .08em; }
+
+.bench__foot {
+  display: flex; align-items: center; gap: 18px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--line-soft);
+  background: rgba(13, 18, 25, .8);
+}
+.bench__lcd { flex: 0 0 auto; }
+.bench__lcd .lcd { width: 132px; }
+.bench__note { max-width: 46ch; font-size: 12px; }
+
+/* ------------------------------------------------------------ controls */
+.ctrl-col { display: grid; gap: clamp(18px, 2vw, 26px); }
+.ctrl-panel {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg, rgba(241, 245, 249, .045), rgba(241, 245, 249, .012)),
+    var(--obsidian-2);
+  padding: clamp(18px, 2.2vw, 28px);
+  box-shadow: var(--inset-top);
+  display: grid;
+  gap: 14px;
+}
+.ctrl-panel .h-sm { font-size: 15px; letter-spacing: .06em; text-transform: uppercase; font-family: 'IBM Plex Mono', monospace; font-weight: 500; color: var(--mist); margin-top: 8px; }
+.ctrl-panel .h-sm:first-child { margin-top: 0; }
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.seg__btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 11px 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(241, 245, 249, .03);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px; color: var(--titanium);
+  transition: all .18s var(--ease);
+}
+.seg__btn small {
+  font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--mist-dim);
+}
+.seg__btn:hover { border-color: var(--line-hard); }
+.seg__btn[aria-pressed="true"] {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: #04101F;
+  box-shadow: 0 10px 22px -12px var(--cobalt-glow);
+}
+.seg__btn[aria-pressed="true"] small { color: rgba(4, 16, 31, .7); }
+
+.ctrl-hint { font-size: 12.5px; color: var(--mist); min-height: 3.2em; }
+
+.range-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center; gap: 12px;
+  font-size: 10.5px; color: var(--mist-dim);
+}
+.range-row input[type="range"] {
+  appearance: none; -webkit-appearance: none;
+  width: 100%; height: 26px; background: transparent; cursor: ew-resize;
+}
+.range-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--steel-3), var(--cobalt));
+}
+.range-row input[type="range"]::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none;
+  width: 18px; height: 18px; margin-top: -7.5px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #F8FAFC, #C3D0DE 40%, #6C7A8A 66%, #E3EBF4 100%);
+  border: 1px solid rgba(10, 14, 20, .6);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .5);
+}
+.range-row input[type="range"]::-moz-range-track { height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--steel-3), var(--cobalt)); }
+.range-row input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #DCE6F1; border: 1px solid rgba(10,14,20,.6); }
+
+.ctrl-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+/* glossary */
+.ctrl-panel--note { padding-block: 22px; }
+.glossary { display: grid; gap: 12px; }
+.glossary div { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: baseline; }
+.glossary dt {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--cobalt);
+}
+.glossary dd { font-size: 13px; color: var(--titanium-dim); line-height: 1.55; }
+
+/* ---------------------------------------------------------- responsive */
+@media (max-width: 1080px) {
+  .lab-grid { grid-template-columns: 1fr; }
+  .bench__stage { aspect-ratio: 4 / 3.6; }
+}
+@media (max-width: 720px) {
+  .readout { padding: 8px 9px 7px; }
+  .readout__v { font-size: 14px; }
+  .bench__readouts { grid-template-columns: 1fr 1fr; }
+  .bench__foot { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .seg { grid-template-columns: 1fr 1fr; }
+  .ctrl-actions .btn { flex: 1; }
+}

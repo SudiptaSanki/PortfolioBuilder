@@ -6,6 +6,8 @@
  * Works identically in browser and Node.js test environments.
  */
 
+import { escapeHtml, sanitizeUrl } from './studioSanitize';
+
 export type SectionKind =
   | 'navbar'
   | 'hero'
@@ -18,6 +20,36 @@ export type SectionKind =
   | 'footer'
   | 'component'
   | 'section';
+
+export type StudioBreakpoint = 'base' | 'tablet' | 'mobile';
+
+export interface StudioElementStyleOverride {
+  left?: number;
+  top?: number;
+  widthPx?: number;
+  minHeightPx?: number;
+  paddingTop?: number;
+  paddingRight?: number;
+  paddingBottom?: number;
+  paddingLeft?: number;
+  marginTop?: number;
+  marginRight?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  display?: 'block' | 'flex' | 'grid' | 'inline-block';
+  flexDirection?: 'row' | 'column';
+  justifyContent?: 'flex-start' | 'center' | 'flex-end' | 'space-between';
+  alignItems?: 'flex-start' | 'center' | 'flex-end' | 'stretch';
+  gapPx?: number;
+  gridColumns?: number;
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
+  fontSizePx?: number;
+  fontWeight?: '400' | '500' | '600' | '700' | '800';
+  lineHeight?: number;
+  color?: string;
+  background?: string;
+  borderRadiusPx?: number;
+}
 
 export interface StudioSectionStyleOverrides {
   bgColor?: string;
@@ -37,8 +69,11 @@ export interface StudioSectionBlock {
   html: string;
   css: string;
   js: string;
+  jsMode?: 'global' | 'scoped-root';
+  jsModule?: boolean;
   externalStylesheets?: string[];
   overrides?: StudioSectionStyleOverrides;
+  elementStyles?: Record<string, Partial<Record<StudioBreakpoint, StudioElementStyleOverride>>>;
 }
 
 export interface ExtractableTemplateMeta {
@@ -61,7 +96,11 @@ export interface ExtractedTemplateBundle {
   templateId: string;
   templateName: string;
   externalStylesheets: string[];
+  baseCss?: string;
+  documentClasses?: string;
   sections: StudioSectionBlock[];
+  isSpaShell?: boolean;
+  spaNotice?: string;
 }
 
 const RAW_GITHUB_BASE = 'https://raw.githubusercontent.com/SudiptaSanki/PortfolioBuilder/main/';
@@ -76,7 +115,7 @@ export function nextStudioSectionUid(prefix = 'sec'): string {
 function isAbsoluteOrSpecialUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true;
-  return /^(https?:\/\/|\/\/|data:|blob:|mailto:|tel:|javascript:|#)/i.test(trimmed);
+  return /^(https?:\/\/|\/\/|data:|blob:|mailto:|tel:|javascript:|#|%23)/i.test(trimmed);
 }
 
 export function resolveRelativeUrl(rel: string, baseDirUrl: string): string {
@@ -166,6 +205,29 @@ function splitTopLevelCssBlocks(css: string): string[] {
   return blocks;
 }
 
+function splitSelectorListSafe(prelude: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < prelude.length; i++) {
+    const ch = prelude[i];
+    if (!inDouble && ch === "'" && prelude[i - 1] !== '\\') inSingle = !inSingle;
+    else if (!inSingle && ch === '"' && prelude[i - 1] !== '\\') inDouble = !inDouble;
+    else if (!inSingle && !inDouble) {
+      if (ch === '(' || ch === '[') depth++;
+      else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+      else if (ch === ',' && depth === 0) {
+        out.push(prelude.slice(start, i));
+        start = i + 1;
+      }
+    }
+  }
+  out.push(prelude.slice(start));
+  return out;
+}
+
 function scopeSingleSelector(sel: string, scopeAttr: string): string {
   const s = sel.trim();
   if (!s) return '';
@@ -175,7 +237,7 @@ function scopeSingleSelector(sel: string, scopeAttr: string): string {
   if (/^(from|to|\d+(\.\d+)?%)$/i.test(s)) {
     return s;
   }
-  const replacedRoot = s.replace(/\b(html|body|:root)\b/gi, scopeAttr);
+  const replacedRoot = s.replace(/(^|[\s,>+~])(:root|html|body)(?=$|[\s,>+~.:#\[])/gi, `$1${scopeAttr}`);
   if (replacedRoot.includes(scopeAttr)) {
     return replacedRoot;
   }
@@ -221,8 +283,7 @@ export function scopeCssToSection(rawCss: string, scopeSelector: string): string
       continue;
     }
 
-    const scopedSelectors = prelude
-      .split(',')
+    const scopedSelectors = splitSelectorListSafe(prelude)
       .map((s) => scopeSingleSelector(s, scopeSelector))
       .filter(Boolean)
       .join(', ');
@@ -385,7 +446,9 @@ export function extractSectionsFromHtmlDocument(
     templateId?: string;
     templateName?: string;
     extraCss?: string;
+    extraCssAlreadyRewritten?: boolean;
     extraJs?: string;
+    extraJsModule?: boolean;
     baseDirUrl?: string;
   } = {}
 ): ExtractedTemplateBundle {
@@ -403,7 +466,8 @@ export function extractSectionsFromHtmlDocument(
       const href = hrefMatch[2].trim();
       if (/^https?:\/\//i.test(href) || href.startsWith('//')) {
         const abs = href.startsWith('//') ? `https:${href}` : href;
-        if (!externalStylesheets.includes(abs)) externalStylesheets.push(abs);
+        const safe = sanitizeUrl(abs, 'stylesheet');
+        if (safe && !externalStylesheets.includes(safe)) externalStylesheets.push(safe);
       }
     }
   }
@@ -412,29 +476,58 @@ export function extractSectionsFromHtmlDocument(
   const styleRegex = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
   let sm: RegExpExecArray | null;
   while ((sm = styleRegex.exec(rawHtml)) !== null) {
-    inlineStyles.push(sm[1]);
+    inlineStyles.push(rewriteRelativeAssetUrls(sm[1], baseDirUrl));
   }
 
   const inlineScripts: string[] = [];
+  let hasInlineModule = false;
   const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let scm: RegExpExecArray | null;
   while ((scm = scriptRegex.exec(rawHtml)) !== null) {
     const attrs = scm[1] || '';
     if (!/\bsrc=/i.test(attrs) && (!/\btype=/i.test(attrs) || /javascript|module/i.test(attrs))) {
       const code = scm[2].trim();
-      if (code) inlineScripts.push(code);
+      if (code) {
+        if (/\btype=["']module["']/i.test(attrs)) hasInlineModule = true;
+        inlineScripts.push(code);
+      }
     }
   }
 
-  const combinedRawCss = rewriteRelativeAssetUrls(
-    [options.extraCss || '', ...inlineStyles].filter(Boolean).join('\n\n'),
-    baseDirUrl
-  );
+  const extraCssResolved = options.extraCss
+    ? options.extraCssAlreadyRewritten
+      ? options.extraCss
+      : rewriteRelativeAssetUrls(options.extraCss, baseDirUrl)
+    : '';
+  const combinedRawCss = [extraCssResolved, ...inlineStyles].filter(Boolean).join('\n\n');
   const combinedRawJs = [options.extraJs || '', ...inlineScripts].filter(Boolean).join('\n\n');
+  const jsModule = Boolean(options.extraJsModule || hasInlineModule);
+
+  // Capture html/body classes (such as holt html.no-js/js and kora body.page-dark)
+  const htmlClassMatch = rawHtml.match(/<html\b[^>]*\bclass=["']([^"']+)["']/i);
+  const bodyTagMatch = rawHtml.match(/<body\b([^>]*)>/i);
+  const bodyClassMatch = bodyTagMatch ? bodyTagMatch[1].match(/\bclass=["']([^"']+)["']/i) : null;
+  const documentClasses = Array.from(
+    new Set(
+      `${htmlClassMatch ? htmlClassMatch[1] : ''} ${bodyClassMatch ? bodyClassMatch[1] : ''}`
+        .split(/\s+/)
+        .map((c) => c.trim())
+        .filter((c) => c && c !== 'no-js')
+    )
+  ).join(' ');
 
   // 2. Extract <body> content (or full fragment if no <body> tag)
   const bodyMatch = rawHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
   const bodyHtml = bodyMatch ? bodyMatch[1] : rawHtml;
+
+  // Detect client-rendered React/Vue/Next SPA shell placeholders
+  const bodyTextOnly = stripTagsToPlainText(bodyHtml);
+  const isSpaShell =
+    bodyTextOnly.length < 40 &&
+    /<div\b[^>]*\bid=["'](root|app|__next)["'][^>]*>\s*<\/div>/i.test(bodyHtml);
+  const spaNotice = isSpaShell
+    ? 'This template is a compiled JavaScript SPA shell (React/Vue/Next.js). Open its live site or source repository to edit framework components.'
+    : undefined;
 
   // 3. Unwrap single outer wrapper divs or <main> containers so real landmarks surface
   let topChunks = parseTopLevelElements(bodyHtml);
@@ -453,11 +546,12 @@ export function extractSectionsFromHtmlDocument(
     topChunks = flattened;
   }
 
-  // Filter out empty decorative overlay divs (< 24 chars of text and no media/svg/canvas)
+  // Keep semantic blocks, media, AND known decorative chrome nodes (.grain, .tear, [data-chrome])
   const meaningful = topChunks.filter((c) => {
     const txt = stripTagsToPlainText(c.outerHtml);
     const hasMedia = /<(img|svg|canvas|video|form|nav|ul)\b/i.test(c.outerHtml);
-    return txt.length >= 16 || hasMedia;
+    const isChrome = /\b(grain|tear|paper-edge|rule-top|vignette|noise)\b|data-chrome/i.test(c.attrs);
+    return txt.length >= 16 || hasMedia || isChrome;
   });
 
   const finalChunks =
@@ -484,8 +578,11 @@ export function extractSectionsFromHtmlDocument(
       kind,
       label,
       html: resolvedHtml,
-      css: combinedRawCss,
+      // Hoist shared base CSS once per sourceTemplateId instead of duplicating 338 KB fonts per section
+      css: '',
       js: idx === 0 ? combinedRawJs : '',
+      jsMode: 'global',
+      jsModule: idx === 0 ? jsModule : false,
       externalStylesheets,
     };
   });
@@ -494,7 +591,11 @@ export function extractSectionsFromHtmlDocument(
     templateId,
     templateName,
     externalStylesheets,
+    baseCss: combinedRawCss,
+    documentClasses,
     sections,
+    isSpaShell,
+    spaNotice,
   };
 }
 
@@ -503,12 +604,19 @@ export function extractSectionsFromHtmlDocument(
  */
 export function buildFallbackSectionsFromMetadata(meta: ExtractableTemplateMeta): ExtractedTemplateBundle {
   const pal = meta.palette || { bg: '#0b0b0f', fg: '#f4f4f5', accent: '#e7b86b' };
+  const safeName = escapeHtml(meta.name);
+  const safeRole = escapeHtml(meta.role || meta.category || 'Portfolio');
   const title = meta.headline || meta.name;
-  const desc =
+  const safeTitle = escapeHtml(title);
+  const safeDesc = escapeHtml(
     meta.description ||
-    `Portfolio layout crafted for ${meta.role || meta.category || 'modern creators'}.`;
+      `Portfolio layout crafted for ${meta.role || meta.category || 'modern creators'}.`
+  );
+  const safeAccent = /^#[0-9a-f]{3,8}$/i.test(pal.accent) ? pal.accent : '#e7b86b';
+  const safeBg = /^#[0-9a-f]{3,8}$/i.test(pal.bg) ? pal.bg : '#0b0b0f';
+  const safeFg = /^#[0-9a-f]{3,8}$/i.test(pal.fg) ? pal.fg : '#f4f4f5';
   const baseCss = `
-    :root { --bg: ${pal.bg}; --fg: ${pal.fg}; --accent: ${pal.accent}; }
+    :root { --bg: ${safeBg}; --fg: ${safeFg}; --accent: ${safeAccent}; }
     body { background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, sans-serif; }
     .pb-fb-wrap { max-width: 1120px; margin: 0 auto; padding: 56px 28px; }
     .pb-fb-nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 28px; max-width: 1120px; margin: 0 auto; border-bottom: 1px solid rgba(255,255,255,0.1); }
@@ -521,6 +629,7 @@ export function buildFallbackSectionsFromMetadata(meta: ExtractableTemplateMeta)
     templateId: meta.id,
     templateName: meta.name,
     externalStylesheets: [],
+    baseCss,
     sections: [
       {
         uid: nextStudioSectionUid('tpl'),
@@ -528,8 +637,8 @@ export function buildFallbackSectionsFromMetadata(meta: ExtractableTemplateMeta)
         sourceTemplateName: meta.name,
         kind: 'navbar',
         label: 'Navigation',
-        html: `<nav class="pb-fb-nav"><strong>${meta.name}</strong><div style="display:flex;gap:20px;font-size:14px"><a href="#work" style="color:inherit;text-decoration:none">Work</a><a href="#contact" style="color:inherit;text-decoration:none">Contact</a></div></nav>`,
-        css: baseCss,
+        html: `<nav class="pb-fb-nav"><strong>${safeName}</strong><div style="display:flex;gap:20px;font-size:14px"><a href="#work" style="color:inherit;text-decoration:none">Work</a><a href="#contact" style="color:inherit;text-decoration:none">Contact</a></div></nav>`,
+        css: '',
         js: '',
       },
       {
@@ -538,8 +647,8 @@ export function buildFallbackSectionsFromMetadata(meta: ExtractableTemplateMeta)
         sourceTemplateName: meta.name,
         kind: 'hero',
         label: `Hero: ${title.slice(0, 36)}`,
-        html: `<header class="pb-fb-wrap"><p style="color:${pal.accent};font-size:13px;font-weight:600;margin:0 0 12px">${meta.role || meta.category || 'Portfolio'}</p><h1 style="font-size:clamp(32px,5vw,56px);line-height:1.06;margin:0 0 18px">${title}</h1><p style="max-width:58ch;opacity:0.8;line-height:1.6;margin:0 0 26px">${desc}</p><a href="#work" class="pb-fb-btn">Explore Selected Work</a></header>`,
-        css: baseCss,
+        html: `<header class="pb-fb-wrap"><p style="color:${safeAccent};font-size:13px;font-weight:600;margin:0 0 12px">${safeRole}</p><h1 style="font-size:clamp(32px,5vw,56px);line-height:1.06;margin:0 0 18px">${safeTitle}</h1><p style="max-width:58ch;opacity:0.8;line-height:1.6;margin:0 0 26px">${safeDesc}</p><a href="#work" class="pb-fb-btn">Explore Selected Work</a></header>`,
+        css: '',
         js: '',
       },
       {
@@ -548,8 +657,8 @@ export function buildFallbackSectionsFromMetadata(meta: ExtractableTemplateMeta)
         sourceTemplateName: meta.name,
         kind: 'work',
         label: 'Projects: Featured Case Studies',
-        html: `<section id="work" class="pb-fb-wrap"><h2 style="font-size:26px;margin:0">Selected Projects</h2><div class="pb-fb-grid"><article class="pb-fb-card"><h3 style="margin:0 0 8px">Flagship Release</h3><p style="margin:0;opacity:0.78;font-size:14px;line-height:1.5">End-to-end architecture, visual systems, and measurable delivery metrics.</p></article><article class="pb-fb-card"><h3 style="margin:0 0 8px">Interactive System</h3><p style="margin:0;opacity:0.78;font-size:14px;line-height:1.5">Responsive interface built with accessible keyboard and motion craft.</p></article><article class="pb-fb-card"><h3 style="margin:0 0 8px">Field Research</h3><p style="margin:0;opacity:0.78;font-size:14px;line-height:1.5">Production case study documenting constraints, benchmarks, and outcomes.</p></article></div></section>`,
-        css: baseCss,
+        html: `<section id="work" class="pb-fb-wrap"><h2 style="font-size:26px;margin:0">Selected Projects</h2><div class="pb-fb-grid"><article class="pb-fb-card"><h3 style="margin:0 0 8px">Project One</h3><p style="margin:0;opacity:0.78;font-size:14px;line-height:1.5">Replace this card with your own project overview, role, and deliverables.</p></article><article class="pb-fb-card"><h3 style="margin:0 0 8px">Project Two</h3><p style="margin:0;opacity:0.78;font-size:14px;line-height:1.5">Document design decisions, technical stack, and final release link.</p></article><article class="pb-fb-card"><h3 style="margin:0 0 8px">Project Three</h3><p style="margin:0;opacity:0.78;font-size:14px;line-height:1.5">Add process photographs or a live demo link for readers to inspect.</p></article></div></section>`,
+        css: '',
         js: '',
       },
     ],
@@ -608,39 +717,49 @@ export async function fetchAndExtractTemplateSections(
         relCssUrls.slice(0, 6).map(async (u) => {
           try {
             const r = await fetch(u);
-            return r.ok ? await r.text() : '';
+            if (!r.ok) return '';
+            const sheetText = await r.text();
+            // Rewrite url(...) relative to EACH stylesheet's own URL directory (fixes kora ../img/* 404s)
+            const sheetDir = new URL('.', u).href;
+            return rewriteRelativeAssetUrls(sheetText, sheetDir);
           } catch {
             return '';
           }
         })
       );
 
-      // Fetch relative local JS files if small and self-contained
-      const relJsUrls: string[] = [];
-      const scriptRe = /<script\b[^>]*src=(["'])([^"']+)\1[^>]*><\/script>/gi;
+      // Fetch relative local JS files and track ES modules accurately
+      const relJsEntries: Array<{ url: string; isModule: boolean }> = [];
+      const scriptRe = /<script\b([^>]*)src=(["'])([^"']+)\2[^>]*><\/script>/gi;
       let sm: RegExpExecArray | null;
       while ((sm = scriptRe.exec(htmlText)) !== null) {
-        if (!isAbsoluteOrSpecialUrl(sm[2])) {
-          relJsUrls.push(resolveRelativeUrl(sm[2], cand.baseDir));
+        if (!isAbsoluteOrSpecialUrl(sm[3])) {
+          relJsEntries.push({
+            url: resolveRelativeUrl(sm[3], cand.baseDir),
+            isModule: /\btype=["']module["']/i.test(sm[1] || ''),
+          });
         }
       }
 
       const jsParts = await Promise.all(
-        relJsUrls.slice(0, 3).map(async (u) => {
+        relJsEntries.slice(0, 3).map(async (entry) => {
           try {
-            const r = await fetch(u);
+            const r = await fetch(entry.url);
             return r.ok ? await r.text() : '';
           } catch {
             return '';
           }
         })
       );
+      const hasModule = relJsEntries.slice(0, 3).some((e) => e.isModule);
 
       return extractSectionsFromHtmlDocument(htmlText, {
         templateId: meta.id,
         templateName: meta.name,
         extraCss: cssParts.filter(Boolean).join('\n\n'),
+        extraCssAlreadyRewritten: true,
         extraJs: jsParts.filter(Boolean).join('\n\n'),
+        extraJsModule: hasModule,
         baseDirUrl: cand.baseDir,
       });
     } catch {

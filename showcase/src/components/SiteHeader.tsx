@@ -246,7 +246,7 @@ export default function SiteHeader() {
           </Link>
 
           {/* Desktop Navigation Triggers */}
-          <nav aria-label="Primary" className="hidden items-center gap-0.5 md:flex lg:gap-1">
+          <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex lg:gap-1">
             {/* 1. Templates Mega Trigger */}
             <div
               onMouseEnter={() => hoverOpenMenu('templates')}
@@ -410,7 +410,7 @@ export default function SiteHeader() {
         </div>
 
         {/* Right Actions */}
-        <div className="hidden shrink-0 items-center gap-2.5 md:flex lg:gap-3">
+        <div className="hidden shrink-0 items-center gap-2.5 lg:flex lg:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -492,7 +492,7 @@ export default function SiteHeader() {
         </div>
 
         {/* Mobile triggers */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -612,8 +612,8 @@ export default function SiteHeader() {
                     <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">
                       Pull sections from any of {tplCountStr} templates, drag-and-drop reorder,
                       click text and colors to edit, test in a live{' '}
-                      <code className="font-mono text-[#e4e4e7]">blob:</code> tab, and export in 6
-                      frameworks.
+                      <code className="font-mono text-[#e4e4e7]">blob:</code> tab, and export in 7
+                      formats.
                     </p>
                   </Link>
 
@@ -804,7 +804,7 @@ export default function SiteHeader() {
 
       {/* Mobile Nav Drawer */}
       {mobileOpen && (
-        <div className="max-h-[calc(100vh-60px)] overflow-y-auto border-t border-[#1f1f24] bg-[#09090b] px-5 py-4 md:hidden">
+        <div className="max-h-[calc(100vh-60px)] overflow-y-auto border-t border-[#1f1f24] bg-[#09090b] px-5 py-4 lg:hidden">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             <Link
               href="/labs/?mode=studio"

@@ -578,12 +578,18 @@ el("labDownload").addEventListener("click", download);
 
 function openFull() {
   if (!CUR) CUR = build(S);
-  var blob = new Blob([CUR.html], { type: "text/html;charset=utf-8" });
+  var safeDocJson = JSON.stringify(String(CUR.html || "")).replace(/<\/(script|style)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
+  var shellHtml = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; frame-src \'self\' blob: data: about:; child-src \'self\' blob: data: about:;">' +
+    '<title>Page Lab Preview</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#09090b}iframe{display:block;width:100vw;height:100vh;border:0}</style></head>' +
+    '<body><iframe id="f" title="Sandboxed Page Lab Preview" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>' +
+    '<script>document.getElementById("f").srcdoc=' + safeDocJson + ';</script></body></html>';
+  var blob = new Blob([shellHtml], { type: "text/html;charset=utf-8" });
   var url = URL.createObjectURL(blob);
   var w = null;
-  try { w = window.open(url, "_blank", "noopener"); } catch (e) { w = null; }
-  if (!w) toast("Pop-up blocked — use Download instead");
-  else toast("Full preview opened in a new window");
+  try { w = window.open(url, "_blank", "noopener,noreferrer"); } catch (e) { w = null; }
+  if (!w) toast("Pop-up blocked. Use Download instead");
+  else toast("Full sandboxed preview opened in a new window");
   setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
 }
 el("labFull").addEventListener("click", openFull);

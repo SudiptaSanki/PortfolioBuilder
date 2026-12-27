@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldnote — trail planning for small crews</title>
+<style>
+  :root {
+    --ink: #10222b;
+    --ink-soft: #43555e;
+    --paper: #f6f8f7;
+    --card: #ffffff;
+    --line: #d5e0dc;
+    --accent: #0b6b5a;
+    --accent-ink: #ffffff;
+    --accent-soft: #dcefe9;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+  a { color: var(--accent); }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  .skip {
+    position: absolute; left: 8px; top: -64px;
+    background: var(--accent); color: var(--accent-ink);
+    padding: 10px 16px; border-radius: 8px; text-decoration: none;
+    z-index: 60;
+  }
+  .skip:focus { top: 8px; }
+
+  .site-header {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(246, 248, 247, 0.94);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  .header-row { display: flex; align-items: center; gap: 16px; min-height: 64px; }
+  .brand {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: 0.01em;
+  }
+  .brand:hover, .brand:focus-visible { color: var(--accent); }
+  .brand svg { color: var(--accent); }
+  .site-nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+  .site-nav a {
+    color: var(--ink-soft); text-decoration: none; font-weight: 600;
+    padding: 8px 12px; border-radius: 999px;
+  }
+  .site-nav a:hover { background: var(--accent-soft); color: var(--ink); }
+  .menu-toggle {
+    display: none; margin-left: auto;
+    font: inherit; font-weight: 600; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 16px; cursor: pointer;
+  }
+  .menu-toggle:hover, .menu-toggle:focus-visible { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 40px; align-items: center; padding: 56px 0 32px;
+  }
+  .hero h1 { font-size: clamp(2rem, 4.6vw, 3.25rem); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .lede { font-size: 1.0625rem; color: var(--ink-soft); max-width: 46ch; margin: 0 0 24px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+    border-radius: 999px; padding: 12px 22px; border: 1px solid transparent;
+    min-width: 0; white-space: nowrap;
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { background: #085748; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .status { margin: 16px 0 0; font-size: 0.9375rem; color: var(--ink-soft); }
+
+  .hero-figure { margin: 0; }
+  .hero-figure img { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); }
+  .hero-figure figcaption { margin-top: 10px; font-size: 0.875rem; color: var(--ink-soft); }
+
+  .section { padding: 48px 0; border-top: 1px solid var(--line); }
+  .section h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); margin: 0 0 24px; letter-spacing: -0.01em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px; min-width: 0;
+  }
+  .card svg { color: var(--accent); }
+  .card h3 { margin: 12px 0 6px; font-size: 1.0625rem; }
+  .card p { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .tabs [role="tab"] {
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--card); color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: 999px; padding: 8px 18px;
+  }
+  .tabs [role="tab"][aria-selected="true"] {
+    background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+  }
+  .panels { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .panels p { margin: 0; color: var(--ink-soft); }
+
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 24px; align-items: center; }
+  .slider-row { display: grid; gap: 8px; }
+  .slider-row label { font-weight: 600; }
+  .slider-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .slider-row output { font-weight: 700; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+  details + details { margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 10px 0 0; color: var(--ink-soft); }
+
+  .site-footer { border-top: 1px solid var(--line); padding: 28px 0; }
+  .site-footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+  .site-footer p { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
+
+  .backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    display: grid; place-items: center;
+    background: rgba(8, 20, 24, 0.55);
+    padding: 20px;
+  }
+  .backdrop[hidden] { display: none; }
+  .dialog {
+    background: var(--card); border-radius: 18px; padding: 28px;
+    width: min(440px, 100%); border: 1px solid var(--line);
+  }
+  .dialog h2 { margin: 0 0 10px; font-size: 1.375rem; }
+  .dialog p { margin: 0 0 20px; color: var(--ink-soft); }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .pulse { animation: pulse 2.8s ease-in-out infinite; }
+  }
+
+  @media (max-width: 720px) {
+    .hero { grid-template-columns: 1fr; padding-top: 32px; gap: 24px; }
+    .menu-toggle { display: inline-flex; }
+    .site-nav { display: none; width: 100%; margin-left: 0; padding-bottom: 12px; }
+    .nav-open .site-nav { display: flex; flex-direction: column; }
+    .header-row { flex-wrap: wrap; padding: 10px 0; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="#main" aria-label="Fieldnote home">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 5l4 8 3-4 5 10H3Z" fill="currentColor"/></svg>
+      <span>Fieldnote</span>
+    </a>
+    <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="siteNav">Menu</button>
+    <nav class="site-nav" id="siteNav" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#demo">Demo</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <div>
+      <h1>Plan a trail day without the spreadsheet sprawl</h1>
+      <p class="lede">Fieldnote keeps routes, permits and meeting points on one shared page your whole crew can read on any phone.</p>
+      <div class="hero-actions">
+        <button class="btn primary" id="startBtn">Start a trail plan</button>
+        <a class="btn ghost" href="#demo">See it in action</a>
+      </div>
+      <p class="status" id="status" role="status">Ready when you are.</p>
+    </div>
+    <figure class="hero-figure">
+      <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='600'%20height='420'%20viewBox='0%200%20600%20420'%3E%3Cdefs%3E%3ClinearGradient%20id='sky'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23dcebe6'/%3E%3Cstop%20offset='1'%20stop-color='%23b9d4c9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='600'%20height='420'%20fill='url(%23sky)'/%3E%3Ccircle%20cx='470'%20cy='96'%20r='38'%20fill='%23f4d58d'/%3E%3Cpath%20d='M0%20300%20L120%20160%20L220%20260%20L320%20120%20L440%20290%20L520%20220%20L600%20300%20V420%20H0Z'%20fill='%235f8f7d'/%3E%3Cpath%20d='M0%20340%20L140%20270%20L260%20330%20L400%20260%20L600%20350%20V420%20H0Z'%20fill='%233c6b5b'/%3E%3Cpath%20d='M120%20380%20C190%20340%20230%20330%20290%20300%20C340%20275%20390%20270%20440%20240'%20fill='none'%20stroke='%23f6f8f7'%20stroke-width='6'%20stroke-dasharray='14%2012'%20stroke-linecap='round'/%3E%3C/svg%3E" width="600" height="420" alt="Illustrated ridgeline with a dashed trail leading to a lookout">
+      <figcaption>Ridge route · 14 km · moderate</figcaption>
+    </figure>
+  </section>
+
+  <section id="features" class="wrap section">
+    <h2>What you get</h2>
+    <div class="cards">
+      <article class="card">
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 11h10v3H4zM4 17h13v3H4z" fill="currentColor"/></svg>
+        <h3>One readable plan</h3>
+        <p>Route, timing and meeting points in a single page that survives a bad signal.</p>
+      </article>
+      <article class="card">
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <h3>Permit reminders</h3>
+        <p>Quiet nudges before a booking window closes, not the morning of the hike.</p>
+      </article>
+      <article class="card">
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.4.7-4.8 4.3 1.3 6.3L12 17l-5.5 2.9 1.3-6.3L3 9.3l6.4-.7z" fill="currentColor"/></svg>
+        <h3>Gear your crew owns</h3>
+        <p>Tick what you can lend so nobody buys a second stove for one weekend.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="demo" class="wrap section">
+    <h2>Try the controls</h2>
+    <div class="tabs" role="tablist" aria-label="Guide sections">
+      <button role="tab" id="tab-route" aria-selected="true" aria-controls="panel-route">Route</button>
+      <button role="tab" id="tab-gear" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
+      <button role="tab" id="tab-food" aria-selected="false" aria-controls="panel-food" tabindex="-1">Food</button>
+    </div>
+    <div class="panels">
+      <div role="tabpanel" id="panel-route" aria-labelledby="tab-route" tabindex="0">
+        <p>Draw the line once. Stops, water sources and bail-out points stay attached to the route.</p>
+      </div>
+      <div role="tabpanel" id="panel-gear" aria-labelledby="tab-gear" tabindex="0" hidden>
+        <p>Share a gear list and mark what is already packed. Duplicates show up in orange.</p>
+      </div>
+      <div role="tabpanel" id="panel-food" aria-labelledby="tab-food" tabindex="0" hidden>
+        <p>Split meals by night and by person, with allergies pinned to the top.</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="slider-row">
+        <label for="distance">Daily distance</label>
+        <input id="distance" type="range" min="4" max="24" value="12">
+        <output id="distanceOut" for="distance">12 km</output>
+      </div>
+      <label class="switch"><input type="checkbox" id="permit" checked> <span id="permitLabel">Permit reminders on</span></label>
+      <button class="btn primary" id="openModal">Book a walkthrough</button>
+    </div>
+  </section>
+
+  <section id="faq" class="wrap section">
+    <h2>Questions</h2>
+    <details>
+      <summary>Does it work offline?</summary>
+      <p>The plan page is cached after the first open, so the route and contacts read fine in a valley.</p>
+    </details>
+    <details>
+      <summary>Can I export to a paper map?</summary>
+      <p>Yes — print to PDF from the plan page and the route card scales to A5.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Fieldnote · built for small trail crews</p>
+    <a href="#main">Back to top</a>
+  </div>
+</footer>
+
+<div class="backdrop" id="modalBackdrop" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">Book a walkthrough</h2>
+    <p>Pick a 20-minute slot and we will map your next trail plan together.</p>
+    <button class="btn primary" id="closeModal">Close</button>
+  </div>
+</div>
+
+<script>
+  const menuToggle = document.getElementById('menuToggle');
+  menuToggle.addEventListener('click', () => {
+    const open = menuToggle.getAttribute('aria-expanded') === 'true';
+    menuToggle.setAttribute('aria-expanded', String(!open));
+    document.body.classList.toggle('nav-open', !open);
+  });
+
+  const tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.prototype.slice.call(document.querySelectorAll('[role="tabpanel"]'));
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.setAttribute('aria-selected', String(active));
+        t.tabIndex = active ? 0 : -1;
+      });
+      panels.forEach((panel) => {
+        panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+      });
+    });
+  });
+
+  const distance = document.getElementById('distance');
+  const distanceOut = document.getElementById('distanceOut');
+  distance.addEventListener('input', () => {
+    distanceOut.textContent = distance.value + ' km';
+  });
+
+  const permit = document.getElementById('permit');
+  const permitLabel = document.getElementById('permitLabel');
+  permit.addEventListener('change', () => {
+    permitLabel.textContent = permit.checked ? 'Permit reminders on' : 'Permit reminders off';
+  });
+
+  const status = document.getElementById('status');
+  document.getElementById('startBtn').addEventListener('click', () => {
+    status.textContent = 'Trail plan started — invite your crew.';
+  });
+
+  const backdrop = document.getElementById('modalBackdrop');
+  const openButton = document.getElementById('openModal');
+  const closeButton = document.getElementById('closeModal');
+  function openModal() {
+    backdrop.hidden = false;
+    closeButton.focus();
+  }
+  function closeModal() {
+    backdrop.hidden = true;
+    openButton.focus();
+  }
+  openButton.addEventListener('click', openModal);
+  closeButton.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', (event) => {
+    if (event.target === backdrop) closeModal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !backdrop.hidden) closeModal();
+  });
+</script>
+</body>
+</html>

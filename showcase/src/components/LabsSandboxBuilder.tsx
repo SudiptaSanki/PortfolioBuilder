@@ -3,27 +3,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowUp,
   Blocks,
+  Bold,
   Check,
   Code2,
   Copy,
   Download,
   ExternalLink,
   Eye,
+  FileCode2,
+  ImagePlus,
+  Italic,
   LayoutTemplate,
   ListTree,
   Monitor,
   Palette,
   Plus,
+  Redo2,
   Search,
   SlidersHorizontal,
   Smartphone,
   Tablet,
   Trash2,
+  Underline,
+  Undo2,
   X,
 } from 'lucide-react';
+import catalogStats from '@/data/catalog-stats.json';
+import componentsMeta from '@/data/components-meta.json';
+import featuredTemplates from '@/data/featured-templates.json';
 import { fetchFullCatalog, getLoadedCatalog, getLoadedSearchIndex } from '@/lib/catalogLoader';
 import {
   createSearchIndex,
@@ -31,17 +45,17 @@ import {
   type SearchableTemplate,
   type SearchIndex,
 } from '@/lib/smartSearch';
-import featuredTemplates from '@/data/featured-templates.json';
 import {
   fetchAndExtractTemplateSections,
   nextStudioSectionUid,
   type ExtractableTemplateMeta,
+  type StudioBreakpoint,
+  type StudioElementStyleOverride,
   type StudioSectionBlock,
   type StudioSectionStyleOverrides,
 } from '@/lib/templateSectionExtractor';
 import {
-  compileDocumentBodyHtml,
-  compileDocumentStylesCss,
+  compileBlockElementOverridesCss,
   compileForFormat,
   compileStandaloneHtml,
   STUDIO_THEME_PRESETS,
@@ -49,6 +63,13 @@ import {
   type StudioPageDocument,
   type StudioThemePalette,
 } from '@/lib/codeCompilers';
+import {
+  generateSessionToken,
+  sanitizeColorOrGradient,
+  sanitizeUrl,
+} from '@/lib/studioSanitize';
+import { openSandboxedBlobTab, type BlobShellSession } from '@/lib/studioBlobShell';
+import { getLuminance } from '@/lib/colorContrast';
 
 export interface IncomingStudioComponent {
   id: string;
@@ -57,12 +78,15 @@ export interface IncomingStudioComponent {
   html: string;
   css: string;
   js: string;
+  jsMode?: 'global' | 'scoped-root';
   nonce: number;
 }
 
 interface LabsSandboxBuilderProps {
   initialTemplateId?: string | null;
   incomingComponent?: IncomingStudioComponent | null;
+  handoffDoc?: StudioPageDocument | null;
+  handoffNonce?: number;
 }
 
 interface ReadyBlockPreset {
@@ -74,6 +98,41 @@ interface ReadyBlockPreset {
   css: string;
   js: string;
 }
+
+interface StudioHistorySnapshot {
+  title: string;
+  palette: StudioThemePalette;
+  blocks: StudioSectionBlock[];
+  templateBaseStyles: Record<string, string>;
+  documentClasses: Record<string, string>;
+}
+
+interface RpcComponentItem {
+  id: string;
+  name: string;
+  cat: string;
+  note: string;
+  js: boolean;
+  kind?: string;
+}
+
+const MAX_HISTORY = 40;
+const RPC_PAGE_SIZE = 24;
+const ALLOWED_RASTER_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
+const GRADIENT_PRESETS = [
+  'linear-gradient(90deg, #e7b86b, #f472b6)',
+  'linear-gradient(90deg, #38bdf8, #34d399)',
+  'linear-gradient(90deg, #a78bfa, #38bdf8)',
+  'linear-gradient(90deg, #f8fafc, #94a3b8)',
+];
 
 const READY_BLOCKS: ReadyBlockPreset[] = [
   {
@@ -104,7 +163,7 @@ const READY_BLOCKS: ReadyBlockPreset[] = [
     id: 'block-hero',
     kind: 'hero',
     label: 'Editorial Hero',
-    summary: 'Headline, short bio, two clear action buttons, and accent tag',
+    summary: 'Headline, short bio, two clear action buttons, and role line',
     html: `<header class="pb-hero">
   <div class="pb-wrap">
     <p class="pb-hero-role pb-accent">Independent Product Designer and Engineer</p>
@@ -134,23 +193,23 @@ const READY_BLOCKS: ReadyBlockPreset[] = [
   <div class="pb-wrap">
     <div class="pb-sec-head">
       <h2>Selected Projects</h2>
-      <p>Recent client launches, interactive products, and design systems.</p>
+      <p>Replace each card below with your own product launches, case studies, or repositories.</p>
     </div>
     <div class="pb-grid-3">
       <article class="pb-card">
         <span class="pb-card-tag pb-accent">Design System</span>
-        <h3>Northstar Cloud Console</h3>
-        <p>Unified 42 dashboard workflows into one accessible component architecture with dark and light themes.</p>
+        <h3>Project One Title</h3>
+        <p>Describe the user problem, component scope, and visual system you delivered across desktop and mobile.</p>
       </article>
       <article class="pb-card">
         <span class="pb-card-tag pb-accent">Web Application</span>
-        <h3>Fieldnotes Research Hub</h3>
-        <p>Built an instant-search publication platform serving 18,000 weekly researchers across desktop and mobile.</p>
+        <h3>Project Two Title</h3>
+        <p>Summarize how you approached search, state management, and responsive layout performance.</p>
       </article>
       <article class="pb-card">
-        <span class="pb-card-tag pb-accent">Interactive 3D</span>
-        <h3>Solstice Audio Studio</h3>
-        <p>Created a browser synthesizer and reactive showcase page running at steady 60fps with zero external dependencies.</p>
+        <span class="pb-card-tag pb-accent">Interactive Build</span>
+        <h3>Project Three Title</h3>
+        <p>Highlight the engineering stack, browser rendering details, and links to live demos or source code.</p>
       </article>
     </div>
   </div>
@@ -175,12 +234,12 @@ const READY_BLOCKS: ReadyBlockPreset[] = [
     <h2>Capabilities</h2>
     <div class="pb-cap-grid">
       <div class="pb-cap-item">
-        <h3>Interface Architecture</h3>
-        <p>Responsive web applications, design systems, and clear information hierarchy built with maintainable semantic markup.</p>
+        <h3>Interface Design</h3>
+        <p>Responsive web applications, design systems, and clear information hierarchy built with semantic markup.</p>
       </div>
       <div class="pb-cap-item">
         <h3>Frontend Engineering</h3>
-        <p>Fast, accessible React, Next.js, Vue, and vanilla TypeScript builds audited for contrast and keyboard navigation.</p>
+        <p>Accessible React, Next.js, Vue, and vanilla TypeScript builds checked for contrast and keyboard navigation.</p>
       </div>
       <div class="pb-cap-item">
         <h3>Motion & Shaders</h3>
@@ -188,7 +247,7 @@ const READY_BLOCKS: ReadyBlockPreset[] = [
       </div>
       <div class="pb-cap-item">
         <h3>Static Edge Hosting</h3>
-        <p>Zero-bloat deployment pipelines ready for Cloudflare Pages, Vercel, Netlify, or GitHub Pages.</p>
+        <p>Fast deployment pipelines ready for Cloudflare Pages, Vercel, Netlify, or GitHub Pages.</p>
       </div>
     </div>
   </div>
@@ -213,15 +272,15 @@ const READY_BLOCKS: ReadyBlockPreset[] = [
       <div class="pb-tl-row">
         <span class="pb-tl-year pb-accent">2024 - Present</span>
         <div>
-          <h3>Principal Frontend Architect</h3>
-          <p>Leading design systems and static site tooling across multi-region engineering teams.</p>
+          <h3>Role Title, Company Name</h3>
+          <p>Outline the systems, launches, or team responsibilities you own in this position.</p>
         </div>
       </div>
       <div class="pb-tl-row">
         <span class="pb-tl-year pb-accent">2021 - 2024</span>
         <div>
-          <h3>Senior UI Engineer</h3>
-          <p>Delivered high-traffic SaaS product experiences, interactive sandboxes, and visual builders.</p>
+          <h3>Previous Role, Company Name</h3>
+          <p>Summarize the key product surfaces, tools, or outcomes you shipped during this period.</p>
         </div>
       </div>
     </div>
@@ -238,50 +297,50 @@ const READY_BLOCKS: ReadyBlockPreset[] = [
     js: '',
   },
   {
-    id: 'block-metrics',
+    id: 'block-highlights',
     kind: 'section',
-    label: 'Metrics Strip',
-    summary: 'Three clear numerical facts in a balanced horizontal strip',
+    label: 'Focus Highlights Strip',
+    summary: 'Three editable highlight cells for key facts or focus areas',
     html: `<section class="pb-metrics">
   <div class="pb-wrap">
     <div class="pb-metrics-grid">
       <div class="pb-metric-cell">
-        <strong class="pb-accent">42</strong>
-        <span>Products shipped to production</span>
+        <strong class="pb-accent">Primary focus</strong>
+        <span>Replace with your main discipline</span>
       </div>
       <div class="pb-metric-cell">
-        <strong class="pb-accent">99/100</strong>
-        <span>Lighthouse accessibility median</span>
+        <strong class="pb-accent">Core stack</strong>
+        <span>Replace with tools and languages</span>
       </div>
       <div class="pb-metric-cell">
-        <strong class="pb-accent">6 years</strong>
-        <span>Building open-source web software</span>
+        <strong class="pb-accent">Availability</strong>
+        <span>Replace with booking status or location</span>
       </div>
     </div>
   </div>
 </section>`,
     css: `.pb-wrap { max-width: 1120px; margin: 0 auto; padding: 48px 24px; }
 .pb-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; border: 1px solid rgba(128,128,128,0.22); border-radius: 14px; padding: 24px; background: var(--pb-surface); }
-.pb-metric-cell strong { display: block; font-size: 28px; color: var(--pb-accent); letter-spacing: -0.02em; }
+.pb-metric-cell strong { display: block; font-size: 22px; color: var(--pb-accent); letter-spacing: -0.02em; }
 .pb-metric-cell span { display: block; margin-top: 4px; font-size: 13px; color: var(--pb-muted); }`,
     js: '',
   },
   {
-    id: 'block-testimonials',
+    id: 'block-quote-slots',
     kind: 'testimonials',
-    label: 'Client Testimonials',
-    summary: 'Two balanced client quotes with attributions',
+    label: 'Reference Quote Slots',
+    summary: 'Two editable quote slots for verified collaborator notes',
     html: `<section class="pb-quotes">
   <div class="pb-wrap">
     <h2>Collaborator Notes</h2>
     <div class="pb-quote-grid">
       <blockquote class="pb-quote-card">
-        <p>"Our engineering team shipped the redesigned product site in two weeks with zero accessibility regressions."</p>
-        <footer>Maya Lin, VP Product at Northstar</footer>
+        <p>"Add a verified quote from a client, manager, or teammate here."</p>
+        <footer>Reviewer Name, Role at Organization</footer>
       </blockquote>
       <blockquote class="pb-quote-card">
-        <p>"Rare combination of visual taste and clean frontend architecture that held up under heavy growth."</p>
-        <footer>David Okafor, Founder at Fieldnotes</footer>
+        <p>"Remove this section if you prefer to let selected work speak alone."</p>
+        <footer>Reviewer Name, Role at Organization</footer>
       </blockquote>
     </div>
   </div>
@@ -334,50 +393,111 @@ const EXPORT_FORMATS: Array<{ id: ExportFormatId; shortLabel: string }> = [
   { id: 'svelte', shortLabel: 'Svelte (.svelte)' },
 ];
 
-const BLOB_LIVE_CHANNEL = 'pb-visual-studio-live';
-
 function makeStarterBlocks(): StudioSectionBlock[] {
-  return [READY_BLOCKS[0], READY_BLOCKS[1], READY_BLOCKS[2], READY_BLOCKS[7]].map((preset) => ({
-    uid: nextStudioSectionUid('blk'),
-    sourceTemplateName: 'Ready Block',
-    kind: preset.kind,
-    label: preset.label,
-    html: preset.html,
-    css: preset.css,
-    js: preset.js,
-  }));
+  const starterIds = ['block-navbar', 'block-hero', 'block-work', 'block-contact-footer'];
+  return starterIds
+    .map((id) => READY_BLOCKS.find((preset) => preset.id === id))
+    .filter((preset): preset is ReadyBlockPreset => Boolean(preset))
+    .map((preset) => ({
+      uid: nextStudioSectionUid('blk'),
+      sourceTemplateName: 'Ready Block',
+      kind: preset.kind,
+      label: preset.label,
+      html: preset.html,
+      css: preset.css,
+      js: preset.js,
+    }));
+}
+
+function buildPaletteFromTemplate(
+  tplPal: { bg?: string; fg?: string; accent?: string } | undefined,
+  fallback: StudioThemePalette
+): StudioThemePalette {
+  if (!tplPal || !tplPal.bg) return fallback;
+  const bg = sanitizeColorOrGradient(tplPal.bg) || fallback.bg;
+  const lum = getLuminance(bg);
+  const isLight = lum > 0.45;
+  const text = sanitizeColorOrGradient(tplPal.fg) || (isLight ? '#18181b' : '#f4f4f5');
+  const accent = sanitizeColorOrGradient(tplPal.accent) || fallback.accent;
+  return {
+    id: 'template-imported',
+    name: 'Template Palette',
+    bg,
+    surface: isLight ? '#ece8e1' : '#141418',
+    text,
+    muted: isLight ? '#52525b' : '#a1a1aa',
+    accent,
+  };
+}
+
+function parseOptionalNumber(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export default function LabsSandboxBuilder({
   initialTemplateId = null,
   incomingComponent = null,
+  handoffDoc = null,
+  handoffNonce = 0,
 }: LabsSandboxBuilderProps) {
+  const [bridgeToken] = useState<string>(() => generateSessionToken());
+  const [rpcToken] = useState<string>(() => generateSessionToken());
+
   const [pageTitle, setPageTitle] = useState('Custom Portfolio Build');
   const [palette, setPalette] = useState<StudioThemePalette>(STUDIO_THEME_PRESETS[0]);
   const [blocks, setBlocks] = useState<StudioSectionBlock[]>(() =>
     initialTemplateId ? [] : makeStarterBlocks()
   );
+  const [templateBaseStyles, setTemplateBaseStyles] = useState<Record<string, string>>({});
+  const [documentClasses, setDocumentClasses] = useState<Record<string, string>>({});
+  const [spaNotice, setSpaNotice] = useState<string | null>(null);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
 
-  // Structural revision triggers srcDoc rebuild ONLY for layout/style/code edits (never during inline typing inside iframe)
+  // Undo / redo history stacks
+  const [past, setPast] = useState<StudioHistorySnapshot[]>([]);
+  const [future, setFuture] = useState<StudioHistorySnapshot[]>([]);
+
+  // Structural revision triggers srcDoc rebuild ONLY for layout/style/code edits
   const [canvasRev, setCanvasRev] = useState(1);
 
   // Left sidebar tabs
-  const [leftTab, setLeftTab] = useState<'templates' | 'blocks' | 'outline'>('templates');
+  const [leftTab, setLeftTab] = useState<'templates' | 'components' | 'blocks' | 'outline'>(
+    'templates'
+  );
   const [templateQuery, setTemplateQuery] = useState('');
   const [catalog, setCatalog] = useState<SearchableTemplate[]>(
     () => (getLoadedCatalog() || featuredTemplates) as SearchableTemplate[]
   );
   const [loadingCatalog, setLoadingCatalog] = useState(false);
 
+  // In-studio Effects Shelf RPC bridge state
+  const [rpcMounted, setRpcMounted] = useState(false);
+  const [rpcReady, setRpcReady] = useState(false);
+  const [rpcTotal, setRpcTotal] = useState<number>(componentsMeta.totalPieces);
+  const [rpcCategories, setRpcCategories] = useState<string[]>([]);
+  const [rpcCategory, setRpcCategory] = useState('All');
+  const [rpcQuery, setRpcQuery] = useState('');
+  const [rpcOffset, setRpcOffset] = useState(0);
+  const [rpcTotalMatches, setRpcTotalMatches] = useState(0);
+  const [rpcItems, setRpcItems] = useState<RpcComponentItem[]>([]);
+  const [rpcLoading, setRpcLoading] = useState(false);
+  const [rpcFetchingId, setRpcFetchingId] = useState<string | null>(null);
+
   // Template section extraction state
   const [inspectingTemplate, setInspectingTemplate] = useState<ExtractableTemplateMeta | null>(null);
   const [extractedSections, setExtractedSections] = useState<StudioSectionBlock[]>([]);
+  const [extractedBundleBaseCss, setExtractedBundleBaseCss] = useState<string>('');
+  const [extractedBundleDocClasses, setExtractedBundleDocClasses] = useState<string>('');
+  const [extractedBundleSpaNotice, setExtractedBundleSpaNotice] = useState<string | null>(null);
   const [extractingLoading, setExtractingLoading] = useState(false);
   const [extractNotice, setExtractNotice] = useState<string | null>(null);
 
   // Center & right UI states
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [activeBreakpoint, setActiveBreakpoint] = useState<StudioBreakpoint>('base');
   const [paletteMenuOpen, setPaletteMenuOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<'visual' | 'code'>('visual');
@@ -387,24 +507,157 @@ export default function LabsSandboxBuilder({
   const [dragOverCanvas, setDragOverCanvas] = useState(false);
   const [dragBlockIndex, setDragBlockIndex] = useState<number | null>(null);
 
-  // Inline selected DOM element info synced from canvas iframe
+  // Import custom code modal
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importTab, setImportTab] = useState<'html' | 'css' | 'js'>('html');
+  const [importLabel, setImportLabel] = useState('Custom Section');
+  const [importHtml, setImportHtml] = useState('');
+  const [importCss, setImportCss] = useState('');
+  const [importJs, setImportJs] = useState('');
+  const [importJsMode, setImportJsMode] = useState<'scoped-root' | 'global'>('scoped-root');
+
+  // Inline formatting and image controls
+  const [formatColor, setFormatColor] = useState('#e7b86b');
+  const [imageUrlDraft, setImageUrlDraft] = useState('');
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  // Selected DOM element info synced from canvas iframe
   const [selectedTarget, setSelectedTarget] = useState<{
     uid: string;
+    elId: string;
     tagName: string;
     text: string;
     href: string;
     src: string;
     alt: string;
+    width: number;
+    height: number;
+    textAlign: string;
+    fontSize: number;
   } | null>(null);
 
   const canvasIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const blobUrlRef = useRef<string | null>(null);
-  const broadcastRef = useRef<BroadcastChannel | null>(null);
+  const rpcIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const rpcReqSeqRef = useRef(0);
+  const blobSessionRef = useRef<BlobShellSession | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const handledImportRef = useRef<string | null>(null);
   const handledComponentNonceRef = useRef<number>(0);
+  const handledHandoffNonceRef = useRef<number>(0);
+  const latestStateRef = useRef<StudioHistorySnapshot>({
+    title: pageTitle,
+    palette,
+    blocks,
+    templateBaseStyles,
+    documentClasses,
+  });
+  const latestBlocksRef = useRef<StudioSectionBlock[]>(blocks);
+  const pastRef = useRef<StudioHistorySnapshot[]>(past);
+  const futureRef = useRef<StudioHistorySnapshot[]>(future);
 
-  // Ensure full 917-template catalog loads for section extraction
+  useEffect(() => {
+    latestStateRef.current = {
+      title: pageTitle,
+      palette,
+      blocks,
+      templateBaseStyles,
+      documentClasses,
+    };
+    latestBlocksRef.current = blocks;
+    pastRef.current = past;
+    futureRef.current = future;
+  }, [pageTitle, palette, blocks, templateBaseStyles, documentClasses, past, future]);
+
+  const snapshotHistory = useCallback(() => {
+    const snap: StudioHistorySnapshot = {
+      ...latestStateRef.current,
+      blocks: latestStateRef.current.blocks.map((b) => ({
+        ...b,
+        overrides: b.overrides ? { ...b.overrides } : undefined,
+        elementStyles: b.elementStyles ? JSON.parse(JSON.stringify(b.elementStyles)) : undefined,
+      })),
+      templateBaseStyles: { ...latestStateRef.current.templateBaseStyles },
+      documentClasses: { ...latestStateRef.current.documentClasses },
+    };
+    const nextPast = [...pastRef.current.slice(-(MAX_HISTORY - 1)), snap];
+    pastRef.current = nextPast;
+    futureRef.current = [];
+    setPast(nextPast);
+    setFuture([]);
+  }, []);
+
+  const bumpCanvas = useCallback(() => {
+    setCanvasRev((r) => r + 1);
+  }, []);
+
+  const restoreSnapshot = useCallback(
+    (snap: StudioHistorySnapshot) => {
+      setPageTitle(snap.title);
+      setPalette(snap.palette);
+      setBlocks(snap.blocks);
+      setTemplateBaseStyles(snap.templateBaseStyles);
+      setDocumentClasses(snap.documentClasses);
+      bumpCanvas();
+    },
+    [bumpCanvas]
+  );
+
+  const handleUndo = useCallback(() => {
+    const currPast = pastRef.current;
+    if (currPast.length === 0) return;
+    const target = currPast[currPast.length - 1];
+    const nextPast = currPast.slice(0, -1);
+    const nextFuture = [latestStateRef.current, ...futureRef.current.slice(0, MAX_HISTORY - 1)];
+    pastRef.current = nextPast;
+    futureRef.current = nextFuture;
+    setPast(nextPast);
+    setFuture(nextFuture);
+    restoreSnapshot(target);
+  }, [restoreSnapshot]);
+
+  const handleRedo = useCallback(() => {
+    const currFuture = futureRef.current;
+    if (currFuture.length === 0) return;
+    const target = currFuture[0];
+    const nextFuture = currFuture.slice(1);
+    const nextPast = [...pastRef.current.slice(-(MAX_HISTORY - 1)), latestStateRef.current];
+    pastRef.current = nextPast;
+    futureRef.current = nextFuture;
+    setFuture(nextFuture);
+    setPast(nextPast);
+    restoreSnapshot(target);
+  }, [restoreSnapshot]);
+
+  // Global keyboard shortcuts (Undo/Redo + Escape closes modals)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (importModalOpen) setImportModalOpen(false);
+        else if (exportOpen) setExportOpen(false);
+        else if (paletteMenuOpen) setPaletteMenuOpen(false);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isEditingText =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isEditingText) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [importModalOpen, exportOpen, paletteMenuOpen, handleUndo, handleRedo]);
+
+  // Ensure full catalog loads for section extraction
   const ensureCatalogLoaded = useCallback(() => {
     const cached = getLoadedCatalog();
     if (cached) {
@@ -430,17 +683,12 @@ export default function LabsSandboxBuilder({
     });
   }, [ensureCatalogLoaded]);
 
-  // Setup BroadcastChannel so any open blob: tab syncs live
+  // Cleanup two-layer blob shell session on unmount
   useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-    const ch = new BroadcastChannel(BLOB_LIVE_CHANNEL);
-    broadcastRef.current = ch;
     return () => {
-      ch.close();
-      broadcastRef.current = null;
-      if (blobUrlRef.current) {
-        URL.revokeObjectURL(blobUrlRef.current);
-        blobUrlRef.current = null;
+      if (blobSessionRef.current) {
+        blobSessionRef.current.close();
+        blobSessionRef.current = null;
       }
     };
   }, []);
@@ -451,30 +699,46 @@ export default function LabsSandboxBuilder({
       title: pageTitle,
       palette,
       blocks,
+      templateBaseStyles,
+      documentClasses,
     }),
-    [pageTitle, palette, blocks]
+    [pageTitle, palette, blocks, templateBaseStyles, documentClasses]
   );
 
-  // Broadcast live document changes to any open blob: browser tab
+  // Push live updates to active two-layer blob: browser tab
   useEffect(() => {
-    if (!broadcastRef.current) return;
-    broadcastRef.current.postMessage({
-      type: 'pb-blob-sync',
-      title: currentDoc.title,
-      stylesCss: compileDocumentStylesCss(currentDoc),
-      bodyHtml: compileDocumentBodyHtml(currentDoc),
-    });
+    if (!blobSessionRef.current) return;
+    const html = compileStandaloneHtml(currentDoc, { interactiveCanvas: false });
+    blobSessionRef.current.pushHtml(html);
   }, [currentDoc]);
 
   // Build canvas srcDoc ONLY when canvasRev updates (prevents resetting inline typing focus)
   const canvasDocSnapshot = useMemo(() => {
-    return compileStandaloneHtml(currentDoc, { interactiveCanvas: true });
+    return compileStandaloneHtml(currentDoc, {
+      interactiveCanvas: true,
+      bridgeToken,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canvasRev]);
+  }, [canvasRev, bridgeToken]);
 
-  const bumpCanvas = useCallback(() => {
-    setCanvasRev((r) => r + 1);
-  }, []);
+  // Send live element-level CSS overrides without reloading srcDoc
+  const pushLiveElementCss = useCallback(
+    (nextBlocks: StudioSectionBlock[]) => {
+      const cssText = nextBlocks
+        .map((b) => compileBlockElementOverridesCss(b))
+        .filter(Boolean)
+        .join('\n\n');
+      try {
+        canvasIframeRef.current?.contentWindow?.postMessage(
+          { type: 'pb-patch-style', token: bridgeToken, cssText },
+          '*'
+        );
+      } catch {
+        // Ignore cross-frame timing errors
+      }
+    },
+    [bridgeToken]
+  );
 
   // Search templates using Zero-Dead-End Search v2
   const searchIndex = useMemo<SearchIndex<SearchableTemplate>>(() => {
@@ -495,20 +759,73 @@ export default function LabsSandboxBuilder({
     return res.fallbackMatches.slice(0, 18).map((m) => m.item);
   }, [catalog, searchIndex, templateQuery]);
 
+  // Send RPC list query to hidden Effects Shelf bridge iframe
+  const requestRpcList = useCallback(
+    (query: string, category: string, offset: number) => {
+      if (!rpcReady || !rpcIframeRef.current?.contentWindow || typeof window === 'undefined') return;
+      rpcReqSeqRef.current += 1;
+      setRpcLoading(true);
+      rpcIframeRef.current.contentWindow.postMessage(
+        {
+          type: 'pb-rpc-list',
+          token: rpcToken,
+          reqId: rpcReqSeqRef.current,
+          query,
+          category,
+          offset,
+          limit: RPC_PAGE_SIZE,
+        },
+        window.location.origin
+      );
+    },
+    [rpcReady, rpcToken]
+  );
+
+  useEffect(() => {
+    if (leftTab === 'components' && !rpcMounted) {
+      Promise.resolve().then(() => setRpcMounted(true));
+    }
+  }, [leftTab, rpcMounted]);
+
+  useEffect(() => {
+    if (!rpcReady || leftTab !== 'components') return;
+    const t = setTimeout(() => {
+      requestRpcList(rpcQuery, rpcCategory, rpcOffset);
+    }, 120);
+    return () => clearTimeout(t);
+  }, [rpcReady, leftTab, rpcQuery, rpcCategory, rpcOffset, requestRpcList]);
+
   // Extract sections from a chosen template
   const inspectAndExtractTemplate = useCallback(
     async (tpl: ExtractableTemplateMeta, autoImportFullPage = false) => {
       setInspectingTemplate(tpl);
       setExtractingLoading(true);
       setExtractNotice(null);
+      setExtractedBundleSpaNotice(null);
       try {
         const bundle = await fetchAndExtractTemplateSections(tpl);
         setExtractedSections(bundle.sections);
+        setExtractedBundleBaseCss(bundle.baseCss || '');
+        setExtractedBundleDocClasses(bundle.documentClasses || '');
+        setExtractedBundleSpaNotice(bundle.isSpaShell ? bundle.spaNotice || null : null);
         setExtractingLoading(false);
 
         if (autoImportFullPage && bundle.sections.length > 0) {
+          snapshotHistory();
           setPageTitle(`${tpl.name} Remix`);
+          setPalette((prev) => buildPaletteFromTemplate(tpl.palette, prev));
           setBlocks(bundle.sections);
+          if (bundle.baseCss) {
+            setTemplateBaseStyles({ [bundle.templateId]: bundle.baseCss });
+          } else {
+            setTemplateBaseStyles({});
+          }
+          if (bundle.documentClasses) {
+            setDocumentClasses({ [bundle.templateId]: bundle.documentClasses });
+          } else {
+            setDocumentClasses({});
+          }
+          setSpaNotice(bundle.isSpaShell ? bundle.spaNotice || null : null);
           setSelectedUid(bundle.sections[0].uid);
           setInspectorOpen(true);
           setLeftTab('outline');
@@ -520,7 +837,7 @@ export default function LabsSandboxBuilder({
         setExtractNotice(`Could not parse sections for ${tpl.name}.`);
       }
     },
-    [bumpCanvas]
+    [bumpCanvas, snapshotHistory]
   );
 
   // Handle ?import=<templateId> deep link from /templates/
@@ -540,7 +857,28 @@ export default function LabsSandboxBuilder({
     });
   }, [initialTemplateId, ensureCatalogLoaded, inspectAndExtractTemplate, bumpCanvas]);
 
-  // Handle Effects Shelf "+ Visual Studio" incoming component
+  // Handle homepage walkthrough handoffDoc (?mode=studio&handoff=1)
+  useEffect(() => {
+    if (!handoffDoc || handoffNonce <= handledHandoffNonceRef.current) return;
+    handledHandoffNonceRef.current = handoffNonce;
+    Promise.resolve().then(() => {
+      snapshotHistory();
+      setPageTitle(String(handoffDoc.title || 'Walkthrough Remix'));
+      if (handoffDoc.palette) setPalette(handoffDoc.palette);
+      setBlocks(handoffDoc.blocks || []);
+      setTemplateBaseStyles(handoffDoc.templateBaseStyles || {});
+      setDocumentClasses(handoffDoc.documentClasses || {});
+      setSpaNotice(null);
+      if (handoffDoc.blocks?.[0]) {
+        setSelectedUid(handoffDoc.blocks[0].uid);
+      }
+      setLeftTab('outline');
+      setExtractNotice(`Loaded "${handoffDoc.title || 'Walkthrough'}" from homepage walkthrough.`);
+      bumpCanvas();
+    });
+  }, [handoffDoc, handoffNonce, snapshotHistory, bumpCanvas]);
+
+  // Handle Effects Shelf "+ Studio" incoming component
   useEffect(() => {
     if (!incomingComponent || incomingComponent.nonce <= handledComponentNonceRef.current) return;
     handledComponentNonceRef.current = incomingComponent.nonce;
@@ -553,53 +891,219 @@ export default function LabsSandboxBuilder({
       html: `<section style="padding:48px 24px;display:flex;justify-content:center;align-items:center;">\n${incomingComponent.html}\n</section>`,
       css: incomingComponent.css,
       js: incomingComponent.js,
+      jsMode: incomingComponent.jsMode === 'global' ? 'global' : 'scoped-root',
     };
     Promise.resolve().then(() => {
+      snapshotHistory();
       setBlocks((prev) => [...prev, newBlock]);
       setSelectedUid(newBlock.uid);
       setInspectorOpen(true);
       setExtractNotice(`Added "${incomingComponent.name}" component onto canvas.`);
       bumpCanvas();
     });
-  }, [incomingComponent, bumpCanvas]);
+  }, [incomingComponent, bumpCanvas, snapshotHistory]);
 
-  // Listen to interactive canvas iframe postMessage events (click-to-select & inline text edit)
+  // Listen to authenticated canvas iframe AND Effects Shelf RPC bridge messages
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data;
       if (!d || typeof d !== 'object') return;
+
+      // 1. Effects Shelf RPC bridge messages (strict origin + source + token)
+      if (
+        typeof window !== 'undefined' &&
+        ev.origin === window.location.origin &&
+        rpcIframeRef.current?.contentWindow &&
+        ev.source === rpcIframeRef.current.contentWindow
+      ) {
+        if (d.type === 'pb-rpc-booted') {
+          rpcIframeRef.current.contentWindow.postMessage(
+            { type: 'pb-rpc-init', token: rpcToken },
+            window.location.origin
+          );
+          return;
+        }
+        if (d.token !== rpcToken) return;
+        if (d.type === 'pb-rpc-ready') {
+          setRpcReady(true);
+          if (typeof d.total === 'number') setRpcTotal(d.total);
+          if (Array.isArray(d.categories)) setRpcCategories(d.categories.map(String));
+          return;
+        }
+        if (d.type === 'pb-rpc-list-res') {
+          if (d.reqId !== rpcReqSeqRef.current) return;
+          setRpcLoading(false);
+          setRpcTotalMatches(Number(d.totalMatches) || 0);
+          setRpcItems(Array.isArray(d.items) ? d.items : []);
+          return;
+        }
+        if (d.type === 'pb-rpc-get-res') {
+          setRpcFetchingId(null);
+          if (d.error || !d.component) {
+            setExtractNotice(String(d.error || 'Could not load component.'));
+            return;
+          }
+          const c = d.component;
+          const compBlock: StudioSectionBlock = {
+            uid: nextStudioSectionUid('comp'),
+            sourceTemplateId: String(c.id || 'comp'),
+            sourceTemplateName: `Effects Shelf (${String(c.category || 'Component')})`,
+            kind: 'component',
+            label: String(c.name || 'UI Component'),
+            html: `<section style="padding:48px 24px;display:flex;justify-content:center;align-items:center;">\n${String(c.html || '')}\n</section>`,
+            css: String(c.css || ''),
+            js: String(c.js || ''),
+            jsMode: 'scoped-root',
+          };
+          snapshotHistory();
+          setBlocks((prev) => [...prev, compBlock]);
+          setSelectedUid(compBlock.uid);
+          setInspectorOpen(true);
+          setExtractNotice(`Inserted "${compBlock.label}" from Effects Shelf.`);
+          bumpCanvas();
+          return;
+        }
+        return;
+      }
+
+      // 2. Sandboxed interactive canvas messages (strict source + token; opaque null origin)
+      if (!canvasIframeRef.current?.contentWindow || ev.source !== canvasIframeRef.current.contentWindow) {
+        return;
+      }
+      if (d.token !== bridgeToken) return;
+
       if (d.type === 'pb-canvas-select' && typeof d.uid === 'string') {
         setSelectedUid(d.uid);
         setInspectorOpen(true);
+        const safeSrc = typeof d.src === 'string' ? d.src : '';
+        setImageUrlDraft(safeSrc);
+        setImageError(null);
         setSelectedTarget({
           uid: d.uid,
+          elId: typeof d.elId === 'string' ? d.elId : '',
           tagName: String(d.tagName || 'DIV'),
           text: String(d.text || ''),
           href: String(d.href || ''),
-          src: String(d.src || ''),
+          src: safeSrc,
           alt: String(d.alt || ''),
+          width: Number(d.width) || 0,
+          height: Number(d.height) || 0,
+          textAlign: String(d.textAlign || 'left'),
+          fontSize: Number(d.fontSize) || 16,
         });
-      } else if (d.type === 'pb-canvas-inline-edit' && typeof d.uid === 'string' && typeof d.html === 'string') {
+        if (typeof d.html === 'string') {
+          setBlocks((prev) =>
+            prev.map((b) => (b.uid === d.uid ? { ...b, html: d.html } : b))
+          );
+        }
+      } else if (
+        d.type === 'pb-canvas-inline-edit' &&
+        typeof d.uid === 'string' &&
+        typeof d.html === 'string'
+      ) {
         setBlocks((prev) =>
           prev.map((b) => (b.uid === d.uid ? { ...b, html: d.html } : b))
+        );
+      } else if (
+        d.type === 'pb-canvas-drag' &&
+        typeof d.uid === 'string' &&
+        typeof d.elId === 'string'
+      ) {
+        const left = Number(d.left);
+        const top = Number(d.top);
+        if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+        setBlocks((prev) =>
+          prev.map((b) => {
+            if (b.uid !== d.uid) return b;
+            const prevMap = b.elementStyles || {};
+            const prevEl = prevMap[d.elId] || {};
+            const prevBp = prevEl[activeBreakpoint] || {};
+            return {
+              ...b,
+              elementStyles: {
+                ...prevMap,
+                [d.elId]: {
+                  ...prevEl,
+                  [activeBreakpoint]: { ...prevBp, left, top },
+                },
+              },
+            };
+          })
         );
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [bridgeToken, rpcToken, activeBreakpoint, bumpCanvas, snapshotHistory]);
 
   const selectedBlock = useMemo(
     () => blocks.find((b) => b.uid === selectedUid) || null,
     [blocks, selectedUid]
   );
 
+  const activeElementStyle = useMemo<StudioElementStyleOverride>(() => {
+    if (!selectedBlock || !selectedTarget || selectedTarget.uid !== selectedBlock.uid || !selectedTarget.elId) {
+      return {};
+    }
+    return selectedBlock.elementStyles?.[selectedTarget.elId]?.[activeBreakpoint] || {};
+  }, [selectedBlock, selectedTarget, activeBreakpoint]);
+
+  const updateActiveElementStyle = useCallback(
+    (patch: Partial<StudioElementStyleOverride>, recordHistory = false) => {
+      if (!selectedBlock || !selectedTarget || !selectedTarget.elId) return;
+      if (recordHistory) snapshotHistory();
+      const targetUid = selectedBlock.uid;
+      const elId = selectedTarget.elId;
+      const nextBlocks = latestBlocksRef.current.map((b) => {
+        if (b.uid !== targetUid) return b;
+        const prevMap = b.elementStyles || {};
+        const prevEl = prevMap[elId] || {};
+        const prevBp = prevEl[activeBreakpoint] || {};
+        const merged: StudioElementStyleOverride = { ...prevBp, ...patch };
+        return {
+          ...b,
+          elementStyles: {
+            ...prevMap,
+            [elId]: { ...prevEl, [activeBreakpoint]: merged },
+          },
+        };
+      });
+      setBlocks(nextBlocks);
+      pushLiveElementCss(nextBlocks);
+    },
+    [selectedBlock, selectedTarget, activeBreakpoint, snapshotHistory, pushLiveElementCss]
+  );
+
+  const resetActiveElementStyle = () => {
+    if (!selectedBlock || !selectedTarget || !selectedTarget.elId) return;
+    snapshotHistory();
+    const targetUid = selectedBlock.uid;
+    const elId = selectedTarget.elId;
+    const nextBlocks = latestBlocksRef.current.map((b) => {
+      if (b.uid !== targetUid || !b.elementStyles?.[elId]) return b;
+      const nextEl = { ...b.elementStyles[elId] };
+      delete nextEl[activeBreakpoint];
+      return {
+        ...b,
+        elementStyles: { ...b.elementStyles, [elId]: nextEl },
+      };
+    });
+    setBlocks(nextBlocks);
+    pushLiveElementCss(nextBlocks);
+    bumpCanvas();
+  };
+
+  const handleViewportChange = (nextVp: 'desktop' | 'tablet' | 'mobile') => {
+    setViewport(nextVp);
+    setActiveBreakpoint(nextVp === 'desktop' ? 'base' : nextVp);
+  };
+
   const selectBlock = (uid: string) => {
     setSelectedUid(uid);
     setInspectorOpen(true);
     try {
       canvasIframeRef.current?.contentWindow?.postMessage(
-        { type: 'pb-canvas-highlight', uid },
+        { type: 'pb-canvas-highlight', token: bridgeToken, uid },
         '*'
       );
     } catch {
@@ -607,7 +1111,11 @@ export default function LabsSandboxBuilder({
     }
   };
 
-  const addSectionToCanvas = (source: StudioSectionBlock | ReadyBlockPreset, insertIndex?: number) => {
+  const addSectionToCanvas = (
+    source: StudioSectionBlock | ReadyBlockPreset,
+    insertIndex?: number
+  ) => {
+    snapshotHistory();
     const block: StudioSectionBlock = {
       uid: nextStudioSectionUid('blk'),
       sourceTemplateId:
@@ -625,9 +1133,34 @@ export default function LabsSandboxBuilder({
       html: source.html,
       css: source.css,
       js: source.js,
+      jsMode: 'jsMode' in source ? source.jsMode : undefined,
+      jsModule: 'jsModule' in source ? source.jsModule : undefined,
       externalStylesheets: 'externalStylesheets' in source ? source.externalStylesheets : undefined,
       overrides: 'overrides' in source && source.overrides ? { ...source.overrides } : undefined,
+      elementStyles:
+        'elementStyles' in source && source.elementStyles
+          ? JSON.parse(JSON.stringify(source.elementStyles))
+          : undefined,
     };
+
+    if (
+      block.sourceTemplateId &&
+      inspectingTemplate &&
+      block.sourceTemplateId === inspectingTemplate.id
+    ) {
+      if (extractedBundleBaseCss) {
+        setTemplateBaseStyles((prev) => ({
+          ...prev,
+          [inspectingTemplate.id]: extractedBundleBaseCss,
+        }));
+      }
+      if (extractedBundleDocClasses) {
+        setDocumentClasses((prev) => ({
+          ...prev,
+          [inspectingTemplate.id]: extractedBundleDocClasses,
+        }));
+      }
+    }
 
     setBlocks((prev) => {
       const next = [...prev];
@@ -645,19 +1178,80 @@ export default function LabsSandboxBuilder({
 
   const addAllExtractedSections = () => {
     if (extractedSections.length === 0) return;
+    snapshotHistory();
     const fresh = extractedSections.map((sec) => ({
       ...sec,
       uid: nextStudioSectionUid('tpl'),
     }));
+    if (inspectingTemplate) {
+      setPalette((prev) => buildPaletteFromTemplate(inspectingTemplate.palette, prev));
+      if (extractedBundleBaseCss) {
+        setTemplateBaseStyles((prev) => ({
+          ...prev,
+          [inspectingTemplate.id]: extractedBundleBaseCss,
+        }));
+      }
+      if (extractedBundleDocClasses) {
+        setDocumentClasses((prev) => ({
+          ...prev,
+          [inspectingTemplate.id]: extractedBundleDocClasses,
+        }));
+      }
+      setSpaNotice(extractedBundleSpaNotice);
+    }
     setBlocks((prev) => [...prev, ...fresh]);
     setSelectedUid(fresh[0].uid);
     setInspectorOpen(true);
-    setExtractNotice(`Added ${fresh.length} sections from ${inspectingTemplate?.name || 'template'}.`);
+    setExtractNotice(
+      `Added ${fresh.length} sections from ${inspectingTemplate?.name || 'template'}.`
+    );
+    bumpCanvas();
+  };
+
+  const insertRpcComponent = (item: RpcComponentItem) => {
+    if (!rpcReady || !rpcIframeRef.current?.contentWindow || typeof window === 'undefined') return;
+    rpcReqSeqRef.current += 1;
+    setRpcFetchingId(item.id);
+    rpcIframeRef.current.contentWindow.postMessage(
+      {
+        type: 'pb-rpc-get',
+        token: rpcToken,
+        reqId: rpcReqSeqRef.current,
+        id: item.id,
+        accent: palette.accent,
+      },
+      window.location.origin
+    );
+  };
+
+  const handleImportCustomCode = () => {
+    if (!importHtml.trim()) return;
+    snapshotHistory();
+    const customBlock: StudioSectionBlock = {
+      uid: nextStudioSectionUid('custom'),
+      sourceTemplateName: 'Custom Import',
+      kind: 'component',
+      label: importLabel.trim() || 'Custom Section',
+      html: importHtml,
+      css: importCss,
+      js: importJs,
+      jsMode: importJsMode,
+    };
+    setBlocks((prev) => [...prev, customBlock]);
+    setSelectedUid(customBlock.uid);
+    setInspectorOpen(true);
+    setImportModalOpen(false);
+    setImportHtml('');
+    setImportCss('');
+    setImportJs('');
+    setExtractNotice(`Imported "${customBlock.label}" onto canvas.`);
     bumpCanvas();
   };
 
   const moveBlock = (index: number, delta: number) => {
     const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= blocks.length) return;
+    snapshotHistory();
     setBlocks((prev) => {
       if (targetIdx < 0 || targetIdx >= prev.length) return prev;
       const next = [...prev];
@@ -669,6 +1263,7 @@ export default function LabsSandboxBuilder({
   };
 
   const duplicateBlock = (index: number) => {
+    snapshotHistory();
     setBlocks((prev) => {
       const item = prev[index];
       if (!item) return prev;
@@ -677,6 +1272,9 @@ export default function LabsSandboxBuilder({
         uid: nextStudioSectionUid('dup'),
         label: `${item.label} (Copy)`,
         overrides: item.overrides ? { ...item.overrides } : undefined,
+        elementStyles: item.elementStyles
+          ? JSON.parse(JSON.stringify(item.elementStyles))
+          : undefined,
       };
       const next = [...prev];
       next.splice(index + 1, 0, copy);
@@ -686,6 +1284,7 @@ export default function LabsSandboxBuilder({
   };
 
   const removeBlock = (uid: string) => {
+    snapshotHistory();
     setBlocks((prev) => prev.filter((b) => b.uid !== uid));
     if (selectedUid === uid) {
       setSelectedUid(null);
@@ -696,6 +1295,7 @@ export default function LabsSandboxBuilder({
 
   const updateSelectedOverrides = (patch: Partial<StudioSectionStyleOverrides>) => {
     if (!selectedBlock) return;
+    snapshotHistory();
     setBlocks((prev) =>
       prev.map((b) =>
         b.uid === selectedBlock.uid
@@ -708,6 +1308,7 @@ export default function LabsSandboxBuilder({
 
   const resetSelectedOverrides = () => {
     if (!selectedBlock) return;
+    snapshotHistory();
     setBlocks((prev) =>
       prev.map((b) => (b.uid === selectedBlock.uid ? { ...b, overrides: undefined } : b))
     );
@@ -722,13 +1323,18 @@ export default function LabsSandboxBuilder({
     bumpCanvas();
   };
 
-  const patchTargetElement = (patch: { text?: string; href?: string; src?: string; alt?: string }) => {
+  const patchTargetElement = (patch: {
+    text?: string;
+    href?: string;
+    src?: string;
+    alt?: string;
+  }) => {
     if (!selectedTarget) return;
     const next = { ...selectedTarget, ...patch };
     setSelectedTarget(next);
     try {
       canvasIframeRef.current?.contentWindow?.postMessage(
-        { type: 'pb-canvas-patch-target', ...next },
+        { type: 'pb-canvas-patch-target', token: bridgeToken, ...next },
         '*'
       );
     } catch {
@@ -736,19 +1342,78 @@ export default function LabsSandboxBuilder({
     }
   };
 
-  // Launch full assembled site inside a clean standalone blob: browser tab
+  const formatSelection = (opts: {
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    color?: string;
+  }) => {
+    if (!selectedBlock) return;
+    try {
+      canvasIframeRef.current?.contentWindow?.postMessage(
+        {
+          type: 'pb-canvas-format-selection',
+          token: bridgeToken,
+          uid: selectedBlock.uid,
+          ...opts,
+        },
+        '*'
+      );
+    } catch {
+      // Ignore cross-frame error
+    }
+  };
+
+  const applyImageUrl = (rawUrl: string) => {
+    setImageError(null);
+    const safe = sanitizeUrl(rawUrl, 'src');
+    if (!safe) {
+      setImageError('Use a valid https:// image URL or raster data URL (no SVG/scripts).');
+      return;
+    }
+    if (selectedTarget?.tagName === 'IMG') {
+      patchTargetElement({ src: safe });
+    } else if (selectedBlock) {
+      snapshotHistory();
+      const imgTag = `\n<div style="margin-top:16px;text-align:center;"><img src="${safe.replace(/"/g, '&quot;')}" alt="Inserted image" style="max-width:100%;height:auto;border-radius:10px;" /></div>`;
+      setBlocks((prev) =>
+        prev.map((b) => (b.uid === selectedBlock.uid ? { ...b, html: `${b.html}${imgTag}` } : b))
+      );
+      bumpCanvas();
+    }
+  };
+
+  const handleImageFileUpload = (file: File | undefined) => {
+    setImageError(null);
+    if (!file) return;
+    if (!ALLOWED_RASTER_TYPES.has(file.type)) {
+      setImageError('Only PNG, JPEG, WebP, GIF, or AVIF images are allowed (SVG blocked).');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setImageError('Image exceeds the 2 MB studio limit.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setImageUrlDraft('');
+        applyImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Launch assembled site inside the two-layer trusted blob: wrapper shell (opaque null origin)
   const openLiveBlobTab = () => {
     const htmlDoc = compileStandaloneHtml(currentDoc, {
-      liveBlobChannel: BLOB_LIVE_CHANNEL,
       interactiveCanvas: false,
     });
-    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current);
+    if (blobSessionRef.current) {
+      blobSessionRef.current.close();
+      blobSessionRef.current = null;
     }
-    const url = URL.createObjectURL(blob);
-    blobUrlRef.current = url;
-    window.open(url, '_blank');
+    blobSessionRef.current = openSandboxedBlobTab(currentDoc.title, htmlDoc);
   };
 
   const activeExportBundle = useMemo(
@@ -773,38 +1438,85 @@ export default function LabsSandboxBuilder({
   };
 
   const downloadExportFile = (filename: string, content: string) => {
+    const safeName = filename.split('/').pop() || filename;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.download = safeName;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const downloadAllExportFiles = () => {
+    const files = [
+      { filename: activeExportBundle.filename, code: activeExportBundle.code },
+      ...(activeExportBundle.secondaryFiles || []),
+    ];
+    files.forEach((f, idx) => {
+      setTimeout(() => downloadExportFile(f.filename, f.code), idx * 180);
+    });
+  };
+
   const frameWidth =
     viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
+  const totalTemplatesLabel = catalogStats.templateCount;
+  const totalRpcPages = Math.max(1, Math.ceil(rpcTotalMatches / RPC_PAGE_SIZE));
+  const currentRpcPage = Math.floor(rpcOffset / RPC_PAGE_SIZE) + 1;
 
   return (
     <div className="flex min-h-[calc(100vh-114px)] flex-col bg-[#09090b] text-[#f4f4f5]">
+      {/* Trusted first-party Effects Shelf RPC bridge (lazy-mounted only when Shelf tab opens) */}
+      {rpcMounted && (
+        <iframe
+          ref={rpcIframeRef}
+          src="/effects-shelf/bridge.html"
+          title="Effects Shelf RPC Bridge"
+          className="hidden"
+          aria-hidden="true"
+        />
+      )}
+
       {/* Studio Action Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0d0d11] px-4 py-2.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
           <input
             type="text"
             value={pageTitle}
             onChange={(e) => setPageTitle(e.target.value)}
             aria-label="Project title"
-            className="w-44 truncate rounded-md border border-white/[0.08] bg-[#131319] px-2.5 py-1 text-xs font-medium text-[#f4f4f5] focus:border-[#e7b86b]/70 focus:outline-none sm:w-56"
+            className="w-40 truncate rounded-md border border-white/[0.08] bg-[#131319] px-2.5 py-1 text-xs font-medium text-[#f4f4f5] focus:border-[#e7b86b]/70 focus:outline-none sm:w-52"
           />
+          <div className="flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-[#121217] p-0.5">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={past.length === 0}
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+              className="cursor-pointer rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={future.length === 0}
+              title="Redo (Ctrl+Shift+Z)"
+              aria-label="Redo"
+              className="cursor-pointer rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <span className="hidden font-mono text-xs text-[#71717a] sm:inline">
             {blocks.length} {blocks.length === 1 ? 'section' : 'sections'}
           </span>
         </div>
 
-        {/* Center Viewport Toggle + Theme Popover */}
+        {/* Center Viewport Toggle + Actions */}
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="hidden items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#121217] p-0.5 md:flex"
@@ -813,8 +1525,8 @@ export default function LabsSandboxBuilder({
           >
             <button
               type="button"
-              onClick={() => setViewport('desktop')}
-              title="Desktop preview"
+              onClick={() => handleViewportChange('desktop')}
+              title="Desktop preview (Base breakpoint)"
               className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs ${
                 viewport === 'desktop'
                   ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
@@ -825,8 +1537,8 @@ export default function LabsSandboxBuilder({
             </button>
             <button
               type="button"
-              onClick={() => setViewport('tablet')}
-              title="Tablet preview"
+              onClick={() => handleViewportChange('tablet')}
+              title="Tablet preview (<= 1024px)"
               className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs ${
                 viewport === 'tablet'
                   ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
@@ -837,8 +1549,8 @@ export default function LabsSandboxBuilder({
             </button>
             <button
               type="button"
-              onClick={() => setViewport('mobile')}
-              title="Mobile preview"
+              onClick={() => handleViewportChange('mobile')}
+              title="Mobile preview (<= 640px)"
               className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs ${
                 viewport === 'mobile'
                   ? 'bg-[#f4f4f5] font-medium text-[#09090b]'
@@ -849,7 +1561,16 @@ export default function LabsSandboxBuilder({
             </button>
           </div>
 
-          {/* Progressive Theme Popover (hidden until clicked) */}
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#131318] px-3 py-1.5 text-xs font-medium text-[#e4e4e7] hover:border-white/25"
+          >
+            <FileCode2 className="h-3.5 w-3.5 text-[#e7b86b]" />
+            <span>Import code</span>
+          </button>
+
+          {/* Progressive Theme Popover */}
           <div className="relative">
             <button
               type="button"
@@ -884,6 +1605,7 @@ export default function LabsSandboxBuilder({
                       key={preset.id}
                       type="button"
                       onClick={() => {
+                        snapshotHistory();
                         setPalette(preset);
                         bumpCanvas();
                       }}
@@ -966,7 +1688,7 @@ export default function LabsSandboxBuilder({
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e7b86b]/50 bg-[#19150f] px-3 py-1.5 text-xs font-semibold text-[#f3cb84] transition-colors hover:border-[#e7b86b] hover:text-white"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            <span>Open live blob: tab</span>
+            <span>Open live preview</span>
           </button>
 
           <button
@@ -984,11 +1706,11 @@ export default function LabsSandboxBuilder({
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
         {/* Pane 1: Left Library & Section Outline */}
         <aside
-          aria-label="Template and block library"
+          aria-label="Template, component, and block library"
           className="flex flex-col border-b border-white/[0.08] bg-[#0b0b0f] lg:col-span-3 lg:border-b-0 lg:border-r"
         >
           {/* Left Mode Tabs */}
-          <div className="grid grid-cols-3 border-b border-white/[0.08] bg-[#0e0e13] p-1 text-xs">
+          <div className="grid grid-cols-4 border-b border-white/[0.08] bg-[#0e0e13] p-1 text-[11px]">
             <button
               type="button"
               onClick={() => setLeftTab('templates')}
@@ -998,8 +1720,20 @@ export default function LabsSandboxBuilder({
                   : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
-              <LayoutTemplate className="h-3.5 w-3.5 text-[#e7b86b]" />
-              <span>917 Templates</span>
+              <LayoutTemplate className="h-3.5 w-3.5 shrink-0 text-[#e7b86b]" />
+              <span className="truncate">Sites</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab('components')}
+              className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-2 font-medium ${
+                leftTab === 'components'
+                  ? 'bg-[#1a1a22] text-[#f4f4f5]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0 text-[#e7b86b]" />
+              <span className="truncate">Shelf</span>
             </button>
             <button
               type="button"
@@ -1010,8 +1744,8 @@ export default function LabsSandboxBuilder({
                   : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
-              <Blocks className="h-3.5 w-3.5 text-[#e7b86b]" />
-              <span>Blocks</span>
+              <Blocks className="h-3.5 w-3.5 shrink-0 text-[#e7b86b]" />
+              <span className="truncate">Blocks</span>
             </button>
             <button
               type="button"
@@ -1022,13 +1756,13 @@ export default function LabsSandboxBuilder({
                   : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
-              <ListTree className="h-3.5 w-3.5 text-[#e7b86b]" />
-              <span>Outline ({blocks.length})</span>
+              <ListTree className="h-3.5 w-3.5 shrink-0 text-[#e7b86b]" />
+              <span className="truncate">({blocks.length})</span>
             </button>
           </div>
 
           <div className="max-h-[420px] flex-1 overflow-y-auto p-3.5 lg:max-h-[calc(100vh-170px)]">
-            {/* Tab 1: Extract Sections from Any of 917 Templates */}
+            {/* Tab 1: Extract Sections from Templates */}
             {leftTab === 'templates' && (
               <div>
                 <div className="relative">
@@ -1042,8 +1776,8 @@ export default function LabsSandboxBuilder({
                     data-composite-input="true"
                     value={templateQuery}
                     onChange={(e) => setTemplateQuery(e.target.value)}
-                    placeholder="Search 917 templates (e.g. y2, doctor)..."
-                    className="w-full rounded-lg border border-white/[0.1] bg-[#131319] py-2 pl-8 pr-7 text-xs text-[#f4f4f5] placeholder-[#71717a] outline-none focus:border-white/30 focus:outline-none focus-visible:outline-none"
+                    placeholder={`Search ${totalTemplatesLabel} templates...`}
+                    className="w-full rounded-lg border border-white/[0.1] bg-[#131319] py-2 pl-8 pr-7 text-xs text-[#f4f4f5] placeholder-[#71717a] outline-none focus:border-white/30"
                   />
                   {templateQuery && (
                     <button
@@ -1065,10 +1799,11 @@ export default function LabsSandboxBuilder({
                         onClick={() => {
                           setInspectingTemplate(null);
                           setExtractedSections([]);
+                          setExtractedBundleSpaNotice(null);
                         }}
                         className="cursor-pointer text-xs text-[#a1a1aa] hover:text-white"
                       >
-                        ← Back to templates
+                        Back to templates
                       </button>
                       {extractedSections.length > 0 && (
                         <button
@@ -1090,6 +1825,12 @@ export default function LabsSandboxBuilder({
                         Drag any section below onto the canvas or click Add.
                       </p>
                     </div>
+
+                    {extractedBundleSpaNotice && (
+                      <div className="mt-2.5 rounded-lg border border-amber-400/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+                        {extractedBundleSpaNotice}
+                      </div>
+                    )}
 
                     {extractingLoading ? (
                       <div className="mt-4 rounded-lg border border-white/[0.08] bg-[#111116] p-4 text-xs text-[#a1a1aa]">
@@ -1133,7 +1874,9 @@ export default function LabsSandboxBuilder({
                 ) : (
                   <div className="mt-3 space-y-2">
                     {loadingCatalog && (
-                      <p className="text-xs text-[#71717a]">Loading full 917-template index...</p>
+                      <p className="text-xs text-[#71717a]">
+                        Loading {totalTemplatesLabel}-template index...
+                      </p>
                     )}
                     {templateSearchMatches.map((tpl) => {
                       const pal = tpl.palette || {
@@ -1183,7 +1926,125 @@ export default function LabsSandboxBuilder({
               </div>
             )}
 
-            {/* Tab 2: Ready Portfolio Blocks */}
+            {/* Tab 2: Live Effects Shelf Component Picker (lazy RPC bridge) */}
+            {leftTab === 'components' && (
+              <div className="space-y-3">
+                <div>
+                  <p className="text-xs font-medium text-[#f4f4f5]">
+                    Effects Shelf ({rpcTotal.toLocaleString('en-US')})
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#71717a]">
+                    Search and drop live UI components directly onto your active page.
+                  </p>
+                </div>
+
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={rpcQuery}
+                    onChange={(e) => {
+                      setRpcQuery(e.target.value);
+                      setRpcOffset(0);
+                    }}
+                    placeholder="Search buttons, cards, grids..."
+                    className="w-full rounded-lg border border-white/[0.1] bg-[#131319] py-2 pl-8 pr-7 text-xs text-[#f4f4f5] placeholder-[#71717a] outline-none focus:border-white/30"
+                  />
+                  {rpcQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRpcQuery('');
+                        setRpcOffset(0);
+                      }}
+                      aria-label="Clear component search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#71717a] hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={rpcCategory}
+                  onChange={(e) => {
+                    setRpcCategory(e.target.value);
+                    setRpcOffset(0);
+                  }}
+                  aria-label="Component category"
+                  className="w-full rounded-lg border border-white/[0.1] bg-[#131319] px-2.5 py-1.5 text-xs text-[#f4f4f5] focus:border-white/30 focus:outline-none"
+                >
+                  <option value="All">All categories</option>
+                  {rpcCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+
+                {!rpcReady || rpcLoading ? (
+                  <p className="rounded-lg border border-white/[0.08] bg-[#111116] p-3 text-xs text-[#a1a1aa]">
+                    {!rpcReady ? 'Connecting component library...' : 'Searching components...'}
+                  </p>
+                ) : rpcItems.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-white/[0.1] p-3 text-xs text-[#71717a]">
+                    No components matched your filter.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {rpcItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#121218] p-2.5 hover:border-[#e7b86b]/50"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-mono text-[10px] text-[#e7b86b]">{item.cat}</span>
+                          <p className="truncate text-xs font-medium text-[#f4f4f5]">{item.name}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={rpcFetchingId === item.id}
+                          onClick={() => insertRpcComponent(item)}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-white/[0.12] bg-[#181822] px-2 py-1 text-[11px] font-medium text-[#f4f4f5] hover:border-[#e7b86b] disabled:opacity-50"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>{rpcFetchingId === item.id ? 'Adding' : 'Add'}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {rpcReady && rpcTotalMatches > RPC_PAGE_SIZE && (
+                  <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-[#a1a1aa]">
+                    <button
+                      type="button"
+                      disabled={rpcOffset === 0}
+                      onClick={() => setRpcOffset((o) => Math.max(0, o - RPC_PAGE_SIZE))}
+                      className="cursor-pointer rounded border border-white/[0.1] px-2 py-1 hover:text-white disabled:opacity-35"
+                    >
+                      Previous
+                    </button>
+                    <span className="font-mono tabular-nums">
+                      Page {currentRpcPage} / {totalRpcPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={rpcOffset + RPC_PAGE_SIZE >= rpcTotalMatches}
+                      onClick={() => setRpcOffset((o) => o + RPC_PAGE_SIZE)}
+                      className="cursor-pointer rounded border border-white/[0.1] px-2 py-1 hover:text-white disabled:opacity-35"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 3: Ready Portfolio Blocks */}
             {leftTab === 'blocks' && (
               <div className="space-y-2.5">
                 <p className="text-xs text-[#a1a1aa]">
@@ -1215,12 +2076,12 @@ export default function LabsSandboxBuilder({
               </div>
             )}
 
-            {/* Tab 3: Draggable Page Outline */}
+            {/* Tab 4: Draggable Page Outline */}
             {leftTab === 'outline' && (
               <div className="space-y-2">
                 {blocks.length === 0 ? (
                   <div className="rounded-lg border border-dashed border-white/[0.1] p-4 text-center text-xs text-[#71717a]">
-                    No sections on canvas yet. Add one from 917 Templates or Ready Blocks.
+                    No sections on canvas yet. Add one from Sites, Shelf, or Blocks.
                   </div>
                 ) : (
                   blocks.map((blk, idx) => {
@@ -1233,6 +2094,7 @@ export default function LabsSandboxBuilder({
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={() => {
                           if (dragBlockIndex === null || dragBlockIndex === idx) return;
+                          snapshotHistory();
                           setBlocks((prev) => {
                             const next = [...prev];
                             const [moved] = next.splice(dragBlockIndex, 1);
@@ -1307,7 +2169,7 @@ export default function LabsSandboxBuilder({
           </div>
         </aside>
 
-        {/* Pane 2: Calm Center Live Interactive Canvas */}
+        {/* Pane 2: Center Live Interactive Canvas */}
         <section
           aria-label="Interactive visual canvas"
           onDragOver={(e) => {
@@ -1343,13 +2205,27 @@ export default function LabsSandboxBuilder({
             <div className="flex items-center gap-2">
               <Eye className="h-3.5 w-3.5 text-[#e7b86b]" />
               <span>
-                Click any text, link, or section on the canvas below to edit it live without coding.
+                Click any text, link, image, or box to edit inline, inspect pixels, or drag the dimension handle.
               </span>
             </div>
             {extractNotice && (
               <span className="font-mono text-[11px] text-[#e7b86b]">{extractNotice}</span>
             )}
           </div>
+
+          {spaNotice && (
+            <div className="mb-2.5 flex items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <span>{spaNotice}</span>
+              <button
+                type="button"
+                onClick={() => setSpaNotice(null)}
+                aria-label="Dismiss notice"
+                className="cursor-pointer text-amber-200/70 hover:text-amber-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {blocks.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.12] bg-[#0b0b10] p-8 text-center">
@@ -1368,7 +2244,7 @@ export default function LabsSandboxBuilder({
                 >
                   <LayoutTemplate className="h-4 w-4 text-[#e7b86b]" />
                   <div className="mt-2 text-sm font-semibold text-[#f4f4f5]">
-                    Import from 917 templates
+                    Import from {totalTemplatesLabel} templates
                   </div>
                   <p className="mt-1 text-xs text-[#71717a]">
                     Extract real sections from any portfolio site.
@@ -1378,6 +2254,7 @@ export default function LabsSandboxBuilder({
                 <button
                   type="button"
                   onClick={() => {
+                    snapshotHistory();
                     setBlocks(makeStarterBlocks());
                     setExtractNotice('Loaded 4-section starter portfolio layout.');
                     bumpCanvas();
@@ -1395,13 +2272,13 @@ export default function LabsSandboxBuilder({
 
                 <button
                   type="button"
-                  onClick={() => addSectionToCanvas(READY_BLOCKS[1])}
+                  onClick={() => setImportModalOpen(true)}
                   className="cursor-pointer rounded-xl border border-white/[0.1] bg-[#121218] p-4 text-left transition-colors hover:border-[#e7b86b]/60"
                 >
-                  <Plus className="h-4 w-4 text-[#e7b86b]" />
-                  <div className="mt-2 text-sm font-semibold text-[#f4f4f5]">Add custom hero</div>
+                  <FileCode2 className="h-4 w-4 text-[#e7b86b]" />
+                  <div className="mt-2 text-sm font-semibold text-[#f4f4f5]">Import custom code</div>
                   <p className="mt-1 text-xs text-[#71717a]">
-                    Begin with a clean editable hero block.
+                    Paste HTML, CSS, and JS into the sandbox.
                   </p>
                 </button>
               </div>
@@ -1422,7 +2299,8 @@ export default function LabsSandboxBuilder({
                   ref={canvasIframeRef}
                   srcDoc={canvasDocSnapshot}
                   title="Visual Page Studio Interactive Canvas"
-                  sandbox="allow-scripts allow-same-origin"
+                  sandbox="allow-scripts"
+                  referrerPolicy="no-referrer"
                   className="h-full min-h-[580px] w-full border-0"
                 />
               </div>
@@ -1430,7 +2308,7 @@ export default function LabsSandboxBuilder({
           )}
         </section>
 
-        {/* Pane 3: Contextual Visual & Code Inspector (Appears Only When Needed) */}
+        {/* Pane 3: Contextual Visual, Pixel & Code Inspector */}
         {inspectorOpen && selectedBlock && (
           <aside
             aria-label="Selected section inspector"
@@ -1466,7 +2344,7 @@ export default function LabsSandboxBuilder({
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 text-[#e7b86b]" />
-                <span>Visual Styles</span>
+                <span>Visual &amp; Pixel</span>
               </button>
               <button
                 type="button"
@@ -1484,15 +2362,104 @@ export default function LabsSandboxBuilder({
 
             <div className="max-h-[460px] flex-1 overflow-y-auto p-4 lg:max-h-[calc(100vh-215px)]">
               {inspectorTab === 'visual' ? (
-                <div className="space-y-5 text-xs">
-                  {/* Clicked Canvas Element Controls */}
+                <div className="space-y-4 text-xs">
+                  {/* Active Element Inspector */}
                   {selectedTarget && selectedTarget.uid === selectedBlock.uid && (
                     <div className="space-y-3 rounded-lg border border-[#38bdf8]/35 bg-[#0e151d] p-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-semibold text-[#7dd3fc]">
-                          Selected &lt;{selectedTarget.tagName.toLowerCase()}&gt;
+                          &lt;{selectedTarget.tagName.toLowerCase()}&gt;
+                        </span>
+                        <span className="rounded bg-[#0a0f15] px-1.5 py-0.5 font-mono text-[10px] text-[#e4e4e7] tabular-nums">
+                          {selectedTarget.width} x {selectedTarget.height} px
                         </span>
                       </div>
+
+                      {/* Breakpoint Scope Tabs */}
+                      <div className="grid grid-cols-3 gap-1 rounded-md bg-[#090d12] p-0.5 text-[10px]">
+                        {(['base', 'tablet', 'mobile'] as StudioBreakpoint[]).map((bp) => (
+                          <button
+                            key={bp}
+                            type="button"
+                            onClick={() => {
+                              setActiveBreakpoint(bp);
+                              setViewport(bp === 'base' ? 'desktop' : bp);
+                            }}
+                            className={`cursor-pointer rounded py-1 font-medium capitalize ${
+                              activeBreakpoint === bp
+                                ? 'bg-[#38bdf8] text-[#09090b]'
+                                : 'text-[#94a3b8] hover:text-white'
+                            }`}
+                          >
+                            {bp}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Selection Formatting Toolbar */}
+                      {selectedTarget.tagName !== 'IMG' && (
+                        <div>
+                          <span className="text-[10px] text-[#94a3b8]">
+                            Highlight words on canvas, then format:
+                          </span>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => formatSelection({ bold: true })}
+                              title="Bold selected text"
+                              aria-label="Bold"
+                              className="cursor-pointer rounded border border-white/[0.12] bg-[#0a0f15] p-1.5 text-[#f8fafc] hover:border-[#38bdf8]"
+                            >
+                              <Bold className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => formatSelection({ italic: true })}
+                              title="Italic selected text"
+                              aria-label="Italic"
+                              className="cursor-pointer rounded border border-white/[0.12] bg-[#0a0f15] p-1.5 text-[#f8fafc] hover:border-[#38bdf8]"
+                            >
+                              <Italic className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => formatSelection({ underline: true })}
+                              title="Underline selected text"
+                              aria-label="Underline"
+                              className="cursor-pointer rounded border border-white/[0.12] bg-[#0a0f15] p-1.5 text-[#f8fafc] hover:border-[#38bdf8]"
+                            >
+                              <Underline className="h-3 w-3" />
+                            </button>
+                            <input
+                              type="color"
+                              value={formatColor}
+                              onChange={(e) => setFormatColor(e.target.value)}
+                              aria-label="Selection text color"
+                              className="h-6 w-7 cursor-pointer rounded border border-white/[0.12] bg-transparent"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => formatSelection({ color: formatColor })}
+                              className="cursor-pointer rounded border border-white/[0.12] bg-[#0a0f15] px-2 py-1 text-[10px] text-[#e4e4e7] hover:border-[#38bdf8]"
+                            >
+                              Apply
+                            </button>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-1">
+                            {GRADIENT_PRESETS.map((grad) => (
+                              <button
+                                key={grad}
+                                type="button"
+                                onClick={() => formatSelection({ color: grad })}
+                                title="Apply gradient to highlighted text"
+                                aria-label="Apply gradient text color"
+                                className="h-4 flex-1 cursor-pointer rounded border border-white/15"
+                                style={{ background: grad }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {selectedTarget.tagName !== 'IMG' && (
                         <label className="block">
@@ -1519,33 +2486,349 @@ export default function LabsSandboxBuilder({
                         </label>
                       )}
 
-                      {selectedTarget.tagName === 'IMG' && (
-                        <>
-                          <label className="block">
-                            <span className="text-[#a1a1aa]">Image URL</span>
+                      {/* Pixel Position & Box Sizing */}
+                      {selectedTarget.elId && (
+                        <div className="space-y-2.5 border-t border-white/[0.08] pt-2.5">
+                          <div
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              const step = e.shiftKey ? 10 : 1;
+                              if (e.key === 'ArrowLeft') {
+                                e.preventDefault();
+                                updateActiveElementStyle({
+                                  left: (activeElementStyle.left ?? 0) - step,
+                                });
+                              } else if (e.key === 'ArrowRight') {
+                                e.preventDefault();
+                                updateActiveElementStyle({
+                                  left: (activeElementStyle.left ?? 0) + step,
+                                });
+                              } else if (e.key === 'ArrowUp') {
+                                e.preventDefault();
+                                updateActiveElementStyle({
+                                  top: (activeElementStyle.top ?? 0) - step,
+                                });
+                              } else if (e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                updateActiveElementStyle({
+                                  top: (activeElementStyle.top ?? 0) + step,
+                                });
+                              }
+                            }}
+                            className="rounded border border-dashed border-white/[0.15] bg-[#090d12] px-2 py-1 text-[10px] text-[#94a3b8] focus:border-[#38bdf8] focus:outline-none"
+                          >
+                            Focus here and use Arrow keys to nudge 1px (Shift: 10px)
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="text-[10px] text-[#94a3b8]">
+                              <span>Offset X (left px)</span>
+                              <input
+                                type="number"
+                                value={activeElementStyle.left ?? ''}
+                                onChange={(e) =>
+                                  updateActiveElementStyle({
+                                    left: parseOptionalNumber(e.target.value),
+                                  })
+                                }
+                                placeholder="0"
+                                className="mt-0.5 w-full rounded border border-white/[0.1] bg-[#0a0f15] px-2 py-1 font-mono text-[11px] text-white"
+                              />
+                            </label>
+                            <label className="text-[10px] text-[#94a3b8]">
+                              <span>Offset Y (top px)</span>
+                              <input
+                                type="number"
+                                value={activeElementStyle.top ?? ''}
+                                onChange={(e) =>
+                                  updateActiveElementStyle({
+                                    top: parseOptionalNumber(e.target.value),
+                                  })
+                                }
+                                placeholder="0"
+                                className="mt-0.5 w-full rounded border border-white/[0.1] bg-[#0a0f15] px-2 py-1 font-mono text-[11px] text-white"
+                              />
+                            </label>
+                            <label className="text-[10px] text-[#94a3b8]">
+                              <span>Max Width (px)</span>
+                              <input
+                                type="number"
+                                value={activeElementStyle.widthPx ?? ''}
+                                onChange={(e) =>
+                                  updateActiveElementStyle({
+                                    widthPx: parseOptionalNumber(e.target.value),
+                                  })
+                                }
+                                placeholder="auto"
+                                className="mt-0.5 w-full rounded border border-white/[0.1] bg-[#0a0f15] px-2 py-1 font-mono text-[11px] text-white"
+                              />
+                            </label>
+                            <label className="text-[10px] text-[#94a3b8]">
+                              <span>Min Height (px)</span>
+                              <input
+                                type="number"
+                                value={activeElementStyle.minHeightPx ?? ''}
+                                onChange={(e) =>
+                                  updateActiveElementStyle({
+                                    minHeightPx: parseOptionalNumber(e.target.value),
+                                  })
+                                }
+                                placeholder="auto"
+                                className="mt-0.5 w-full rounded border border-white/[0.1] bg-[#0a0f15] px-2 py-1 font-mono text-[11px] text-white"
+                              />
+                            </label>
+                          </div>
+
+                          {/* Padding (T/R/B/L) */}
+                          <div>
+                            <span className="text-[10px] text-[#94a3b8]">Padding px (T / R / B / L)</span>
+                            <div className="mt-0.5 grid grid-cols-4 gap-1">
+                              {(['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const).map((k) => (
+                                <input
+                                  key={k}
+                                  type="number"
+                                  aria-label={k}
+                                  placeholder="0"
+                                  value={activeElementStyle[k] ?? ''}
+                                  onChange={(e) =>
+                                    updateActiveElementStyle({
+                                      [k]: parseOptionalNumber(e.target.value),
+                                    })
+                                  }
+                                  className="w-full rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 font-mono text-[10px] text-white"
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Margin (T/R/B/L) */}
+                          <div>
+                            <span className="text-[10px] text-[#94a3b8]">Margin px (T / R / B / L)</span>
+                            <div className="mt-0.5 grid grid-cols-4 gap-1">
+                              {(['marginTop', 'marginRight', 'marginBottom', 'marginLeft'] as const).map((k) => (
+                                <input
+                                  key={k}
+                                  type="number"
+                                  aria-label={k}
+                                  placeholder="0"
+                                  value={activeElementStyle[k] ?? ''}
+                                  onChange={(e) =>
+                                    updateActiveElementStyle({
+                                      [k]: parseOptionalNumber(e.target.value),
+                                    })
+                                  }
+                                  className="w-full rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 font-mono text-[10px] text-white"
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Alignment & Typography */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-0.5">
+                              {(
+                                [
+                                  ['left', AlignLeft],
+                                  ['center', AlignCenter],
+                                  ['right', AlignRight],
+                                  ['justify', AlignJustify],
+                                ] as const
+                              ).map(([align, Icon]) => (
+                                <button
+                                  key={align}
+                                  type="button"
+                                  onClick={() => updateActiveElementStyle({ textAlign: align }, true)}
+                                  aria-label={`Align ${align}`}
+                                  className={`cursor-pointer rounded border p-1 ${
+                                    activeElementStyle.textAlign === align
+                                      ? 'border-[#38bdf8] bg-[#38bdf8]/20 text-white'
+                                      : 'border-white/[0.1] bg-[#0a0f15] text-[#94a3b8] hover:text-white'
+                                  }`}
+                                >
+                                  <Icon className="h-3 w-3" />
+                                </button>
+                              ))}
+                            </div>
                             <input
-                              type="text"
-                              value={selectedTarget.src}
-                              onChange={(e) => patchTargetElement({ src: e.target.value })}
-                              className="mt-1 w-full rounded-md border border-white/[0.12] bg-[#0a0f15] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#38bdf8] focus:outline-none"
+                              type="number"
+                              aria-label="Font size px"
+                              placeholder={`${selectedTarget.fontSize}`}
+                              value={activeElementStyle.fontSizePx ?? ''}
+                              onChange={(e) =>
+                                updateActiveElementStyle({
+                                  fontSizePx: parseOptionalNumber(e.target.value),
+                                })
+                              }
+                              className="w-16 rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 font-mono text-[10px] text-white"
                             />
-                          </label>
-                          <label className="block">
-                            <span className="text-[#a1a1aa]">Alt text</span>
+                            <select
+                              aria-label="Font weight"
+                              value={activeElementStyle.fontWeight || ''}
+                              onChange={(e) =>
+                                updateActiveElementStyle({
+                                  fontWeight: (e.target.value || undefined) as StudioElementStyleOverride['fontWeight'],
+                                })
+                              }
+                              className="rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 text-[10px] text-white"
+                            >
+                              <option value="">Wt</option>
+                              <option value="400">400</option>
+                              <option value="500">500</option>
+                              <option value="600">600</option>
+                              <option value="700">700</option>
+                              <option value="800">800</option>
+                            </select>
+                          </div>
+
+                          {/* Layout Display Controls */}
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <select
+                              aria-label="Display mode"
+                              value={activeElementStyle.display || ''}
+                              onChange={(e) =>
+                                updateActiveElementStyle({
+                                  display: (e.target.value || undefined) as StudioElementStyleOverride['display'],
+                                })
+                              }
+                              className="rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 text-[10px] text-white"
+                            >
+                              <option value="">Display</option>
+                              <option value="block">block</option>
+                              <option value="flex">flex</option>
+                              <option value="grid">grid</option>
+                              <option value="inline-block">inline-block</option>
+                            </select>
                             <input
-                              type="text"
-                              value={selectedTarget.alt}
-                              onChange={(e) => patchTargetElement({ alt: e.target.value })}
-                              className="mt-1 w-full rounded-md border border-white/[0.12] bg-[#0a0f15] px-2.5 py-1.5 text-xs text-white focus:border-[#38bdf8] focus:outline-none"
+                              type="number"
+                              aria-label="Gap px"
+                              placeholder="Gap px"
+                              value={activeElementStyle.gapPx ?? ''}
+                              onChange={(e) =>
+                                updateActiveElementStyle({
+                                  gapPx: parseOptionalNumber(e.target.value),
+                                })
+                              }
+                              className="rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 font-mono text-[10px] text-white"
                             />
-                          </label>
-                        </>
+                          </div>
+
+                          {/* Color / Background / Radius */}
+                          <div className="grid grid-cols-3 gap-1.5 text-[10px] text-[#94a3b8]">
+                            <label>
+                              <span>Text</span>
+                              <input
+                                type="color"
+                                value={
+                                  activeElementStyle.color && /^#/.test(activeElementStyle.color)
+                                    ? activeElementStyle.color
+                                    : palette.text
+                                }
+                                onChange={(e) =>
+                                  updateActiveElementStyle({ color: e.target.value })
+                                }
+                                className="mt-0.5 h-6 w-full cursor-pointer rounded border border-white/[0.1] bg-transparent"
+                              />
+                            </label>
+                            <label>
+                              <span>BG</span>
+                              <input
+                                type="color"
+                                value={
+                                  activeElementStyle.background &&
+                                  /^#/.test(activeElementStyle.background)
+                                    ? activeElementStyle.background
+                                    : palette.surface
+                                }
+                                onChange={(e) =>
+                                  updateActiveElementStyle({ background: e.target.value })
+                                }
+                                className="mt-0.5 h-6 w-full cursor-pointer rounded border border-white/[0.1] bg-transparent"
+                              />
+                            </label>
+                            <label>
+                              <span>Radius px</span>
+                              <input
+                                type="number"
+                                value={activeElementStyle.borderRadiusPx ?? ''}
+                                onChange={(e) =>
+                                  updateActiveElementStyle({
+                                    borderRadiusPx: parseOptionalNumber(e.target.value),
+                                  })
+                                }
+                                placeholder="0"
+                                className="mt-0.5 w-full rounded border border-white/[0.1] bg-[#0a0f15] px-1.5 py-1 font-mono text-[10px] text-white"
+                              />
+                            </label>
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={resetActiveElementStyle}
+                              className="cursor-pointer font-mono text-[10px] text-[#94a3b8] hover:text-white"
+                            >
+                              Reset {activeBreakpoint} element styles
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}
 
-                  {/* Visual Color & Spacing Sliders */}
-                  <div className="space-y-3">
+                  {/* Insert / Replace Image (URL or Raster File <= 2 MB) */}
+                  <div className="space-y-2 rounded-lg border border-white/[0.08] bg-[#121218] p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#f4f4f5]">
+                      <ImagePlus className="h-3.5 w-3.5 text-[#e7b86b]" />
+                      <span>
+                        {selectedTarget?.tagName === 'IMG' ? 'Replace Image' : 'Insert Image'}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={imageUrlDraft}
+                        onChange={(e) => setImageUrlDraft(e.target.value)}
+                        placeholder="https://example.com/photo.webp"
+                        className="min-w-0 flex-1 rounded border border-white/[0.12] bg-[#09090b] px-2 py-1 font-mono text-[11px] text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyImageUrl(imageUrlDraft)}
+                        className="cursor-pointer rounded border border-white/[0.12] bg-[#181822] px-2 py-1 text-[11px] font-medium text-[#f4f4f5] hover:border-[#e7b86b]"
+                      >
+                        Set
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                        onChange={(e) => handleImageFileUpload(e.target.files?.[0])}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full cursor-pointer rounded border border-dashed border-white/[0.18] bg-[#0d0d12] px-2 py-1.5 text-[11px] text-[#d4d4d8] hover:border-[#e7b86b]/60 hover:text-white"
+                      >
+                        Upload raster image (PNG/JPEG/WebP, max 2 MB)
+                      </button>
+                    </div>
+                    {selectedTarget?.tagName === 'IMG' && (
+                      <input
+                        type="text"
+                        value={selectedTarget.alt}
+                        onChange={(e) => patchTargetElement({ alt: e.target.value })}
+                        placeholder="Alt text"
+                        className="w-full rounded border border-white/[0.12] bg-[#09090b] px-2 py-1 text-[11px] text-white"
+                      />
+                    )}
+                    {imageError && <p className="text-[11px] text-red-400">{imageError}</p>}
+                  </div>
+
+                  {/* Visual Color & Spacing Sliders (Section-level) */}
+                  <div className="space-y-3 border-t border-white/[0.08] pt-3">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-[#f4f4f5]">Section Appearance</span>
                       <button
@@ -1714,6 +2997,131 @@ export default function LabsSandboxBuilder({
         )}
       </div>
 
+      {/* Import Custom Code Modal */}
+      {importModalOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import custom HTML, CSS, and JavaScript"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setImportModalOpen(false);
+          }}
+        >
+          <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0c0c10] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+              <div>
+                <h2 className="text-base font-semibold text-[#f4f4f5]">Import custom code</h2>
+                <p className="mt-0.5 text-xs text-[#a1a1aa]">
+                  Paste HTML, CSS, and JS from any source. Runs isolated inside the sandbox canvas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                aria-label="Close import modal"
+                className="cursor-pointer rounded-lg border border-white/[0.1] bg-[#14141b] p-1.5 text-[#a1a1aa] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 overflow-y-auto p-5 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="min-w-0 flex-1">
+                  <span className="text-[#a1a1aa]">Section label</span>
+                  <input
+                    type="text"
+                    value={importLabel}
+                    onChange={(e) => setImportLabel(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/[0.12] bg-[#131319] px-3 py-1.5 text-xs text-white"
+                  />
+                </label>
+                <label>
+                  <span className="text-[#a1a1aa]">JS scope</span>
+                  <select
+                    value={importJsMode}
+                    onChange={(e) =>
+                      setImportJsMode(e.target.value === 'global' ? 'global' : 'scoped-root')
+                    }
+                    className="mt-1 block rounded-lg border border-white/[0.12] bg-[#131319] px-2.5 py-1.5 text-xs text-white"
+                  >
+                    <option value="scoped-root">Scoped root</option>
+                    <option value="global">Global</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex gap-1.5 border-b border-white/[0.08] pb-2">
+                {(['html', 'css', 'js'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setImportTab(t)}
+                    className={`cursor-pointer rounded px-3 py-1 font-mono text-xs uppercase ${
+                      importTab === t
+                        ? 'bg-[#f4f4f5] font-semibold text-[#09090b]'
+                        : 'text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
+              {importTab === 'html' && (
+                <textarea
+                  rows={10}
+                  value={importHtml}
+                  onChange={(e) => setImportHtml(e.target.value)}
+                  placeholder="<section><h2>Custom heading</h2><p>Your markup here...</p></section>"
+                  spellCheck={false}
+                  className="w-full rounded-lg border border-white/[0.1] bg-[#08080b] p-3 font-mono text-xs text-[#e4e4e7]"
+                />
+              )}
+              {importTab === 'css' && (
+                <textarea
+                  rows={10}
+                  value={importCss}
+                  onChange={(e) => setImportCss(e.target.value)}
+                  placeholder="h2 { letter-spacing: -0.02em; }"
+                  spellCheck={false}
+                  className="w-full rounded-lg border border-white/[0.1] bg-[#08080b] p-3 font-mono text-xs text-[#e4e4e7]"
+                />
+              )}
+              {importTab === 'js' && (
+                <textarea
+                  rows={10}
+                  value={importJs}
+                  onChange={(e) => setImportJs(e.target.value)}
+                  placeholder="// In scoped-root mode, 'root' references this section element"
+                  spellCheck={false}
+                  className="w-full rounded-lg border border-white/[0.1] bg-[#08080b] p-3 font-mono text-xs text-[#e4e4e7]"
+                />
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(false)}
+                  className="cursor-pointer rounded-lg border border-white/[0.12] px-3.5 py-1.5 text-xs text-[#d4d4d8] hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!importHtml.trim()}
+                  onClick={handleImportCustomCode}
+                  className="cursor-pointer rounded-lg bg-[#e7b86b] px-4 py-1.5 text-xs font-semibold text-[#09090b] hover:bg-[#f2ca81] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Add to canvas
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Multi-Framework Code Export Modal */}
       {exportOpen && (
         <div
@@ -1766,9 +3174,9 @@ export default function LabsSandboxBuilder({
             </div>
 
             <div className="flex-1 overflow-y-auto bg-[#08080b] p-5">
-              <div className="mb-2 flex items-center justify-between text-xs text-[#a1a1aa]">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#a1a1aa]">
                 <span className="font-mono text-[#e7b86b]">{activeExportBundle.filename}</span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={copyExportCode}
@@ -1786,6 +3194,17 @@ export default function LabsSandboxBuilder({
                       </>
                     )}
                   </button>
+                  {activeExportBundle.secondaryFiles &&
+                    activeExportBundle.secondaryFiles.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={downloadAllExportFiles}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#e7b86b]/50 bg-[#19150f] px-3 py-1 text-xs font-medium text-[#f3cb84] hover:border-[#e7b86b]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download all files</span>
+                      </button>
+                    )}
                   <button
                     type="button"
                     onClick={() =>

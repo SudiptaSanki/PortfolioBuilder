@@ -136,7 +136,7 @@ describe('portfolio-builder MCP server', () => {
     const taxPayload = JSON.parse(byId.get(6).result.content[0].text);
     assert.equal(taxPayload.groups.length, 6);
     assert.ok(taxPayload.totals.pieces >= 7000);
-    assert.equal(taxPayload.packs.length, 8);
+    assert.equal(taxPayload.packs.length, 12);
 
     const compSearchPayload = JSON.parse(byId.get(7).result.content[0].text);
     assert.ok(compSearchPayload.subcategories.some((s) => s.shelfCategory === 'Canvas & Shaders'));

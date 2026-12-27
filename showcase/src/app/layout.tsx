@@ -70,6 +70,13 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://sudiptasanki.github.io" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://sudiptasanki.github.io" />
+        <link rel="preconnect" href="https://raw.githubusercontent.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://raw.githubusercontent.com" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://esm.sh" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://portfolio4builders.vercel.app" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://portfolio4builders.netlify.app" crossOrigin="anonymous" />
         <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Summary Index" />
         <link rel="alternate" type="text/plain" href="/llms-full.txt" title="LLM Full Reference" />
         <script

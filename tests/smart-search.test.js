@@ -69,11 +69,12 @@ describe('Deep Code-Verified Search Profile Extractor', () => {
   });
 });
 
-describe('Harsh Typo-Tolerant Semantic Search Engine (917 Real Templates)', () => {
+describe('Harsh Typo-Tolerant Semantic Search Engine (957 Real Templates)', () => {
   const results = runTsSearchQueries([
     'y2k',
     'y2k design gaming websites',
     'y2k health care',
+    'brutalist bakery',
     'helthcare',
     'cybrpunk gmaing',
     'cream minimal doctor',
@@ -91,13 +92,17 @@ describe('Harsh Typo-Tolerant Semantic Search Engine (917 Real Templates)', () =
     assert.ok(topIds.includes('cyber-headset') || topIds.includes('8-biome-3d-explorer'));
   });
 
-  it('harshly rejects empty multi-term combinations ("y2k health care") instead of dumping unrelated pages', () => {
-    const r = results['y2k health care'];
+  it('finds the real Y2K clinic template ("y2k health care") and rejects empty combos ("brutalist bakery")', () => {
+    const y2kMed = results['y2k health care'];
+    assert.equal(y2kMed.mode, 'strict');
+    assert.ok(y2kMed.strictTop.some((x) => x.id === 'helix-y2k-clinic'));
+
+    const r = results['brutalist bakery'];
     assert.equal(r.mode, 'no-exact-combo');
     assert.equal(r.strictCount, 0);
     assert.ok(r.partialCount > 0, 'Should provide labeled balanced partial fallbacks');
     const matchedSets = new Set(r.partialTop.map((x) => x.matched.join('+')));
-    assert.ok(matchedSets.has('y2k') && matchedSets.has('healthcare'), 'Partial fallback should balance both concepts');
+    assert.ok(matchedSets.has('brutalist') && matchedSets.has('bakery'), 'Partial fallback should balance both concepts');
   });
 
   it('corrects spelling typos via Damerau-Levenshtein and maps meaning accurately', () => {

@@ -7,6 +7,7 @@
      `https://github.com/Alex-DevDrift/Assets/tree/main/portfoliobuilders/images`
    - Image URLs used in template HTML, CSS, JS, and `showcase/src/data/templates.json` MUST follow the exact format:
      `https://raw.githubusercontent.com/Alex-DevDrift/Assets/refs/heads/main/portfoliobuilders/images/<filename>`
+   - Do not mix `/main/` and `/refs/heads/main/` variants for the same asset.
 
 2. **No Unsplash / External Links as Dependencies**:
    - Avoid direct Unsplash/third-party image URL dependencies in final production templates to prevent broken links or quota exhaustion.
@@ -15,6 +16,14 @@
 3. **Template Preview Property Requirement**:
    - Every single template defined in `showcase/src/data/templates.json` MUST have a valid `"preview"` attribute pointing to a hosted image URL on `Alex-DevDrift/Assets`.
    - Never leave `"preview"` blank or missing when creating or adding new portfolio templates.
+   - Preserve `"preview"` from each template's `template.json` through `scripts/build-registry.js` so showcase cards paint static WebP thumbnails before loading live iframes.
 
 4. **Syncing Templates**:
-   - When modifying template HTML/CSS in `templates/github-pages/...`, `templates/netlify/...`, or `templates/vercel/...`, ensure the public static files in `showcase/public/templates/...` are also synced.
+   - Templates live under `templates/static/{html,react,vue,nextjs}/<category>/<role>/<slug>/`. `showcase/public/templates/` does NOT exist.
+   - After changing templates or `registry/featured.json`, run `npm run build` (`load-balancer snapshot`, `build-registry`, `build-ai-discovery`, `showcase` static export), `npm run validate:all`, and `npm run test:all`. External shards deploy via `.github/workflows/deploy-shards.yml` / `scripts/stage-provider.js`.
+
+## Template Audit & Remediation Rules
+
+5. **Verify Live Before Bulk Template Edits**:
+   - Never mass-modify, consolidate, or delete templates under `templates/` without first delivering a grouped report with complete live `https://` preview links and receiving explicit user approval of which templates to update.
+   - Separate runtime asset/copy defects (HTML/CSS/JS loaded in the browser) from metadata-only issues (`template.json`, `CREDITS.md`), and verify JS strings (`\u2014`, awards, metrics) directly instead of trusting catalog tags alone.

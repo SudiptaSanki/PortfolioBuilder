@@ -14,9 +14,6 @@ interface TemplatePreviewModalProps {
 }
 
 export default function TemplatePreviewModal({ template, onClose }: TemplatePreviewModalProps) {
-  const [viewport, setViewport] = useState<ViewportSize>('desktop');
-  const [loadedTemplateId, setLoadedTemplateId] = useState<string | null>(null);
-
   useEffect(() => {
     if (!template) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -27,12 +24,51 @@ export default function TemplatePreviewModal({ template, onClose }: TemplatePrev
   }, [template, onClose]);
 
   if (!template) return null;
-
   const templateKey = String(template.id || template.path || template.name);
+
+  return (
+    <TemplatePreviewModalBody
+      key={templateKey}
+      template={template}
+      templateKey={templateKey}
+      onClose={onClose}
+    />
+  );
+}
+
+function TemplatePreviewModalBody({
+  template,
+  templateKey,
+  onClose,
+}: {
+  template: any;
+  templateKey: string;
+  onClose: () => void;
+}) {
+  const [viewport, setViewport] = useState<ViewportSize>('desktop');
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
   const resolved = resolveTemplateUrl(template);
   const targetLink = resolved.isAvailable ? resolved.previewUrl : resolved.githubUrl;
   const canEmbed = resolved.isAvailable && resolved.embeddable;
-  const isLoaded = loadedTemplateId === templateKey;
+  const sandboxAttr = resolved.isSameOriginFallback
+    ? 'allow-scripts'
+    : 'allow-scripts allow-same-origin';
+  const showScreenshotFallback =
+    !imgFailed &&
+    template.previewKind === 'screenshot' &&
+    typeof template.preview === 'string' &&
+    template.preview.startsWith('https://');
+
+  useEffect(() => {
+    if (!canEmbed || isLoaded) return;
+    const timer = setTimeout(() => {
+      setTimedOut(true);
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [canEmbed, isLoaded, templateKey]);
 
   const frameWidth =
     viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
@@ -156,19 +192,49 @@ export default function TemplatePreviewModal({ template, onClose }: TemplatePrev
             >
               {!isLoaded && (
                 <div
-                  className="pb-shimmer absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0b0b0f]"
-                  aria-hidden="true"
+                  className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0b0b0f] p-6 text-center ${
+                    timedOut ? '' : 'pb-shimmer'
+                  }`}
                 >
-                  <span className="text-sm font-medium text-[#e4e4e7]">Loading live template...</span>
-                  <span className="font-mono text-xs text-[#71717a]">{resolved.displayUrlPath}</span>
+                  {showScreenshotFallback && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={template.preview}
+                      alt=""
+                      onError={() => setImgFailed(true)}
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-25"
+                    />
+                  )}
+                  <div className="relative z-10 flex flex-col items-center gap-2">
+                    <span className="text-sm font-medium text-[#e4e4e7]">
+                      {timedOut
+                        ? 'This template is taking longer than expected to load.'
+                        : 'Loading live template...'}
+                    </span>
+                    <span className="font-mono text-xs text-[#71717a]">{resolved.displayUrlPath}</span>
+                    {timedOut && (
+                      <a
+                        href={targetLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f5] px-4 py-2 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white"
+                      >
+                        <span>Open live in new tab</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               )}
               <iframe
                 key={templateKey}
                 src={resolved.previewUrl}
                 title={`Live preview of ${template.name}`}
-                onLoad={() => setLoadedTemplateId(templateKey)}
-                sandbox="allow-scripts allow-same-origin"
+                onLoad={() => {
+                  setIsLoaded(true);
+                  setTimedOut(false);
+                }}
+                sandbox={sandboxAttr}
                 className={`h-full w-full border-0 transition-opacity duration-300 ${
                   isLoaded ? 'opacity-100' : 'opacity-0'
                 }`}

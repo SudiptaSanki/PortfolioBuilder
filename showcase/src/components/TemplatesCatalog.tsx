@@ -30,6 +30,11 @@ import {
   type SearchIndex,
   type SearchMatch,
 } from '@/lib/smartSearch';
+import {
+  sanitizeFavoriteKey,
+  sanitizeFavoriteNames,
+  sanitizeQueryParam,
+} from '@/lib/studioSanitize';
 
 const CATEGORY_META_MAP: Record<string, { label: string; color: string }> = Object.fromEntries(
   (catalogStats.categoriesMeta || []).map((c) => [c.id, { label: c.label, color: c.color }])
@@ -113,6 +118,8 @@ export interface CatalogTemplate {
   deployment?: Record<string, any>;
   contributor?: Record<string, any>;
   source?: { repository?: string };
+  preview?: string;
+  previewKind?: string;
 }
 
 interface PoolConfig {
@@ -138,6 +145,7 @@ class StablePreviewPool {
   private heavy3dMap = new Map<string, boolean>();
   private elementTopMap = new Map<string, number>();
   private visibleIds = new Set<string>();
+  private timedOutIds = new Set<string>();
   private listeners = new Map<string, () => void>();
   private safetyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -149,7 +157,8 @@ class StablePreviewPool {
   private allow3dAuto = true;
   private isScrolling = false;
   private isHidden = false;
-  private readonly loadTimeoutMs = 6000;
+  private isModalOpen = false;
+  private readonly loadTimeoutMs = 5000;
 
   configure(cfg: PoolConfig) {
     this.enabled = cfg.enabled;
@@ -165,6 +174,7 @@ class StablePreviewPool {
       this.loadingIds.clear();
       this.mountedIds = [];
       this.loadedIds.clear();
+      this.timedOutIds.clear();
       this.deferred3dIds.clear();
     } else {
       for (const id of Array.from(this.visibleIds)) {
@@ -199,10 +209,19 @@ class StablePreviewPool {
     }
   }
 
+  setModalOpen(open: boolean) {
+    if (this.isModalOpen === open) return;
+    this.isModalOpen = open;
+    if (!open) {
+      this.pump();
+    }
+  }
+
   forceLoad(id: string) {
     if (!this.enabled) return;
     this.visibleIds.add(id);
     this.deferred3dIds.delete(id);
+    this.timedOutIds.delete(id);
     if (this.mountedIds.includes(id) || this.loadingIds.has(id)) {
       this.notify(id);
       return;
@@ -212,6 +231,14 @@ class StablePreviewPool {
     this.pump(true);
   }
 
+  private clearTimer(id: string) {
+    const timer = this.safetyTimers.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      this.safetyTimers.delete(id);
+    }
+  }
+
   private clearAllTimers() {
     for (const timer of this.safetyTimers.values()) {
       clearTimeout(timer);
@@ -219,11 +246,25 @@ class StablePreviewPool {
     this.safetyTimers.clear();
   }
 
+  private cleanupCard(id: string) {
+    this.visibleIds.delete(id);
+    this.deferred3dIds.delete(id);
+    this.queue = this.queue.filter((x) => x !== id);
+    const wasLoading = this.loadingIds.delete(id);
+    this.clearTimer(id);
+    this.mountedIds = this.mountedIds.filter((x) => x !== id);
+    this.loadedIds.delete(id);
+    this.timedOutIds.delete(id);
+    if (wasLoading) {
+      setTimeout(() => this.pump(), this.stepDelayMs);
+    }
+  }
+
   subscribe(id: string, fn: () => void): () => void {
     this.listeners.set(id, fn);
     return () => {
       this.listeners.delete(id);
-      this.setVisible(id, false, false);
+      this.cleanupCard(id);
     };
   }
 
@@ -242,6 +283,7 @@ class StablePreviewPool {
     loading: boolean;
     queued: boolean;
     deferred3d: boolean;
+    timedOut: boolean;
   } {
     return {
       mounted: this.mountedIds.includes(id) || this.loadingIds.has(id),
@@ -249,6 +291,7 @@ class StablePreviewPool {
       loading: this.loadingIds.has(id),
       queued: this.queue.includes(id),
       deferred3d: this.deferred3dIds.has(id),
+      timedOut: this.timedOutIds.has(id),
     };
   }
 
@@ -308,13 +351,39 @@ class StablePreviewPool {
   }
 
   private removeMounted(id: string) {
+    this.clearTimer(id);
+    this.loadingIds.delete(id);
     this.mountedIds = this.mountedIds.filter((x) => x !== id);
     this.loadedIds.delete(id);
+    this.timedOutIds.delete(id);
     this.notify(id);
   }
 
+  private promoteDeferred3dIfHeadroom() {
+    if (!this.allow3dAuto || this.deferred3dIds.size === 0) return;
+    const current3dCount = this.mountedIds.filter((x) => this.heavy3dMap.get(x)).length;
+    if (current3dCount >= this.maxHeavy3d) return;
+    for (const id of Array.from(this.deferred3dIds)) {
+      if (!this.visibleIds.has(id)) {
+        this.deferred3dIds.delete(id);
+        continue;
+      }
+      if (this.mountedIds.includes(id) || this.loadingIds.has(id)) {
+        this.deferred3dIds.delete(id);
+        continue;
+      }
+      this.deferred3dIds.delete(id);
+      if (!this.queue.includes(id)) {
+        this.queue.push(id);
+      }
+      this.notify(id);
+    }
+  }
+
   private pump(forceBypass3dCap = false) {
-    if (!this.enabled || this.isScrolling || this.isHidden) return;
+    if (!this.enabled || this.isScrolling || this.isHidden || this.isModalOpen) return;
+
+    this.promoteDeferred3dIfHeadroom();
 
     if (this.queue.length > 1) {
       this.queue.sort((a, b) => (this.elementTopMap.get(a) ?? 0) - (this.elementTopMap.get(b) ?? 0));
@@ -340,6 +409,7 @@ class StablePreviewPool {
       }
 
       this.deferred3dIds.delete(nextId);
+      this.timedOutIds.delete(nextId);
       this.loadingIds.add(nextId);
       if (!this.mountedIds.includes(nextId)) {
         this.mountedIds.push(nextId);
@@ -347,29 +417,32 @@ class StablePreviewPool {
       this.notify(nextId);
 
       const timer = setTimeout(() => {
-        this.finishCurrent(nextId);
+        this.finishCurrent(nextId, true);
       }, this.loadTimeoutMs);
       this.safetyTimers.set(nextId, timer);
     }
   }
 
   markLoaded(id: string) {
+    this.timedOutIds.delete(id);
     if (this.loadingIds.has(id)) {
-      this.finishCurrent(id);
+      this.finishCurrent(id, false);
     } else if (this.mountedIds.includes(id)) {
       this.loadedIds.add(id);
       this.notify(id);
     }
   }
 
-  private finishCurrent(id: string) {
-    const timer = this.safetyTimers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      this.safetyTimers.delete(id);
-    }
+  private finishCurrent(id: string, timedOut = false) {
+    this.clearTimer(id);
     this.loadingIds.delete(id);
-    this.loadedIds.add(id);
+    if (timedOut) {
+      // Release queue slot without fading a potentially blank stalled iframe in
+      this.timedOutIds.add(id);
+    } else {
+      this.timedOutIds.delete(id);
+      this.loadedIds.add(id);
+    }
     this.notify(id);
     setTimeout(() => this.pump(), this.stepDelayMs);
   }
@@ -510,13 +583,19 @@ export default function TemplatesCatalog() {
     });
   }, [liveGridEnabled, deviceProfile]);
 
+  // Pause background grid streaming while the preview modal is open
+  useEffect(() => {
+    previewPool.setModalOpen(Boolean(previewModalTemplate));
+    return () => previewPool.setModalOpen(false);
+  }, [previewModalTemplate]);
+
   useEffect(() => {
     let cancelled = false;
     const local = localStorage.getItem('foliohub_favorites');
     let localFavs: string[] = [];
     if (local) {
       try {
-        localFavs = JSON.parse(local);
+        localFavs = sanitizeFavoriteNames(JSON.parse(local));
       } catch {
         localFavs = [];
       }
@@ -527,8 +606,8 @@ export default function TemplatesCatalog() {
         ([db, { collection, getDocs, doc, setDoc }]) => {
           getDocs(collection(db, 'users', user.uid, 'favorites')).then((snap) => {
             if (cancelled) return;
-            const firestoreFavs = snap.docs.map((d) => d.id);
-            const merged = Array.from(new Set([...localFavs, ...firestoreFavs]));
+            const firestoreFavs = sanitizeFavoriteNames(snap.docs.map((d) => d.id));
+            const merged = sanitizeFavoriteNames([...localFavs, ...firestoreFavs]);
             setFavorites(merged);
             localStorage.setItem('foliohub_favorites', JSON.stringify(merged));
 
@@ -555,21 +634,26 @@ export default function TemplatesCatalog() {
 
   const toggleFavorite = useCallback(
     (templateName: string, templatePath: string) => {
+      const safeName = sanitizeFavoriteKey(templateName);
+      if (!safeName) return;
+      const safePath = String(templatePath || '').slice(0, 240);
       setFavorites((prev) => {
-        const isFav = prev.includes(templateName);
-        const newFavs = isFav ? prev.filter((f) => f !== templateName) : [...prev, templateName];
+        const isFav = prev.includes(safeName);
+        const newFavs = sanitizeFavoriteNames(
+          isFav ? prev.filter((f) => f !== safeName) : [...prev, safeName]
+        );
         localStorage.setItem('foliohub_favorites', JSON.stringify(newFavs));
 
         if (user) {
           Promise.all([getFirebaseDb(), import('firebase/firestore')]).then(
             ([db, { doc, setDoc, deleteDoc }]) => {
-              const docRef = doc(db, 'users', user.uid, 'favorites', templateName);
+              const docRef = doc(db, 'users', user.uid, 'favorites', safeName);
               if (isFav) {
                 deleteDoc(docRef);
               } else {
                 setDoc(docRef, {
-                  name: templateName,
-                  path: templatePath,
+                  name: safeName,
+                  path: safePath,
                   timestamp: new Date().toISOString(),
                 });
               }
@@ -623,9 +707,9 @@ export default function TemplatesCatalog() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const initialQ = params.get('q');
-    const initialCat = params.get('category');
-    const initialCol = params.get('collection');
+    const initialQ = sanitizeQueryParam(params.get('q'));
+    const initialCat = sanitizeQueryParam(params.get('category'));
+    const initialCol = sanitizeQueryParam(params.get('collection'));
 
     Promise.resolve().then(() => {
       if (initialCat && ALL_CATEGORIES.includes(initialCat)) {
@@ -765,6 +849,10 @@ export default function TemplatesCatalog() {
         const aNew = (a.tags || []).includes('new-wave') ? 0 : 1;
         const bNew = (b.tags || []).includes('new-wave') ? 0 : 1;
         if (aNew !== bNew) return aNew - bNew;
+        // Keep initial page light by placing non-3D items ahead of WebGL scenes within the same tier
+        const a3d = (a.tags || []).includes('3d-webgl') ? 1 : 0;
+        const b3d = (b.tags || []).includes('3d-webgl') ? 1 : 0;
+        if (a3d !== b3d) return a3d - b3d;
         return (a.name || '').localeCompare(b.name || '');
       });
     } else if (sortBy === 'Recently added') {
@@ -1654,6 +1742,7 @@ function CatalogTemplateCard({
 
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [hovered, setHovered] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const [frameScale, setFrameScale] = useState(0.3);
   const [, setTick] = useState(0);
 
@@ -1664,6 +1753,7 @@ function CatalogTemplateCard({
     isAvailable,
     isCommunity,
     embeddable,
+    isSameOriginFallback,
     status,
     statusMessage,
     contributorGithub,
@@ -1672,6 +1762,14 @@ function CatalogTemplateCard({
   } = resolveTemplateUrl(template);
   const targetLink = isAvailable ? previewUrl : githubUrl;
   const canStreamIframe = isAvailable && embeddable;
+  const showScreenshot =
+    !imgFailed &&
+    template.previewKind === 'screenshot' &&
+    typeof template.preview === 'string' &&
+    template.preview.startsWith('https://');
+  const sandboxAttr = isSameOriginFallback
+    ? 'allow-scripts'
+    : 'allow-scripts allow-same-origin';
 
   useEffect(() => {
     return previewPool.subscribe(cardId, () => setTick((t) => t + 1));
@@ -1825,11 +1923,13 @@ function CatalogTemplateCard({
                     ? 'Paused · click to preview'
                     : qState.deferred3d
                       ? '3D scene · click to inspect'
-                      : isActivelyLoading
-                        ? 'Loading live preview...'
-                        : qState.queued
-                          ? 'Queued...'
-                          : 'Live preview ready'}
+                      : qState.timedOut
+                        ? 'Slow preview · click to open'
+                        : isActivelyLoading
+                          ? 'Loading live preview...'
+                          : qState.queued
+                            ? 'Queued...'
+                            : 'Live preview ready'}
             </span>
             {qState.deferred3d && liveGridEnabled ? (
               <button
@@ -1850,14 +1950,26 @@ function CatalogTemplateCard({
           </div>
         </div>
 
+        {/* Verified Screenshot Thumbnail Underneath (when available) */}
+        {showScreenshot && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={template.preview}
+            alt={template.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="absolute inset-0 z-[2] h-full w-full object-cover object-top"
+          />
+        )}
+
         {/* Adaptive Grid Live Iframe */}
         {liveGridEnabled && qState.mounted && canStreamIframe && (
           <iframe
             src={previewUrl}
             title={template.name}
-            loading="lazy"
             onLoad={() => previewPool.markLoaded(cardId)}
-            sandbox="allow-scripts allow-same-origin"
+            sandbox={sandboxAttr}
             style={{
               position: 'absolute',
               top: 0,

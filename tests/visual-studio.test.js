@@ -26,8 +26,13 @@ function loadTsModule(relPath, customRequire) {
   return mod.exports;
 }
 
-const extractor = loadTsModule('showcase/src/lib/templateSectionExtractor.ts');
+const sanitize = loadTsModule('showcase/src/lib/studioSanitize.ts');
+const extractor = loadTsModule('showcase/src/lib/templateSectionExtractor.ts', (id) => {
+  if (id === './studioSanitize' || id === '@/lib/studioSanitize') return sanitize;
+  return require(id);
+});
 const compilers = loadTsModule('showcase/src/lib/codeCompilers.ts', (id) => {
+  if (id === './studioSanitize' || id === '@/lib/studioSanitize') return sanitize;
   if (id === './templateSectionExtractor' || id === '@/lib/templateSectionExtractor') {
     return extractor;
   }
@@ -73,13 +78,20 @@ describe('Visual Page Studio: Template Section Extractor & Multi-Framework Compi
     assert.ok(scopedCss.includes('[data-pb-uid="sec-1"] .card { padding: 12px; }'));
   });
 
-  it('compiles standalone HTML with BroadcastChannel live blob sync', () => {
-    const standaloneLive = compilers.compileStandaloneHtml(doc, {
-      liveBlobChannel: 'pb-visual-studio-live',
+  it('compiles standalone HTML with token-authenticated interactive canvas bridge', () => {
+    const standaloneInteractive = compilers.compileStandaloneHtml(doc, {
+      interactiveCanvas: true,
+      bridgeToken: 'tok_test_123',
+    });
+    assert.equal(standaloneInteractive.includes('id="pb-canvas-editor-bridge"'), true);
+    assert.equal(standaloneInteractive.includes('"tok_test_123"'), true);
+    assert.equal(standaloneInteractive.includes('id="pb-studio-root"'), true);
+
+    const standaloneClean = compilers.compileStandaloneHtml(doc, {
       interactiveCanvas: false,
     });
-    assert.equal(standaloneLive.includes("new BroadcastChannel('pb-visual-studio-live')"), true);
-    assert.equal(standaloneLive.includes('id="pb-studio-root"'), true);
+    assert.equal(standaloneClean.includes('id="pb-canvas-editor-bridge"'), false);
+    assert.equal(standaloneClean.includes('BroadcastChannel'), false);
   });
 
   it('compiles all 7 export formats cleanly', () => {

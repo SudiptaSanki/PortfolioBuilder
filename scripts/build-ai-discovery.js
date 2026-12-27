@@ -59,7 +59,7 @@ function buildAiDiscovery() {
   // 1. Concise /llms.txt (llmstxt.org specification)
   const llmsTxt = `# Portfolio Builder
 
-> Open-source directory of ${tplCount} live deployed portfolio websites across ${indCount} industries, paired with ${compCount.toLocaleString('en-US')} interactive UI components, a no-code drag-and-drop Visual Page Studio with standalone \`blob:\` live tab preview and 6-framework code export, ${toolCount} browser frontend generators, and a zero-dependency stdio MCP server.
+> Open-source directory of ${tplCount} live deployed portfolio websites across ${indCount} industries, paired with ${compCount.toLocaleString('en-US')} interactive UI components, a no-code drag-and-drop Visual Page Studio with standalone \`blob:\` live tab preview and 7-format code export, ${toolCount} browser frontend generators, and a zero-dependency stdio MCP server.
 
 - Live platform: ${SITE_ORIGIN}
 - Full AI reference manual: ${SITE_ORIGIN}/llms-full.txt

@@ -10,6 +10,7 @@ export interface ResolvedTemplateUrls {
   isAvailable: boolean;
   isCommunity: boolean;
   embeddable: boolean;
+  isSameOriginFallback: boolean;
   statusMessage?: string;
   baseUrl: string;
   previewUrl: string;
@@ -72,6 +73,7 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
 
   // 3. Live Preview URL resolution
   let previewUrl = deployment.liveUrl || '';
+  let isSameOriginFallback = false;
 
   if (!previewUrl) {
     if (cleanPath.includes('/static/html/')) {
@@ -81,7 +83,9 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
       provider = 'github-pages';
     } else if (cleanPath.includes('/static/react/') || cleanPath.includes('/static/vue/')) {
       const marker = cleanPath.includes('/static/react/') ? '/static/react/' : '/static/vue/';
-      const relPath = cleanPath.split(marker)[1];
+      const rawRelPath = cleanPath.split(marker)[1];
+      // Reconcile Netlify react-neon hosted path (technology/ vs repo technical/)
+      const relPath = rawRelPath.replace(/^technical\/frontend-developer\/react-neon$/, 'technology/frontend-developer/react-neon');
       baseUrl = baseUrl || 'https://portfolio4builders.netlify.app';
       previewUrl = `${baseUrl}/${relPath}/index.html`;
       provider = 'netlify';
@@ -93,7 +97,10 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
     } else {
       previewUrl = '/' + cleanPath + (cleanPath.endsWith('.html') ? '' : '/index.html');
       provider = 'cloudflare-pages';
+      isSameOriginFallback = true;
     }
+  } else if (previewUrl.startsWith('/') && !previewUrl.startsWith('//')) {
+    isSameOriginFallback = true;
   }
 
   // 4. Clean display URL label for browser chrome
@@ -123,6 +130,7 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
     isAvailable,
     isCommunity,
     embeddable,
+    isSameOriginFallback,
     statusMessage,
     baseUrl,
     previewUrl,

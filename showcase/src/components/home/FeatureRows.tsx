@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import catalogStats from '@/data/catalog-stats.json';
 import componentsMeta from '@/data/components-meta.json';
 import lbStatus from '@/data/load-balancer-status.json';
-import { COMPONENT_GROUPS } from '@/lib/componentTaxonomy';
 import Reveal from '@/components/home/Reveal';
+import LabsWalkthrough from '@/components/home/LabsWalkthrough';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
@@ -128,105 +128,6 @@ function SearchVisual() {
             </li>
           ))}
         </ul>
-      </div>
-    </Panel>
-  );
-}
-
-/* Visual 2: Component Labs & Sandbox */
-function LabsVisual() {
-  const catCount = new Map<string, number>(
-    (componentsMeta.categories || []).map((c: any) => [c.name, c.count])
-  );
-  const groups = COMPONENT_GROUPS.map((g) => ({
-    id: g.id,
-    label: g.label,
-    count: g.subcategories.reduce((n, s) => n + (catCount.get(s.shelfCat) || 0), 0),
-  }));
-  const formats: string[] = componentsMeta.exportFormats || [];
-  const words = ['Interfaces', 'with', 'weight'];
-
-  return (
-    <Panel>
-      <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
-        <div className="flex gap-4 font-mono text-xs">
-          <span className="text-[#f4f4f5]">index.html</span>
-          <span className="text-[#71717a]">styles.css</span>
-          <span className="hidden text-[#71717a] sm:inline">main.js</span>
-        </div>
-        <span className="font-mono text-xs text-[#71717a]">Sandbox Builder</span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-12">
-        <ul className="hidden border-r border-white/[0.07] p-3 sm:col-span-4 sm:block">
-          {groups.map((g, i) => (
-            <li
-              key={g.id}
-              className={`flex items-center justify-between rounded-lg px-3 py-2 text-xs ${
-                i === 0 ? 'bg-[#1f1f1f] text-[#f4f4f5]' : 'text-[#a1a1aa]'
-              }`}
-            >
-              <span className="truncate">{g.label}</span>
-              <span className="ml-2 font-mono tabular-nums text-[#71717a]">{fmt(g.count)}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="sm:col-span-8">
-          <pre className="overflow-x-auto border-b border-white/[0.07] p-4 font-mono text-xs leading-relaxed text-[#a1a1aa]">
-            <code>
-              <span className="text-[#71717a]">{'<'}</span>
-              <span className="text-[#e7b86b]">h1</span>
-              <span className="text-[#d4d4d8]"> data-split</span>
-              <span className="text-[#71717a]">=</span>
-              <span className="text-[#a3c9a8]">&quot;words&quot;</span>
-              <span className="text-[#71717a]">{'>'}</span>
-              <span className="text-[#f4f4f5]">Interfaces with weight</span>
-              <span className="text-[#71717a]">{'</'}</span>
-              <span className="text-[#e7b86b]">h1</span>
-              <span className="text-[#71717a]">{'>'}</span>
-              {'\n'}
-              <span className="text-[#71717a]">{'<'}</span>
-              <span className="text-[#e7b86b]">article</span>
-              <span className="text-[#d4d4d8]"> class</span>
-              <span className="text-[#71717a]">=</span>
-              <span className="text-[#a3c9a8]">&quot;reveal-card&quot;</span>
-              <span className="text-[#71717a]">{'>'}</span>
-              <span className="text-[#71717a]">…</span>
-              <span className="text-[#71717a]">{'</'}</span>
-              <span className="text-[#e7b86b]">article</span>
-              <span className="text-[#71717a]">{'>'}</span>
-            </code>
-          </pre>
-          <div className="bg-[#09090b] p-6">
-            <p className="text-2xl font-semibold tracking-tight text-[#f4f4f5]">
-              {words.map((w, i) => (
-                <span key={w} className="mr-2 inline-block" style={{ opacity: 1 - i * 0.22 }}>
-                  {w}
-                </span>
-              ))}
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-white/10 bg-[#141418] p-4">
-                <p className="text-xs text-[#71717a]">Hover reveal card</p>
-                <p className="mt-1 text-sm font-medium text-[#f4f4f5]">Card effects</p>
-              </div>
-              <div className="rounded-xl border border-[#e7b86b]/40 bg-[#141418] p-4">
-                <p className="text-xs text-[#71717a]">Split word reveal</p>
-                <p className="mt-1 text-sm font-medium text-[#f4f4f5]">Text effects</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[0.07] px-4 py-3 text-xs text-[#71717a]">
-        <span className="text-[#a1a1aa]">Export as</span>
-        {formats.map((f) => (
-          <span key={f} className="font-mono">
-            {f}
-          </span>
-        ))}
       </div>
     </Panel>
   );
@@ -369,27 +270,49 @@ export default function FeatureRows({ templates }: { templates: any[] }) {
           title="Search by color, layout, or role"
           body={`Type a job title, palette, or design style. Search indexes colors, typography, and layout traits pulled directly from all ${catalogStats.templateCount} templates and corrects common typos automatically.`}
           specs={[
-            { label: 'Coverage', value: `${catalogStats.industryCount} industries · 372 roles` },
+            { label: 'Coverage', value: `${catalogStats.industryCount} industries · 372 canonical roles` },
             { label: 'Preview modes', value: 'Adaptive grid + full modal' },
           ]}
           cta={{ href: '/templates/', label: 'Open template directory' }}
           visual={<SearchVisual />}
         />
 
-        <FeatureRow
-          flip
-          title={`Assemble missing sections from ${fmt(componentsMeta.totalPieces)} components`}
-          body="Browse text motion, backgrounds, galleries, navigation, and 3D interactions grouped cleanly inside Labs. Edit HTML, CSS, and JavaScript live with viewport toggles and runtime console output."
-          specs={[
-            {
-              label: 'Library depth',
-              value: `${componentsMeta.categoryCount} categories · ${catalogStats.packCount} packs`,
-            },
-            { label: 'Export formats', value: 'HTML, CSS, Tailwind, React' },
-          ]}
-          cta={{ href: '/labs/', label: 'Open Component Labs' }}
-          visual={<LabsVisual />}
-        />
+        <div className="space-y-8">
+          <Reveal className="flex flex-wrap items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <h3 className="text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">
+                {`Assemble missing sections from ${fmt(componentsMeta.totalPieces)} components`}
+              </h3>
+              <p className="mt-4 text-base leading-relaxed text-[#a1a1aa]">
+                Watch the real Visual Page Studio pipeline swap templates, tune accent tokens, and
+                insert sections inside a sandboxed live preview. Pause to click directly or open
+                the active workspace in Labs.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-6">
+              <dl className="flex gap-6 text-xs">
+                <div>
+                  <dt className="text-[#71717a]">Library depth</dt>
+                  <dd className="mt-1 font-medium text-[#e4e4e7]">
+                    {componentsMeta.categoryCount} categories · {catalogStats.packCount} packs
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#71717a]">Export formats</dt>
+                  <dd className="mt-1 font-medium text-[#e4e4e7]">7 formats incl. React &amp; Next.js</dd>
+                </div>
+              </dl>
+              <Link
+                href="/labs/?mode=studio"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#f4f4f5] transition-colors hover:text-[#e7b86b]"
+              >
+                <span>Open Visual Page Studio</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </Reveal>
+          <LabsWalkthrough />
+        </div>
 
         <FeatureRow
           title="Connect your editor via local MCP"
@@ -405,7 +328,7 @@ export default function FeatureRows({ templates }: { templates: any[] }) {
         <FeatureRow
           flip
           title="Isolated free hosting shards and browser tools"
-          body="Static HTML sits on GitHub Pages, Next.js runs on Vercel, Vue and React deploy to Netlify, and Firebase Hosting serves interactive demos. Seven offline-ready browser tools cover SVG generation, shaders, and type scales."
+          body={`Static HTML sits on GitHub Pages, Next.js runs on Vercel, Vue and React deploy to Netlify, and Firebase Hosting serves interactive React and 3D demos. ${catalogStats.toolCount} offline-ready browser tools cover SVG generation, shaders, and type scales.`}
           specs={[
             { label: 'Deploy routing', value: 'Per-shard GitHub Actions CI' },
             { label: 'Browser utilities', value: `${catalogStats.toolCount} standalone dev tools` },

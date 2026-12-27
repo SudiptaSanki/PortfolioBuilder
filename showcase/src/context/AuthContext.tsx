@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 
 const AUTH_HINT_KEY = "pb_auth_hint";
 
@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const unsubRef = useRef<(() => void) | null>(null);
 
   const attachAuthListener = useCallback(async () => {
-    if (unsubRef.current) return;
+    if (!isFirebaseConfigured() || unsubRef.current) return;
     const [{ auth }, { onAuthStateChanged }] = await Promise.all([
       getFirebaseAuth(),
       import("firebase/auth"),
@@ -68,6 +68,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [attachAuthListener]);
 
   const login = useCallback(async () => {
+    if (!isFirebaseConfigured()) {
+      console.warn("Sign-in unavailable: configure NEXT_PUBLIC_FIREBASE_* environment variables.");
+      return;
+    }
     try {
       setLoading(true);
       await attachAuthListener();
@@ -92,6 +96,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [attachAuthListener]);
 
   const logout = useCallback(async () => {
+    if (!isFirebaseConfigured()) {
+      setUser(null);
+      return;
+    }
     try {
       try {
         localStorage.removeItem(AUTH_HINT_KEY);

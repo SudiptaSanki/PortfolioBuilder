@@ -15,6 +15,8 @@ export interface SampleOptions {
   randomize?: boolean;
   exclude3d?: boolean;
   max3dPerRow?: number;
+  excludeIds?: string[];
+  excludeTags?: string[];
 }
 
 function isEmbeddableActive(t: any): boolean {
@@ -41,11 +43,18 @@ function shuffleInPlace<T>(arr: T[]): T[] {
 
 export function partitionTemplatesByEra(
   catalog: any[],
-  options: { exclude3d?: boolean } = {}
+  options: { exclude3d?: boolean; excludeIds?: string[]; excludeTags?: string[] } = {}
 ): Record<ShowcaseEra, any[]> {
+  const excludedIdSet = new Set(options.excludeIds || []);
+  const excludedTagSet = new Set(options.excludeTags || []);
+
   const eligible = (catalog || []).filter((t) => {
     if (!isEmbeddableActive(t)) return false;
     if (options.exclude3d && is3dTemplate(t)) return false;
+    if (excludedIdSet.size > 0 && excludedIdSet.has(String(t?.id || ''))) return false;
+    if (excludedTagSet.size > 0 && Array.isArray(t?.tags)) {
+      if (t.tags.some((tag: string) => excludedTagSet.has(tag))) return false;
+    }
     return true;
   });
 
@@ -126,7 +135,11 @@ export function sampleShowcaseRows(
   const exclude3d = Boolean(opts.exclude3d);
   const max3dPerRow = exclude3d ? 0 : (opts.max3dPerRow ?? 1);
 
-  const buckets = partitionTemplatesByEra(catalog, { exclude3d });
+  const buckets = partitionTemplatesByEra(catalog, {
+    exclude3d,
+    excludeIds: opts.excludeIds,
+    excludeTags: opts.excludeTags,
+  });
   const allEligible = [...buckets.latest, ...buckets['mid-journey'], ...buckets.classic];
   const usedIds = new Set<string>();
 

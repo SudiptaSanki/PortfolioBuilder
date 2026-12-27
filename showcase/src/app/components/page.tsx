@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  Activity,
   ArrowUpRight,
   Code2,
   Layers,
   Palette,
   Search,
   Shapes,
-  Sparkles,
   X,
 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
@@ -263,7 +263,7 @@ export default function ComponentsPage() {
                     : 'text-[#a1a1aa] hover:bg-[#19191f] hover:text-[#f4f4f5]'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Activity className="h-3.5 w-3.5" />
                 <span>Motion ({componentsMeta.motionCount})</span>
               </button>
               <button

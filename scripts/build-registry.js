@@ -325,6 +325,31 @@ function discoverStudioTools(timestampCache, gitDates, todayIso) {
   return tools;
 }
 
+function normalizeAssetPreviewUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('https://raw.githubusercontent.com/Alex-DevDrift/Assets/')) {
+    return '';
+  }
+  return trimmed.replace(
+    'https://raw.githubusercontent.com/Alex-DevDrift/Assets/main/',
+    'https://raw.githubusercontent.com/Alex-DevDrift/Assets/refs/heads/main/'
+  );
+}
+
+function extractVerifiedPreview(data) {
+  const pv = data && data.preview;
+  const rawUrl = typeof pv === 'string' ? pv : pv && typeof pv === 'object' ? pv.image || '' : '';
+  const normalized = normalizeAssetPreviewUrl(rawUrl);
+  if (!normalized) return null;
+  const filename = path.posix.basename(normalized.split('?')[0]);
+  // Exclude known un-uploaded prefix 404s and non-screenshot random stock hashes
+  if (/^img_(genrelab|festival|collection)_/i.test(filename)) return null;
+  const explicitScreenshot = Boolean(pv && typeof pv === 'object' && pv.isScreenshot === true);
+  if (!explicitScreenshot && /^img_[0-9a-f]{8}\.webp$/i.test(filename)) return null;
+  return { preview: normalized, previewKind: 'screenshot' };
+}
+
 function toCompactEntry(entry) {
   const compact = {
     id: entry.id,
@@ -350,6 +375,8 @@ function toCompactEntry(entry) {
   if (Array.isArray(entry.colors) && entry.colors.length > 0) compact.colors = entry.colors;
   if (Array.isArray(entry.styles) && entry.styles.length > 0) compact.styles = entry.styles;
   if (Array.isArray(entry.keywords) && entry.keywords.length > 0) compact.keywords = entry.keywords;
+  if (entry.preview) compact.preview = entry.preview;
+  if (entry.previewKind) compact.previewKind = entry.previewKind;
   if (entry.source) compact.source = entry.source;
 
   const contrib = entry.contributor || {};
@@ -398,8 +425,11 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
   const fullRegistry = readJsonSafe(rolesRegistryPath, { categories: {}, roles: {} });
   const categoriesRegistry = fullRegistry.categories || {};
   const rolesRegistry = fullRegistry.roles || {};
-  const featuredDoc = readJsonSafe(featuredPath, { reelIds: [] });
+  const featuredDoc = readJsonSafe(featuredPath, { heroIds: [], reelIds: [], excludedFromShowcaseIds: [], excludedFromShowcaseTags: [] });
+  const heroIds = Array.isArray(featuredDoc.heroIds) ? featuredDoc.heroIds : [];
   const featuredReelIds = Array.isArray(featuredDoc.reelIds) ? featuredDoc.reelIds : [];
+  const excludedFromShowcaseIds = Array.isArray(featuredDoc.excludedFromShowcaseIds) ? featuredDoc.excludedFromShowcaseIds : [];
+  const excludedFromShowcaseTags = Array.isArray(featuredDoc.excludedFromShowcaseTags) ? featuredDoc.excludedFromShowcaseTags : [];
   const timestampCache = readJsonSafe(timestampsPath, {});
   const componentsMeta = readJsonSafe(componentsMetaPath, {
     totalPieces: 0,
@@ -526,6 +556,11 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
 
     if (data.source?.repository) entry.source = { repository: data.source.repository };
     if (data.license) entry.license = data.license;
+    const verifiedPreview = extractVerifiedPreview(data);
+    if (verifiedPreview) {
+      entry.preview = verifiedPreview.preview;
+      entry.previewKind = verifiedPreview.previewKind;
+    }
     return entry;
   }
 
@@ -662,7 +697,10 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
     templates: compiledTemplates.map((t) => [t.id, t.category, t.roleSlug, t.path, t.registeredAt, t.deployment.provider, t.deployment.status]),
     packs: componentPacks.map((p) => [p.id, p.moduleCount, p.registeredAt]),
     tools: studioTools.map((t) => [t.id, t.url, t.registeredAt]),
+    heroIds,
     featuredReelIds,
+    excludedFromShowcaseIds,
+    excludedFromShowcaseTags,
   });
   const checksum = crypto.createHash('sha256').update(checksumInput).digest('hex').slice(0, 16);
 
@@ -677,7 +715,10 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
     toolCount: studioTools.length,
     categories: categoriesMeta.map((c) => c.id),
     categoriesMeta,
+    heroIds,
     featuredReelIds,
+    excludedFromShowcaseIds,
+    excludedFromShowcaseTags,
     presentTags: Array.from(presentTags).sort(),
     genreRows,
     stackMap,

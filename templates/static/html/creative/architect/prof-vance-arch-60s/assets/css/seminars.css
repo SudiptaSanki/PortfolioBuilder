@@ -1,0 +1,399 @@
+/* ==========================================================================
+   seminars.html — 12 filterable reading seminars, 3D flip reading-list cards
+   ========================================================================== */
+
+/* --------------------------------------------------------------- filter bar */
+
+.filters-wrap {
+  position: sticky;
+  top: var(--head-h);
+  z-index: 80;
+  background: rgba(248, 250, 252, .95);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line-p-2);
+}
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 12px 0;
+}
+.filters__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fbtn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-p-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+.fbtn span {
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 9px;
+  letter-spacing: .06em;
+  color: var(--paper-5);
+}
+.fbtn:hover { border-color: var(--ink); }
+.fbtn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.fbtn[aria-pressed="true"] span { color: var(--crimson); }
+.filters__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 220px;
+  min-width: 170px;
+  border-bottom: 1px solid var(--line-p-2);
+  padding-bottom: 2px;
+}
+.filters__search label {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--paper-5);
+  white-space: nowrap;
+}
+.filters__search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--ink);
+  outline-offset: 2px;
+}
+.filters__search input::placeholder { color: var(--paper-4); }
+.filters__count {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--paper-5);
+  white-space: nowrap;
+}
+.filters__reset {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  border-bottom: 1px solid var(--crimson);
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.filters__reset:hover { color: var(--crimson); }
+
+/* -------------------------------------------------------------------- cards */
+
+.cards-sec {
+  padding-top: clamp(30px, 4vw, 50px);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 22px);
+  align-items: stretch;
+}
+.mcard {
+  position: relative;
+  perspective: 1700px;
+  scroll-margin-top: calc(var(--head-h) + 96px);
+}
+.mcard.is-hidden { display: none; }
+.mcard__inner {
+  position: relative;
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .72s var(--ease);
+}
+.mcard.is-flipped .mcard__inner { transform: rotateY(180deg); }
+.mcard__face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 404px;
+  padding: 20px 20px 18px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-p-2);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+.mcard__front::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: var(--paper-3);
+}
+.mcard[data-cat="architecture"] .mcard__front::after { background: var(--crimson); }
+.mcard[data-cat="urbanism"] .mcard__front::after { background: var(--cobalt); }
+.mcard[data-cat="history"] .mcard__front::after { background: var(--ink); }
+.mcard__back {
+  transform: rotateY(180deg);
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--line-d-2);
+  overflow-y: auto;
+}
+.mcard:target .mcard__front { outline: 2px solid var(--cobalt); outline-offset: -2px; }
+
+.mcard__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mcard__code {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  color: var(--paper-5);
+}
+.mcard__front .mcard__code { color: inherit; opacity: .62; }
+.mcard__title {
+  font-size: clamp(19px, 1.65vw, 23px);
+  font-weight: 700;
+  font-stretch: 106%;
+  line-height: 1.06;
+  letter-spacing: -.022em;
+  text-wrap: balance;
+}
+.mcard__desc {
+  font-size: 13.5px;
+  line-height: 1.56;
+  color: #2A313C;
+  max-width: 40ch;
+}
+.mcard__meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 14px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-p);
+}
+.mcard__meta dt {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--paper-5);
+}
+.mcard__meta dd { font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+
+.mcard__flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  border-bottom: 1px solid var(--crimson);
+  padding-bottom: 2px;
+  transition: gap .25s var(--ease), color .2s;
+}
+.mcard__flip:hover { gap: 13px; color: var(--crimson); }
+.mcard__flip svg { width: 13px; height: 13px; }
+.mcard__back .mcard__flip {
+  color: var(--paper);
+  border-bottom-color: var(--paper-3);
+  margin-top: auto;
+}
+.mcard__back .mcard__flip:hover { color: var(--crimson); }
+.mcard__back .mcard__title { font-size: 17px; font-family: var(--mono); font-weight: 400; text-transform: uppercase; letter-spacing: .14em; color: var(--paper-4); }
+
+.rlist { display: flex; flex-direction: column; }
+.rlist li {
+  padding: 8px 0;
+  border-bottom: 1px dotted var(--line-d);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--paper);
+}
+.rlist li:first-child { padding-top: 0; }
+.rlist .rl__a { font-weight: 600; }
+.rlist .rl__t { font-family: var(--serif); font-style: italic; font-size: 15.5px; letter-spacing: .005em; }
+.rlist .rl__p {
+  display: block;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--paper-4);
+  margin-top: 3px;
+}
+.mcard__note {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--paper-3);
+}
+
+.empty {
+  display: none;
+  margin-top: 26px;
+  border: 1px dashed var(--line-p-2);
+  padding: clamp(34px, 5vw, 64px) 24px;
+  text-align: center;
+}
+.empty.is-on { display: block; }
+.empty h3 {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: clamp(22px, 2.6vw, 34px);
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.empty p { font-size: 14px; color: var(--paper-5); margin-bottom: 18px; }
+
+/* ------------------------------------------------------- how to read a card */
+
+.how__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 36px;
+}
+.how__item {
+  border-top: 1px solid var(--line-d);
+  padding-top: 16px;
+}
+.how__no {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .14em;
+  color: var(--crimson);
+  display: block;
+  margin-bottom: 12px;
+}
+.how__item h3 {
+  font-size: clamp(19px, 2vw, 25px);
+  font-weight: 700;
+  font-stretch: 106%;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+.how__item p { font-size: 13.5px; line-height: 1.58; color: var(--paper-4); max-width: 40ch; }
+.how__plate {
+  margin-top: clamp(30px, 4vw, 52px);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-d);
+}
+.how__plate img {
+  width: 100%;
+  aspect-ratio: 16 / 6.6;
+  object-fit: cover;
+  object-position: 50% 46%;
+  filter: grayscale(.7) contrast(1.05) brightness(.86);
+}
+.how__plate figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px 24px;
+  flex-wrap: wrap;
+  padding: 12px 2px 0;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--paper-4);
+}
+
+/* ---------------------------------------------------------------- end CTA */
+
+.seminars-cta {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--line-d);
+  background: var(--ink-2);
+  padding-block: clamp(60px, 8vw, 110px);
+}
+.seminars-cta::before {
+  content: "";
+  position: absolute;
+  right: -120px;
+  top: -120px;
+  width: 420px;
+  height: 420px;
+  border: 1px solid rgba(220, 38, 38, .4);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.seminars-cta__in {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto;
+  gap: 28px 48px;
+  align-items: end;
+}
+.seminars-cta h2 {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-stretch: 114%;
+  font-size: clamp(34px, 5vw, 72px);
+  line-height: .95;
+  letter-spacing: -.035em;
+  text-transform: uppercase;
+  margin-top: 16px;
+  text-wrap: balance;
+}
+.seminars-cta h2 em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--crimson);
+}
+.seminars-cta p { color: var(--paper-4); font-size: 15px; line-height: 1.6; max-width: 52ch; margin-top: 16px; }
+.seminars-cta__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* -------------------------------------------------------------- responsive */
+
+@media (max-width: 1080px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mast__in { grid-template-columns: 1fr; }
+  .mast__stamp { justify-self: start; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: baseline; }
+}
+@media (max-width: 800px) {
+  .how__grid { grid-template-columns: 1fr; gap: 16px; }
+  .seminars-cta__in { grid-template-columns: 1fr; align-items: start; }
+  .filters-wrap { position: static; }
+  .filters { gap: 8px 12px; }
+  .filters__search { flex-basis: 100%; order: 4; }
+}
+@media (max-width: 640px) {
+  .cards { grid-template-columns: 1fr; }
+  .mcard__face { min-height: 0; }
+  .mcard__front { min-height: 330px; }
+  .mcard__back { min-height: 0; }
+  .mast h1 { max-width: none; }
+  .how__plate img { aspect-ratio: 4 / 3; }
+  .filters__count { margin-left: auto; }
+}

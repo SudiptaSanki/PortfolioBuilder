@@ -3,20 +3,27 @@ import type { Auth, GoogleAuthProvider } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
 
 const firebaseConfig = {
-  projectId: "portfolio4builders",
-  appId: "1:647502686537:web:5d3ab0f49fd0d8ad949298",
-  storageBucket: "portfolio4builders.firebasestorage.app",
-  apiKey: "AIzaSyA3ObFMtD3V-2t3vN4Ga9QQD34sPZTXHGY",
-  authDomain: "portfolio4builders.firebaseapp.com",
-  messagingSenderId: "647502686537",
-  measurementId: "G-TZV1PP9XZJ"
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "",
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "",
 };
+
+export function isFirebaseConfigured(): boolean {
+  return Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.authDomain);
+}
 
 let appPromise: Promise<FirebaseApp> | null = null;
 let authPromise: Promise<{ auth: Auth; googleProvider: GoogleAuthProvider }> | null = null;
 let dbPromise: Promise<Firestore> | null = null;
 
 export async function getFirebaseApp(): Promise<FirebaseApp> {
+  if (!isFirebaseConfigured()) {
+    throw new Error("Firebase client configuration is not set (NEXT_PUBLIC_FIREBASE_*).");
+  }
   if (!appPromise) {
     appPromise = import("firebase/app").then(({ initializeApp, getApps }) =>
       getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]

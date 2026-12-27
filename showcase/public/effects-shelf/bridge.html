@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Effects Shelf RPC Bridge</title>
+</head>
+<body>
+<script type="module">
+import { COMPONENTS } from "./src/families/index.js";
+import { ALL, BY_ID, TOTAL, buildCatalog, cats, defaultColor } from "./src/core/engine.js";
+import { paletteFor, varsBlock } from "./src/core/live-tokens.js";
+import { exportContent } from "./src/exporters/index.js";
+
+buildCatalog(COMPONENTS);
+
+var expectedOrigin = window.location.origin;
+var activeToken = "";
+
+function emit(payload) {
+  if (!window.parent || window.parent === window) return;
+  try {
+    window.parent.postMessage(payload, expectedOrigin);
+  } catch (e) {}
+}
+
+window.addEventListener("message", function (ev) {
+  if (ev.source !== window.parent || ev.origin !== expectedOrigin) return;
+  var d = ev.data;
+  if (!d || typeof d !== "object") return;
+
+  if (d.type === "pb-rpc-init" && typeof d.token === "string") {
+    activeToken = d.token;
+    emit({
+      type: "pb-rpc-ready",
+      token: activeToken,
+      total: TOTAL,
+      categories: cats.slice()
+    });
+    return;
+  }
+
+  if (!activeToken || d.token !== activeToken) return;
+
+  if (d.type === "pb-rpc-list") {
+    var q = String(d.query || "").trim().toLowerCase();
+    var cat = String(d.category || "All");
+    var offset = Math.max(0, Number(d.offset) || 0);
+    var limit = Math.min(48, Math.max(1, Number(d.limit) || 24));
+    var matches = [];
+    for (var i = 0; i < ALL.length; i++) {
+      var m = ALL[i];
+      if (cat && cat !== "All" && m.cat !== cat) continue;
+      if (q && (m.hay || "").indexOf(q) === -1 && m.name.toLowerCase().indexOf(q) === -1) continue;
+      matches.push(m);
+    }
+    var slice = matches.slice(offset, offset + limit).map(function (m) {
+      return {
+        id: m.id,
+        name: m.name,
+        cat: m.cat,
+        note: m.note || "",
+        js: Boolean(m.js),
+        kind: m.kind
+      };
+    });
+    emit({
+      type: "pb-rpc-list-res",
+      reqId: d.reqId,
+      token: activeToken,
+      totalMatches: matches.length,
+      offset: offset,
+      items: slice
+    });
+    return;
+  }
+
+  if (d.type === "pb-rpc-get") {
+    var reqIdKey = String(d.id || "");
+    var item = Object.prototype.hasOwnProperty.call(BY_ID, reqIdKey) ? BY_ID[reqIdKey] : null;
+    if (!item) {
+      emit({ type: "pb-rpc-get-res", reqId: d.reqId, token: activeToken, error: "Component not found" });
+      return;
+    }
+    var accent = typeof d.accent === "string" && d.accent ? d.accent : defaultColor(item);
+    var pal = paletteFor(accent, { surface: "dark", mode: "dark" });
+    var tune = { rf: 1, spd: 1, glow: 60, blur: 1, tilt: 0 };
+    var bundle = exportContent(item, pal, tune, { customColor: false });
+    emit({
+      type: "pb-rpc-get-res",
+      reqId: d.reqId,
+      token: activeToken,
+      component: {
+        id: item.id,
+        name: item.name,
+        category: item.cat,
+        html: bundle.html || "",
+        css: (pal && pal.bg ? varsBlock(pal) + "\n" : "") + (bundle.css || ""),
+        js: bundle.js || "",
+        jsMode: "scoped-root"
+      }
+    });
+  }
+});
+
+emit({ type: "pb-rpc-booted", total: TOTAL, categories: cats.slice() });
+</script>
+</body>
+</html>

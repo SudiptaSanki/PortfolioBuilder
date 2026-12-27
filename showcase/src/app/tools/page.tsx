@@ -243,6 +243,7 @@ export default function ToolsPage() {
               key={activeTool.url}
               src={activeTool.url}
               title={activeTool.name}
+              sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
               onLoad={() => setFrameReady(true)}
               className={`h-full w-full border-0 transition-opacity duration-300 ${
                 frameReady ? 'opacity-100' : 'opacity-0'
