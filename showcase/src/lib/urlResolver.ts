@@ -110,7 +110,7 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
   } else if (status === 'migrated') {
     statusMessage = 'Template is migrating to a new hosting shard.';
   } else if (!embeddable && isAvailable) {
-    statusMessage = 'Hosted on contributor domain (opens in a new tab).';
+    statusMessage = 'Hosted on an external preview host (opens in a new tab).';
   }
 
   // 2. Base URL resolution

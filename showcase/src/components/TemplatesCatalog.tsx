@@ -2083,7 +2083,7 @@ function CatalogTemplateCard({
 
         {/* Actions */}
         <div className="mt-5 flex gap-2">
-          {(!template.framework || template.framework === 'html') ? (
+          {(!template.stack || template.stack === 'HTML/CSS/JS') ? (
             <Link
               href={`/labs/?mode=studio&import=${encodeURIComponent(template.id)}`}
               title="Extract sections and customize visually in Studio"
