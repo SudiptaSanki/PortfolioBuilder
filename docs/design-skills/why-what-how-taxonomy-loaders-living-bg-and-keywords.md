@@ -1,6 +1,6 @@
 # Skill #35 — Why/What/How Product Rule, Audience-First Sorting, 20 Loaders, Living Backgrounds & Keyword Bank
 
-**Created:** 2026-12-28 (distilled directly from Muse's 2026-12-27 & 2026-12-28 product, sorting, component, living-background, and 7-FX directives)
+**Created:** 2026-12-28 (distilled directly from our 2026-12-27 & 2026-12-28 product, sorting, component, living-background, and 7-FX directives)
 
 Use this skill on **every** new template, component pack, living background, and catalog README so users never drown in unmapped builds and can find the exact right tool through plain everyday words or typos.
 

@@ -73,3 +73,10 @@ it will be rejected in review.
 - `npx @unslopme/cli audit .` scores ≥ 85 with no high-severity findings.
 - Zero console errors and zero broken images at 1440×900, 390×844 and 844×390.
 - Keyboard reachable in DOM order with a visible focus ring at every stop.
+## v1.4.0 Restraint & Runtime Gates
+
+Run `list_gates` before shipping to verify all three runtime gates:
+
+- **`hover-delta`**: interactive controls must show visible hover or focus-visible delta.
+- **`zero-cls-streaming`**: keep load CLS under 0.1 with reserved container space.
+- **`restraint-cssom`**: enforce 44px minimum touch targets, guard hover styles behind `@media (hover: hover)`, avoid `ease-in` on UI transitions, and set `overscroll-behavior: contain` on scrollable overlays and drawers.

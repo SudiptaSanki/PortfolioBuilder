@@ -8,6 +8,7 @@ import {
   Grid,
   Layers,
   Shapes,
+  Sparkles,
   Timer,
   Type,
   Volume2,
@@ -37,6 +38,7 @@ function ToolIcon({ icon, className }: { icon: string; className?: string }) {
     case 'shapes':
       return <Shapes className={className} />;
     case 'sparkles':
+      return <Sparkles className={className} />;
     case 'layers':
       return <Layers className={className} />;
     case 'type':

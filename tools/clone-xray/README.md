@@ -2,7 +2,7 @@
 
 **A real CLI that puts any live website under an X-ray and hands back the blueprints to rebuild it as an original site.** One command launches headless Chromium (Playwright), walks the page, and writes a full UI / hover / motion extraction kit: screenshots, ranked colour tokens with hex + OKLCH, typography roles, hover-effect recipes (with `::before` / `::after` pseudo-element diffs and copy-ready CSS), `@keyframes`, scroll choreography, a section blueprint with an anti-slop audit, a `REPORT.md`, and a **self-contained offline `viewer.html`** you can open by double-click or deploy to `csb.app`.
 
-Built for Muse's studio on 2026-12-25. Output follows `tools/design-skills/site-cloning-extraction-playbook.md` + `tools/design-skills/ui-skills-craft-rules.md`.
+Built for Portfolio Builder Studio on 2026-12-25. Output follows `docs/design-skills/site-cloning-extraction-playbook.md` + `docs/design-skills/ui-skills-craft-rules.md`.
 
 > **Legal & originality boundary** — Clone X-Ray extracts the *design system, layout grammar, motion mechanics and interaction physics for study*. A rebuild must replace **every** name, logo, line of copy, photograph, video, font file and trademark with original or verified copyright-free media. The report ships a copy-ready rebuild prompt that enforces exactly that; see § Legal boundary below.
 
@@ -11,7 +11,7 @@ Built for Muse's studio on 2026-12-25. Output follows `tools/design-skills/site-
 ## Quick start
 
 ```bash
-export PATH=/workspace/tools/node-v20.18.1-linux-x64/bin:$PATH      # Node 20 lives here in this workspace
+export PATH=$PATH      # Node 20 lives here in this workspace
 
 node tools/clone-xray/extract.mjs https://yhd7mh.csb.app/ \
   --out tools/clone-xray/demo-kurokawa --name kurokawa-v2

@@ -1,6 +1,6 @@
 /**
  * showcase/src/lib/templateSectionExtractor.ts
- * Parses any of the 917 Portfolio Builder templates into modular, isolated,
+ * Parses any HTML Portfolio Builder template into modular, isolated,
  * drag-and-drop StudioSectionBlocks with scoped CSS and resolved asset URLs.
  *
  * Works identically in browser and Node.js test environments.

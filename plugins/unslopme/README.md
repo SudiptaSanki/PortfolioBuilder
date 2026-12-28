@@ -12,7 +12,7 @@ use, from the first draft to the release check.
 - **14 copy rewrite rules** — line-level rewrites that keep every fact.
 - **Colour systems** — 60-30-10 palettes with measured WCAG contrast.
 - **8 non-split hero architectures** — with working HTML, CSS and Tailwind.
-- **Craft checks** — 12 rules: 3D disposal, audio consent, reduced motion, canvas a11y, animation libraries with no reduced-motion path, empty hero media slots, placeholder mockups, fixed-width overflow, controls with no visible hover or focus state, and streamed containers with no reserved space.
+- **Craft checks** - 20 rules: 3D disposal, audio consent, reduced motion, canvas a11y, restraint checks, touch targets, animation libraries with no reduced-motion path, empty hero media slots, placeholder mockups, fixed-width overflow, controls with no visible hover or focus state, and streamed containers with no reserved space.
 - **The Non-Slop Stack** — 65 curated motion engines, component libraries, typefaces, mockup tools, visual sources and reference galleries, each with its install command, URL, licence and caveat.
 - **10-point security and privacy audit** — privacy policy, keys in the bundle,
   SMS consent, row-level security, children's data, OTP rate limits, spending

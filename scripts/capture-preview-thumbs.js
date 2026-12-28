@@ -51,6 +51,43 @@ function findChrome() {
   throw new Error('No Chromium/Chrome/Edge binary found.');
 }
 
+function startDirServer(rootDir) {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        let rel = decodeURIComponent(reqUrl.pathname).replace(/^\/+/, '');
+        if (!rel || rel.endsWith('/')) rel += 'index.html';
+        let filePath = path.join(rootDir, rel);
+        if (!filePath.startsWith(rootDir)) {
+          res.writeHead(403);
+          res.end();
+          return;
+        }
+        if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+          const fallback = path.join(rootDir, 'index.html');
+          if (fs.existsSync(fallback) && !path.extname(rel)) filePath = fallback;
+          else {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+        }
+        const ext = path.extname(filePath).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+        fs.createReadStream(filePath).pipe(res);
+      } catch {
+        res.writeHead(500);
+        res.end();
+      }
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, port: addr.port });
+    });
+  });
+}
+
 function startStaticServer(rootDir) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -205,18 +242,21 @@ async function main() {
       let targetUrl = '';
       let budget = 2200;
 
+      const liveUrl = String(tpl.deployment?.liveUrl || '');
+      const isCsbUrl = /\.csb\.app(\/|$)/i.test(liveUrl);
+
       if (fs.existsSync(path.join(tplDir, 'dist', 'index.html'))) {
         targetUrl = `http://127.0.0.1:${port}/${tpl.path.replace(/\\/g, '/')}/dist/index.html`;
         budget = 3000;
       } else if (fs.existsSync(path.join(tplDir, 'out', 'index.html'))) {
-        // Next.js static export uses subpath basePath on Vercel, capture from live URL
-        targetUrl = tpl.deployment?.liveUrl || '';
+        // Next.js static export uses root-relative paths; only fall back to non-CSB live URL here
+        targetUrl = isCsbUrl ? '' : liveUrl;
         budget = 3500;
       } else if (fs.existsSync(path.join(tplDir, 'index.html')) && tpl.stack === 'HTML/CSS/JS') {
         targetUrl = `http://127.0.0.1:${port}/${tpl.path.replace(/\\/g, '/')}/index.html`;
         budget = 2000;
-      } else if (tpl.deployment?.liveUrl) {
-        targetUrl = tpl.deployment.liveUrl;
+      } else if (liveUrl && !isCsbUrl) {
+        targetUrl = liveUrl;
         budget = 4000;
       }
 
@@ -265,7 +305,9 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

@@ -17,9 +17,15 @@ import urllib.request
 
 def main():
     args = sys.argv[1:]
-    if not args:
+    if not args or '--confirm-public-upload' not in args:
+        raise SystemExit(
+            __doc__
+            + '\nSafety guard: pass --confirm-public-upload to explicitly confirm uploading viewer.html to the public CodeSandbox Define API.'
+        )
+    positional = [a for a in args if not a.startswith('--')]
+    if not positional:
         raise SystemExit(__doc__)
-    src = pathlib.Path(args[0]).resolve()
+    src = pathlib.Path(positional[0]).resolve()
     out = src.parent / 'deploy.json'
     if '--out' in args:
         out = pathlib.Path(args[args.index('--out') + 1]).resolve()
@@ -49,7 +55,7 @@ def main():
                 'sandbox_id': sid,
                 'live': f'https://{sid}.csb.app/',
                 'editor': f'https://codesandbox.io/s/{sid}',
-                'source': str(src),
+                'source': src.name,
                 'bytes': len(body),
                 'files': len(files),
                 'deployedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),

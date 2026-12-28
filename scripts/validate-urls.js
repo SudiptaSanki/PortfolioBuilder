@@ -111,6 +111,22 @@ async function probeUrl(url, timeoutMs = 10000) {
     const framing = detectEmbeddable(res.headers);
 
     if (res.status >= 200 && res.status < 300 && isHtml) {
+      let bodySample = '';
+      try {
+        const text = await res.text();
+        bodySample = text.slice(0, 16384);
+      } catch {
+        // Ignore body read error
+      }
+      if (/Yes,\s*proceed to preview|You are opening a CodeSandbox preview/i.test(bodySample)) {
+        return {
+          ok: true,
+          status: res.status,
+          finalUrl: res.url,
+          embeddable: false,
+          framingReason: 'CodeSandbox preview interstitial',
+        };
+      }
       return {
         ok: true,
         status: res.status,

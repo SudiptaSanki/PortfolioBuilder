@@ -225,4 +225,10 @@ describe('Zero-Dead-End Search v2: Partial Prefixes, Broken Words & Guaranteed F
     assert.equal(custom['day night developer'].strictTop[0]?.id, 'modern-react-profile');
     assert.ok(custom['day night developer'].strictCount <= 10);
   });
+
+  it('resolves exact hyphenated template slug queries directly as strict match #1', () => {
+    const slugRes = runTsSearchQueries(['maru-press-velocity-svelte']);
+    assert.equal(slugRes['maru-press-velocity-svelte'].mode, 'strict');
+    assert.equal(slugRes['maru-press-velocity-svelte'].strictTop[0]?.id, 'maru-press-velocity-svelte');
+  });
 });

@@ -1,10 +1,10 @@
 # Portfolio Builder
 
-Open-source collection of **917 deployed portfolio templates** across **18 industries**, **7,357 copyable CSS & JavaScript UI components**, **8 standalone component packs (184 modules)**, **Shape Forge SVG Studio**, and **6 standalone frontend dev tools** hosted via a weighted multi-provider load balancer.
+Open-source collection of **1,050 deployed portfolio templates** across **18 industries**, **7,357 copyable CSS & JavaScript UI components**, **20 standalone component packs (464 modules)**, **Shape Forge SVG Studio**, and **8 standalone frontend dev tools** hosted via a weighted multi-provider load balancer.
 
 - **Showcase (Templates + Film-Roll Gallery):** [portfoliobuilders.pages.dev](https://portfoliobuilders.pages.dev)
-- **Components Workbench (Effects Shelf + Motion Encyclopedia + 8 Packs):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
-- **Interactive Tools (Shape Forge SVG Studio + 6 Dev Tools):** [portfoliobuilders.pages.dev/tools/](https://portfoliobuilders.pages.dev/tools/)
+- **Components Workbench (Effects Shelf + Motion Encyclopedia + 20 Packs):** [portfoliobuilders.pages.dev/components/](https://portfoliobuilders.pages.dev/components/)
+- **Interactive Tools (Shape Forge SVG Studio + 8 Dev Tools):** [portfoliobuilders.pages.dev/tools/](https://portfoliobuilders.pages.dev/tools/)
 - **Architecture & Load Balancer Telemetry:** [portfoliobuilders.pages.dev/info/](https://portfoliobuilders.pages.dev/info/)
 - **Admin & Review Console (RBAC):** [portfoliobuilders.pages.dev/admin/](https://portfoliobuilders.pages.dev/admin/)
 - **Git Workflow & Release Policy:** [docs/architecture/GIT-WORKFLOW-AND-RELEASES.md](docs/architecture/GIT-WORKFLOW-AND-RELEASES.md)
@@ -16,18 +16,18 @@ Open-source collection of **917 deployed portfolio templates** across **18 indus
 
 ```text
 PortfolioBuilder/
-├── templates/                      # Canonical 6-level source tree (917 templates)
+├── templates/                      # Canonical 6-level source tree (1,050 templates)
 │   └── <rendering>/                # static | ssr | edge
-│       └── <stack>/                # html | react | vue | nextjs
+│       └── <stack>/                # html | react | vue | nextjs | svelte
 │           └── <category>/         # 18 canonical industries (registry/roles.json)
 │               └── <role>/         # Registered profession role slug
 │                   └── <slug>/     # index.html (+ dist/ or out/), template.json, README.md, run.bat
 ├── showcase/                       # Next.js 16 static export showcase (/, /components/, /tools/, /info/, /admin/)
 │   └── public/
 │       ├── effects-shelf/          # 7,357 live components, 40-effect Motion Encyclopedia, 204 palettes, 232 symbols
-│       ├── component-packs/        # 8 auto-discovered packs (pack.json, 184 modules)
+│       ├── component-packs/        # 20 auto-discovered packs (464 modules)
 │       ├── svg-studio/             # Shape Forge parametric SVG studio (tool.json, 32 engines)
-│       └── dev-tools/              # 6 auto-discovered tools (tool.json)
+│       └── dev-tools/              # 8 auto-discovered tools (tool.json)
 ├── deploy/                         # Isolated per-provider deploy targets
 │   ├── vercel/                     # Next.js ONLY (portfolio4builders.vercel.app/<cat>/<role>/<slug>/)
 │   ├── netlify/                    # Vue, Nuxt, Svelte & Vite SPAs (portfolio4builders.netlify.app)

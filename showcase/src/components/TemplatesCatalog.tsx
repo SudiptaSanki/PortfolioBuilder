@@ -1036,8 +1036,8 @@ export default function TemplatesCatalog() {
             </span>
           </div>
           <p className="mt-1.5 text-sm text-[#a1a1aa]">
-            Live previews across {catalogStats.industryCount} industries, scaled automatically for
-            your device.
+            Instant previews across {catalogStats.industryCount} industries. Click any card to
+            inspect live or toggle Live grid.
           </p>
         </div>
 
@@ -2083,14 +2083,26 @@ function CatalogTemplateCard({
 
         {/* Actions */}
         <div className="mt-5 flex gap-2">
-          <Link
-            href={`/labs/?mode=studio&import=${encodeURIComponent(template.id)}`}
-            title="Extract sections and customize visually in Studio"
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#2a2a35] bg-[#14141b] py-2 text-center text-xs font-medium text-[#e4e4e7] transition-colors hover:border-[#e7b86b]/60 hover:text-white"
-          >
-            <Hammer className="h-3.5 w-3.5 text-[#e7b86b]" />
-            <span>Edit in Studio</span>
-          </Link>
+          {(!template.framework || template.framework === 'html') ? (
+            <Link
+              href={`/labs/?mode=studio&import=${encodeURIComponent(template.id)}`}
+              title="Extract sections and customize visually in Studio"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#2a2a35] bg-[#14141b] py-2 text-center text-xs font-medium text-[#e4e4e7] transition-colors hover:border-[#e7b86b]/60 hover:text-white"
+            >
+              <Hammer className="h-3.5 w-3.5 text-[#e7b86b]" />
+              <span>Edit in Studio</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onPreview()}
+              title="Open preview modal"
+              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#2a2a35] bg-[#14141b] py-2 text-center text-xs font-medium text-[#e4e4e7] transition-colors hover:border-[#3f3f4a] hover:text-white"
+            >
+              <Eye className="h-3.5 w-3.5 text-[#a1a1aa]" />
+              <span>Preview</span>
+            </button>
+          )}
           <a
             href={githubUrl}
             target="_blank"

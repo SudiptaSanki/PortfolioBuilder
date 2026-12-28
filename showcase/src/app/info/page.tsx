@@ -18,6 +18,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   'cloudflare-pages': 'Cloudflare Pages',
   'cloudflare-workers': 'Cloudflare Workers',
   firebase: 'Firebase Hosting',
+  custom: 'External Sandbox',
 };
 
 const STACK_COLORS: Record<string, string> = {
@@ -25,6 +26,7 @@ const STACK_COLORS: Record<string, string> = {
   react: '#61dafb',
   vue: '#42b883',
   nextjs: '#f4f4f5',
+  svelte: '#ff3e00',
 };
 
 const STACK_LABELS: Record<string, string> = {
@@ -32,6 +34,7 @@ const STACK_LABELS: Record<string, string> = {
   react: 'React',
   vue: 'Vue',
   nextjs: 'Next.js',
+  svelte: 'Svelte',
 };
 
 export default function InfoPage() {
@@ -260,6 +263,12 @@ export default function InfoPage() {
                     Next.js{sortIndicator('nextjs')}
                   </th>
                   <th
+                    onClick={() => handleSort('svelte')}
+                    className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
+                  >
+                    Svelte{sortIndicator('svelte')}
+                  </th>
+                  <th
                     onClick={() => handleSort('total')}
                     className="cursor-pointer px-4 py-3 text-right font-medium hover:text-[#f4f4f5]"
                   >
@@ -277,6 +286,7 @@ export default function InfoPage() {
                     <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.react || '-'}</td>
                     <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.vue || '-'}</td>
                     <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.nextjs || '-'}</td>
+                    <td className="px-4 py-2.5 text-right text-[#d4d4d8]">{row.svelte || '-'}</td>
                     <td className="px-4 py-2.5 text-right font-semibold text-[#f4f4f5]">
                       {row.total}
                     </td>
@@ -295,6 +305,9 @@ export default function InfoPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     {analysis.genreRows.reduce((s, r) => s + r.nextjs, 0)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {analysis.genreRows.reduce((s, r) => s + (r.svelte || 0), 0)}
                   </td>
                   <td className="px-4 py-3 text-right">{analysis.total}</td>
                 </tr>

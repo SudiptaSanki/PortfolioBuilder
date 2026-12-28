@@ -7,7 +7,7 @@ It gives any MCP client nine tools: audit a page for AI design slop, run the
 10-point security and privacy audit, humanize UI copy, generate a measured
 60-30-10 palette, choose a non-split hero architecture, read the craft checklist,
 emit a headless browser verification config, recommend the curated non-slop
-stack for a brief, and list the two 1.3.0 runtime gates. Zero runtime dependencies, Node 18+, MIT.
+stack for a brief, and list the three 1.4.0 runtime gates. Zero runtime dependencies, Node 18+, MIT.
 
 ```
 npx -y @unslopme/mcp
@@ -60,7 +60,7 @@ claude mcp add unslopme -- npx -y @unslopme/mcp
 | `get_craft_checklist` | `area?` = `all\|2d\|3d\|audio\|motion\|verify`, `format?` | Items with what to check, how to verify, and the failure it prevents |
 | `generate_verify_config` | `url` or `dir`, `outDir?`, `ci?`, `viewports?`, `failOn?` | `verify.config.json`, a standalone Playwright runner, commands, optional CI workflow |
 | `recommend_stack` | `category?` = `motion\|ui\|fonts\|mockups\|visuals\|reference\|all`, `need?`, `framework?`, `limit?`, `format?` | Ranked picks per shelf with what each is for, the install command, URL, licence, caveat and why it was chosen |
-| `list_gates` | `id?` = `hover-delta\|zero-cls-streaming`, `format?` | The two runtime gates with their static rule ids, runtime check ids, thresholds, how each measures, and the fix |
+| `list_gates` | `id?` = `hover-delta\|zero-cls-streaming\|restraint-cssom`, `format?` | The three runtime gates with their static rule ids, runtime check ids, thresholds, how each measures, and the fix |
 
 ### `audit_unslop`
 
@@ -128,7 +128,7 @@ Every finding is `{ id, title, category, severity, count, why, fix, evidence[] }
 | `unslopme://rules/copy` | Copy humanizer rules |
 | `unslopme://rules/checklist` | The full craft checklist |
 | `unslopme://skills/stack` | The 65-entry non-slop stack with licences and practices |
-| `unslopme://rules/gates` | The two 1.3.0 gates with thresholds and check ids |
+| `unslopme://rules/gates` | The three 1.4.0 gates with thresholds and check ids |
 
 ## Prompts
 

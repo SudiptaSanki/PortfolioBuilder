@@ -77,7 +77,7 @@ function prepareEnv() {
 
 // ───────────────────────────────────────────── args
 function parseArgs(argv) {
-  const a = { url: null, out: null, name: null, maxHover: 20, maxScrollSteps: 5, skipMobile: false, fullMax: 5200, quiet: false };
+  const a = { url: null, out: null, name: null, maxHover: 20, maxScrollSteps: 5, skipMobile: false, fullMax: 5200, allowLocal: false, quiet: false };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
@@ -88,6 +88,7 @@ function parseArgs(argv) {
     else if (t === '--skip-mobile') a.skipMobile = true;
     else if (t === '--full-max') a.fullMax = Math.max(900, parseInt(argv[++i], 10) || 5200);
     else if (t === '--quiet') a.quiet = true;
+    else if (t === '--allow-local') a.allowLocal = true;
     else if (t === '--help' || t === '-h') a.help = true;
     else rest.push(t);
   }
@@ -254,6 +255,9 @@ async function main() {
   let url = args.url;
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
   const host = (() => { try { return new URL(url).hostname; } catch { return 'site'; } })();
+  if (!args.allowLocal && /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[?::1\]?$)/i.test(host)) {
+    throw new Error(`Refusing to scan private/loopback host "${host}". Pass --allow-local to override.`);
+  }
   const name = args.name || slugify(host);
   const outDir = path.resolve(args.out || path.join(process.cwd(), `clone-xray-${slugify(name === host ? host : name + '-' + host)}`));
   const shotsDir = path.join(outDir, 'shots');

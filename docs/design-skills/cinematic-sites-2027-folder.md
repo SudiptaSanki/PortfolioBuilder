@@ -1,6 +1,6 @@
 # 2027 Design Folder & 4-Step Cinematic Sites Pipeline
 
-Captured from Muse's references on 2026-12-24:
+Captured from our references on 2026-12-24:
 - X post: `https://x.com/lwssfxhj/status/2135463881267110356` (*"The only design folder you need in 2027"*)
 - YouTube tutorial: `https://youtu.be/bUt1WpDlI6E` (*"This AI Agent Builds $15K Cinematic Websites on Autopilot"*, Jay E | RoboNuggets, Apr 2026)
 

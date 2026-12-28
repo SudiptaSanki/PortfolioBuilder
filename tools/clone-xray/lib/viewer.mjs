@@ -6,6 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escCss = (s) => {
+  const raw = String(s == null ? '' : s).replace(/[;{}\\<>]/g, '').trim();
+  if (/url\s*\(|expression\s*\(|javascript:/i.test(raw)) return '';
+  return esc(raw);
+};
+const safeHttpUrl = (u) => {
+  const raw = String(u == null ? '' : u).trim();
+  return /^https?:\/\//i.test(raw) ? raw : '#';
+};
 const trunc = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const pct = (v) => Math.round(v * 1000) / 10;
 
@@ -330,7 +339,7 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
   <p class="kicker">Extraction report · ${esc(dateStr)} · desktop ${meta.viewport.width}×${meta.viewport.height}${meta.mobile && meta.mobile.captured ? ' · mobile 390×844 · landscape 844×390' : ''} · offline single-file viewer</p>
   <h1>${esc(meta.title || meta.name)}</h1>
   <p class="lede">${esc(meta.description || `A UI, hover and motion X-ray of ${meta.url}. Every token, recipe and flag below was pulled from the live computed styles, CSSOM and real mouse-hover snapshots.`)}</p>
-  <p class="url"><a href="${esc(meta.url)}" target="_blank" rel="noopener noreferrer">${esc(meta.url)}</a></p>
+  <p class="url"><a href="${esc(safeHttpUrl(meta.url))}" target="_blank" rel="noopener noreferrer">${esc(meta.url)}</a></p>
   <div class="stats">
     <div class="stat"><div class="v">${tokens.uniqueColors}</div><div class="k">unique colours</div></div>
     <div class="stat"><div class="v">${hoverEffects.meta.changed}<small> / ${hoverEffects.meta.tested} tested</small></div><div class="k">hover &amp; focus effects captured</div></div>
@@ -394,7 +403,7 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
   const roleEntries = tokens.palette.filter((c) => c.token);
   for (const c of roleEntries) {
     P(`    <div class="swatch">
-      <div class="chipc" style="background-color:${esc(c.css || c.hex)}"><span class="role">${esc(c.role)}</span></div>
+      <div class="chipc" style="background-color:${escCss(c.css || c.hex)}"><span class="role">${esc(c.role)}</span></div>
       <div class="sb">
         <span class="tok">${esc(c.token)}</span>
         <span class="hex">${esc(c.hex)}</span>
@@ -409,12 +418,12 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
   const nonRole = tokens.palette.filter((c) => !c.token).slice(0, 18);
   if (nonRole.length) {
     P(`  <div class="subhead">Other observed colours</div><div class="neutrals">`);
-    for (const c of nonRole) P(`    <button type="button" class="nsw" data-copy="${esc(c.css || c.hex)}" title="${esc(c.oklch)} · ${c.count} uses"><i style="background:${esc(c.css || c.hex)}"></i>${esc(c.hex)} · ${c.count}×</button>`);
+    for (const c of nonRole) P(`    <button type="button" class="nsw" data-copy="${esc(c.css || c.hex)}" title="${esc(c.oklch)} · ${c.count} uses"><i style="background:${escCss(c.css || c.hex)}"></i>${esc(c.hex)} · ${c.count}×</button>`);
     P(`  </div>`);
   }
   if (tokens.contrast.length) {
     P(`  <div class="subhead">Contrast vs ${esc(tokens.roles.bg ? tokens.roles.bg.token : 'background')} (WCAG)</div><div class="contrast">`);
-    for (const c of tokens.contrast) P(`    <div class="crow"><i style="background:${esc(c.hex)}"></i>${esc(c.token)} <b>${c.ratio}:1</b><span class="${c.passAA ? 'aa' : (c.passAAAlarge ? '' : 'no')}">${c.passAA ? 'AA ✓' : (c.passAAAlarge ? 'AA-large' : 'fail')}</span></div>`);
+    for (const c of tokens.contrast) P(`    <div class="crow"><i style="background:${escCss(c.hex)}"></i>${esc(c.token)} <b>${c.ratio}:1</b><span class="${c.passAA ? 'aa' : (c.passAAAlarge ? '' : 'no')}">${c.passAA ? 'AA ✓' : (c.passAAAlarge ? 'AA-large' : 'fail')}</span></div>`);
     P(`  </div>`);
   }
   P(`</section>`);
@@ -429,7 +438,7 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
     <tbody>`);
   for (const [k, r] of Object.entries(tokens.typography.roles)) {
     const fs = Math.min(parseFloat(r.size) || 16, 30);
-    P(`      <tr><td class="mono">${esc(k)}</td><td><span class="specimen" style="font-family:${esc(r.family)};font-size:${fs}px;font-weight:${esc(r.weight)};letter-spacing:${esc(r.letterSpacing)};color:${esc(r.colorHex)}">${esc(trunc(r.sample || 'Aa Bb Cc', 38))}</span></td><td class="mono">${esc(r.primaryFamily)}</td><td class="mono">${esc(r.size)} / ${esc(r.weight)}</td><td class="mono">${esc(r.lineHeight)} · ${esc(r.letterSpacing)}${r.textTransform && r.textTransform !== 'none' ? ' · ' + esc(r.textTransform) : ''}</td><td class="mono"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(r.colorHex)};margin-right:6px;vertical-align:-1px"></span>${esc(r.colorHex)}</td></tr>`);
+    P(`      <tr><td class="mono">${esc(k)}</td><td><span class="specimen" style="font-family:${escCss(r.family)};font-size:${fs}px;font-weight:${escCss(r.weight)};letter-spacing:${escCss(r.letterSpacing)};color:${escCss(r.colorHex)}">${esc(trunc(r.sample || 'Aa Bb Cc', 38))}</span></td><td class="mono">${esc(r.primaryFamily)}</td><td class="mono">${esc(r.size)} / ${esc(r.weight)}</td><td class="mono">${esc(r.lineHeight)} · ${esc(r.letterSpacing)}${r.textTransform && r.textTransform !== 'none' ? ' · ' + esc(r.textTransform) : ''}</td><td class="mono"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${escCss(r.colorHex)};margin-right:6px;vertical-align:-1px"></span>${esc(r.colorHex)}</td></tr>`);
   }
   P(`    </tbody>
   </table></div>`);
@@ -522,7 +531,7 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
       <div class="fx-tags">${e.effectTypes.map((t) => `<span class="tag pink">${esc(t)}</span>`).join('')}<span class="chip">Δ ${e.diffPct}% pixels</span><span class="chip">${e.transitions.length ? e.transitions.map((t) => esc(t.durationMs + 'ms ' + t.easing)).join(' · ') : 'no transition declared'}</span><span class="chip">${esc(trunc(e.section || '', 34))}</span></div>
       ${e.aside ? `<p class="fx-note">${esc(e.aside)}</p>` : ''}
       <div class="fx-body">
-        <button type="button" class="compare" aria-pressed="false" aria-label="Preview ${e.state === 'focus-visible' ? 'focus' : 'hover'} state for ${esc(trunc(e.text || e.selector, 30))}" style="aspect-ratio:${aspect};--dur:${maxDur}ms;--ease:${esc(ease)}">
+        <button type="button" class="compare" aria-pressed="false" aria-label="Preview ${e.state === 'focus-visible' ? 'focus' : 'hover'} state for ${esc(trunc(e.text || e.selector, 30))}" style="aspect-ratio:${escCss(aspect)};--dur:${maxDur}ms;--ease:${escCss(ease)}">
           ${restIm ? `<img class="a" src="${restIm.src}" alt="Rest state of ${esc(trunc(e.text || e.selector, 30))}" width="${restIm.w}" height="${restIm.h}">` : ''}
           ${hovIm ? `<img class="b" src="${hovIm.src}" alt="${e.state === 'focus-visible' ? 'Focus' : 'Hover'} state of ${esc(trunc(e.text || e.selector, 30))}" width="${hovIm.w}" height="${hovIm.h}">` : ''}
           <span class="hint">${e.state === 'focus-visible' ? 'Hover / tap to preview focus state' : 'Hover / tap to preview hover state'}</span>
@@ -586,6 +595,10 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
   </div>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog id="zoom-dialog" style="max-width:94vw;max-height:94vh;padding:12px;border:1px solid #2b2b34;border-radius:12px;background:#0b0b0e;color:#f4f4f5">
+  <form method="dialog" style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="submit" class="copy">Close</button></form>
+  <img id="zoom-img" alt="Zoomed screenshot" style="max-width:90vw;max-height:84vh;display:block;border-radius:6px">
+</dialog>
 <script>
 (function(){
   var toast = document.getElementById('toast'); var timer;
@@ -612,7 +625,7 @@ footer .in{max-width:1200px;margin:0 auto;display:flex;gap:14px;flex-wrap:wrap;j
     var cmp = t.closest('.compare');
     if (cmp) { var on = cmp.classList.toggle('is-on'); cmp.setAttribute('aria-pressed', on ? 'true' : 'false'); return; }
     var zoom = t.closest('[data-full]');
-    if (zoom) { ev.preventDefault(); var key = zoom.getAttribute('data-full'); var el = zoom.querySelector('img'); if (el) window.open(el.src, '_blank', 'noopener'); void key; return; }
+    if (zoom) { ev.preventDefault(); var el = zoom.querySelector('img'); var dlg = document.getElementById('zoom-dialog'); var zi = document.getElementById('zoom-img'); if (el && dlg && zi) { zi.src = el.src; zi.alt = el.alt || 'Zoomed screenshot'; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open',''); } return; }
   });
 })();
 </script>

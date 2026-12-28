@@ -84,9 +84,10 @@ function buildAiDiscovery() {
     .join('\n');
 
   // 1. Concise /llms.txt (llmstxt.org specification)
+  const toolNamesList = (toolsReg.tools || []).map((t) => t.name).join(', ');
   const llmsTxt = `# Portfolio Builder
 
-> Free, MIT-licensed open-source directory of ${tplCount} live deployed portfolio websites across ${indCount} industries (HTML/CSS/JS, React, Next.js, Vue, 3D WebGL/Three.js), paired with ${compCount.toLocaleString('en-US')} copyable interactive UI components across ${catCount} categories and ${packCount} multi-stack packs, a no-code drag-and-drop Visual Page Studio with standalone \`blob:\` live tab preview and 7-format code export, ${toolCount} browser frontend generators, and a zero-dependency stdio MCP server.
+> Free, MIT-licensed open-source directory of ${tplCount} live deployed portfolio websites across ${indCount} industries (HTML/CSS/JS, React, Next.js, Vue, Svelte, 3D WebGL/Three.js), paired with ${compCount.toLocaleString('en-US')} copyable interactive UI components across ${catCount} categories and ${packCount} multi-stack packs, a no-code drag-and-drop Visual Page Studio with standalone \`blob:\` live tab preview and 7-format code export, ${toolCount} browser frontend generators, and a zero-dependency stdio MCP server.
 
 - Canonical website: ${SITE_ORIGIN}/
 - Full AI & AEO reference manual: ${SITE_ORIGIN}/llms-full.txt
@@ -102,7 +103,7 @@ function buildAiDiscovery() {
 - [Templates Directory](${SITE_ORIGIN}/templates/): Search, filter, and live-preview all ${tplCount} deployed portfolio templates by industry, visual style (3D WebGL, cyberpunk, fantasy, AI bento, minimal, brutalist, editorial, Y2K), color palette, role, and stack, or send any template straight into Visual Page Studio.
 - [Component Labs & Visual Page Studio](${SITE_ORIGIN}/labs/): Two workspaces: (1) Browse ${compCount.toLocaleString('en-US')} live CSS/JS components across ${catCount} categories and ${packCount} packs and (2) Visual Page Studio (import sections from any of the ${tplCount} templates, drag-and-drop reorder, edit text/colors/spacing without coding, preview in a synced standalone \`blob:\` browser tab, and export in HTML, Split HTML/CSS/JS, Tailwind, React TSX/JSX, Next.js, Vue 3, and Svelte).
 - [UI Components Catalog](${SITE_ORIGIN}/components/): Explore all ${compCount.toLocaleString('en-US')} interactive Effects Shelf components and ${packCount} standalone packs (${packModCount} modules).
-- [Browser Studio Tools](${SITE_ORIGIN}/tools/): ${toolCount} self-contained browser generators (Shape Forge SVG, Refract GLSL Shaders, Fluid Type Lab, Spring & Easing Editor, Bento Blueprint, Foley WebAudio Kit, Tabstop ARIA Kit).
+- [Browser Studio Tools](${SITE_ORIGIN}/tools/): ${toolCount} self-contained browser generators (${toolNamesList}).
 - [Platform & Component Guide](${SITE_ORIGIN}/guide/): Plain-language step-by-step instructions for non-coders, frontend developers, and AI coding assistants.
 - [Agent Kit & MCP Server](${SITE_ORIGIN}/agent-kit/): Connect Claude Code, Gemini CLI, ChatGPT/Codex, Cursor, or Antigravity via \`mcp/server.js\` (6 MCP tools, 8 design skills, 6 prompts, and 4 recipes).
 - [Sponsors](${SITE_ORIGIN}/sponsors/): Transparent open sponsorship tiers supporting free multi-shard template hosting.
@@ -246,7 +247,7 @@ ${packsLine}
       name: p.name,
       moduleCount: p.moduleCount,
       stacks: p.stacks || [],
-      description: p.description || '',
+      description: p.description || p.detail || '',
       url: `${SITE_ORIGIN}${p.href}`,
     })),
     studioTools: (toolsReg.tools || []).map((t) => ({

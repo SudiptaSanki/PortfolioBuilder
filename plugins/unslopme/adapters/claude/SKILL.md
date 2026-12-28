@@ -3,7 +3,7 @@ name: unslopme
 description: Review and build interfaces that do not read as AI-generated. Use when generating or reviewing any HTML, CSS, JSX/TSX, Vue, Svelte or Astro markup, a hero section, a colour system, typography, marketing copy, a 3D scene or an audio bed — and whenever a page must pass a "does this look generated?" review.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.4.0"
   homepage: https://github.com/unslopme/unslopme
 ---
 
@@ -116,3 +116,10 @@ Three facts decide what may ship:
 UnslopMe is a craft pass, not a rewrite. Keep every fact, name, number and claim.
 If a rule conflicts with the brand's own established system, the brand wins —
 record why in the review.
+## v1.4.0 Restraint & Runtime Gates
+
+Run `list_gates` before shipping to verify all three runtime gates:
+
+- **`hover-delta`**: interactive controls must show visible hover or focus-visible delta.
+- **`zero-cls-streaming`**: keep load CLS under 0.1 with reserved container space.
+- **`restraint-cssom`**: enforce 44px minimum touch targets, guard hover styles behind `@media (hover: hover)`, avoid `ease-in` on UI transitions, and set `overscroll-behavior: contain` on scrollable overlays and drawers.

@@ -1,6 +1,6 @@
 # Installed Frontend, 3D & Motion Design Skills
 
-## Core Design & Motion Pack (`tools/design-skills/`)
+## Core Design & Motion Pack (`docs/design-skills/`)
 1. `elayadesign-ai-design-skills/` — `landing-page-design` & `design-to-motion` (`elayadesign/ai-design-skills`)
 2. `anthropics-skills/` — `frontend-design` (`anthropics/skills`)
 3. `ui-ux-pro-max/` — `ui-ux-pro-max` (`nextlevelbuilder/ui-ux-pro-max-skill`)

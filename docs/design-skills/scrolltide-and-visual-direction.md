@@ -1,6 +1,6 @@
 # Visual Direction, CTA Gallery & Scrolltide Catalog (8 Resources)
 
-Captured from Muse on 2026-12-24 — active reference & concept bank for upcoming original builds (never copy names/text/code blindly; recreate concepts cleanly with our own GLSL/CSS/React/Vue/Svelte).
+Captured from Studio on 2026-12-24 — active reference & concept bank for upcoming original builds (never copy names/text/code blindly; recreate concepts cleanly with our own GLSL/CSS/React/Vue/Svelte).
 
 ---
 

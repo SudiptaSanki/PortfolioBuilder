@@ -190,11 +190,12 @@ function discoverComponentPacks(timestampCache, gitDates, todayIso) {
     const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
     const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
 
-    const name =
+    const rawName =
       packJson?.name ||
       indexJson?.title ||
       indexJson?.name ||
       (titleMatch ? decodeHtmlEntities(titleMatch[1]).split(/\s[-–|]\s/)[0].trim() : slug);
+    const name = String(rawName).replace(/\s*—\s*/g, ' - ').trim();
 
     const stacks =
       packJson?.stacks ||
@@ -494,7 +495,9 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
             ? 'React'
             : data.framework === 'vue'
               ? 'Vue'
-              : data.framework || 'HTML/CSS/JS';
+              : data.framework === 'svelte'
+                ? 'Svelte'
+                : data.framework || 'HTML/CSS/JS';
 
     const tsKey = `tpl:${data.id}`;
     const gitLookupPath = isManifestOnly ? relPath : `${relPath}/template.json`;
@@ -689,6 +692,7 @@ function buildRegistry({ checkOnly = false, quiet = false } = {}) {
     react: stacks.react || 0,
     vue: stacks.vue || 0,
     nextjs: stacks.nextjs || 0,
+    svelte: stacks.svelte || 0,
     total: Object.values(stacks).reduce((a, b) => a + b, 0),
   }));
 

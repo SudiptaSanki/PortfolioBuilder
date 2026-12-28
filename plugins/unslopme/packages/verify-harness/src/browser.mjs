@@ -329,10 +329,6 @@ class PlaywrightAdapter {
     await this.page.hover(selector, { timeout: 5000 });
   }
 
-  async hoverSelector(selector) {
-    await this.page.hover(selector, { timeout: 5000 });
-  }
-
   async clickAt(x, y) {
     await this.page.mouse.move(x, y);
     await this.page.mouse.click(x, y);

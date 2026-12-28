@@ -388,7 +388,7 @@ export default function ComponentsPage() {
         </div>
       </section>
 
-      {/* Standalone Component Packs (8 packs / 184 modules) & Tools Bridge */}
+      {/* Standalone Component Packs & Tools Bridge */}
       <section className="mx-auto max-w-[1400px] px-5 pt-6 pb-8 sm:px-6">
         <div className="flex flex-col justify-between gap-4 border-b border-[#1f1f24] pb-5 sm:flex-row sm:items-end">
           <div>

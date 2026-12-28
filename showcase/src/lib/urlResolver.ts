@@ -126,8 +126,16 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
       baseUrl = baseUrl || 'https://sudiptasanki.github.io/PortfolioBuilder';
       previewUrl = `${baseUrl}/${relPath}/index.html`;
       provider = 'github-pages';
-    } else if (cleanPath.includes('/static/react/') || cleanPath.includes('/static/vue/')) {
-      const marker = cleanPath.includes('/static/react/') ? '/static/react/' : '/static/vue/';
+    } else if (
+      cleanPath.includes('/static/react/') ||
+      cleanPath.includes('/static/vue/') ||
+      cleanPath.includes('/static/svelte/')
+    ) {
+      const marker = cleanPath.includes('/static/react/')
+        ? '/static/react/'
+        : cleanPath.includes('/static/vue/')
+          ? '/static/vue/'
+          : '/static/svelte/';
       const rawRelPath = cleanPath.split(marker)[1];
       // Reconcile Netlify react-neon hosted path (technology/ vs repo technical/)
       const relPath = rawRelPath.replace(/^technical\/frontend-developer\/react-neon$/, 'technology/frontend-developer/react-neon');

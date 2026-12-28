@@ -1158,8 +1158,21 @@ function normalizeQueryToTokens(rawQuery: string, index?: SearchIndex): string[]
   const multiChar = allClean.filter((t) => t.length >= 2);
   const rawTokens = multiChar.length > 0 ? multiChar : allClean;
 
-  const substantive = rawTokens.filter((t) => !isFillerOrTypoFiller(t, index));
-  const baseTokens = substantive.length > 0 ? substantive : rawTokens;
+  // Split hyphenated slug queries (e.g. "maru-press-velocity-svelte") unless the whole token is known
+  const deHyphenated: string[] = [];
+  for (const tok of rawTokens) {
+    if (tok.includes('-') && !(index && index.vocab.has(tok)) && !SEMANTIC_EXPANSIONS[tok]) {
+      const parts = tok.split('-').filter((p) => p.length >= 2);
+      if (parts.length >= 2) {
+        deHyphenated.push(...parts);
+        continue;
+      }
+    }
+    deHyphenated.push(tok);
+  }
+
+  const substantive = deHyphenated.filter((t) => !isFillerOrTypoFiller(t, index));
+  const baseTokens = substantive.length > 0 ? substantive : deHyphenated;
 
   // Split mashed compound words like "darkgold" -> ["dark", "gold"] or "y2kgaming" -> ["y2k", "gaming"]
   const expanded: string[] = [];
@@ -1477,6 +1490,17 @@ export function runSmartSearch<T extends SearchableTemplate>(
   const lowerPhrase = trimmed.toLowerCase();
 
   for (const doc of index.docs) {
+    if (doc.item.id && doc.item.id.toLowerCase() === lowerPhrase) {
+      strictPool.push({
+        item: doc.item,
+        score: 1000,
+        exactAll: true,
+        matchedConcepts: concepts.map((c) => c.canonical),
+        missingConcepts: [],
+        reasons: ['exact id'],
+      });
+      continue;
+    }
     const matchedConcepts: string[] = [];
     const missingConcepts: string[] = [];
     const reasons: string[] = [];

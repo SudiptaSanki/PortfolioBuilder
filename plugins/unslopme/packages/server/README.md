@@ -3,11 +3,11 @@
 Zero-dependency HTTP and webhook API for **UnslopMe**. Same engine as the MCP
 server, shaped for Discord, Slack and Telegram bots, browser apps, and CI jobs,
 including the 10-point security and privacy audit, the curated non-slop stack and
-the two 1.3.0 runtime gates. Node 18+, MIT.
+the three 1.4.0 runtime gates. Node 18+, MIT.
 
 ```bash
 npx -y @unslopme/server --port 8787
-# unslopme-server 1.3.0 listening on http://127.0.0.1:8787
+# unslopme-server 1.4.0 listening on http://127.0.0.1:8787
 ```
 
 CORS is open by default so a web app or a bot platform can call it directly. Every

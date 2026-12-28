@@ -15,7 +15,7 @@ material. UnslopMe audits the original rebuild, not the source site.
 
 ```bash
 # 1 — Extract the reference (blueprints, tokens, motion, audit flags)
-export PATH=/workspace/tools/node-v20.18.1-linux-x64/bin:$PATH
+export PATH=$PATH
 node tools/clone-xray/extract.mjs https://example.csb.app/ \
   --out tools/clone-xray/demo-example --name example
 

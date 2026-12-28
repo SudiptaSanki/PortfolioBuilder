@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Code2, Hammer, Monitor, Smartphone, Tablet, X } from 'lucide-react';
-import { resolveTemplateUrl } from '@/lib/urlResolver';
+import { resolvePreviewThumbUrl, resolveTemplateUrl } from '@/lib/urlResolver';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
 
@@ -49,6 +49,7 @@ function TemplatePreviewModalBody({
   const [isLoaded, setIsLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [useFallbackThumb, setUseFallbackThumb] = useState(false);
 
   const resolved = resolveTemplateUrl(template);
   const targetLink = resolved.isAvailable ? resolved.previewUrl : resolved.githubUrl;
@@ -56,11 +57,20 @@ function TemplatePreviewModalBody({
   const sandboxAttr = resolved.isSameOriginFallback
     ? 'allow-scripts'
     : 'allow-scripts allow-same-origin';
-  const showScreenshotFallback =
-    !imgFailed &&
-    template.previewKind === 'screenshot' &&
-    typeof template.preview === 'string' &&
-    template.preview.startsWith('https://');
+  const resolvedThumb = resolvePreviewThumbUrl(template);
+  const previewThumbUrl = resolvedThumb
+    ? useFallbackThumb && resolvedThumb.fallbackSrc
+      ? resolvedThumb.fallbackSrc
+      : resolvedThumb.src
+    : null;
+  const showScreenshotFallback = !imgFailed && Boolean(previewThumbUrl);
+  const handleThumbError = () => {
+    if (!useFallbackThumb && resolvedThumb?.fallbackSrc) {
+      setUseFallbackThumb(true);
+    } else {
+      setImgFailed(true);
+    }
+  };
 
   useEffect(() => {
     if (!canEmbed || isLoaded) return;
@@ -196,12 +206,12 @@ function TemplatePreviewModalBody({
                     timedOut ? '' : 'pb-shimmer'
                   }`}
                 >
-                  {showScreenshotFallback && (
+                  {showScreenshotFallback && previewThumbUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={template.preview}
+                      src={previewThumbUrl}
                       alt=""
-                      onError={() => setImgFailed(true)}
+                      onError={handleThumbError}
                       className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-25"
                     />
                   )}
@@ -241,15 +251,26 @@ function TemplatePreviewModalBody({
               />
             </div>
           ) : (
-            <div className="flex max-w-md flex-col items-center justify-center text-center">
+            <div className="flex w-full max-w-3xl flex-col items-center justify-center px-4 text-center">
+              {showScreenshotFallback && previewThumbUrl && (
+                <div className="mb-5 w-full overflow-hidden rounded-xl border border-[#24242c] bg-[#111114] shadow-2xl">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewThumbUrl}
+                    alt={`Preview of ${template.name}`}
+                    onError={handleThumbError}
+                    className="aspect-[16/10] w-full object-cover object-top"
+                  />
+                </div>
+              )}
               <p className="text-base font-semibold text-[#f4f4f5]">
-                {resolved.isAvailable ? 'External site opens in a new tab' : 'Source code preview'}
+                {resolved.isAvailable ? 'Opens live in a new tab' : 'Source code preview'}
               </p>
-              <p className="mt-2 text-sm text-[#a1a1aa]">
+              <p className="mt-1.5 max-w-md text-sm text-[#a1a1aa]">
                 {resolved.statusMessage ||
-                  'This template uses external hosting headers that restrict inline framing.'}
+                  'This external host prevents inline preview framing. Open the live site directly or browse the source code.'}
               </p>
-              <div className="mt-5 flex items-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <a
                   href={targetLink}
                   target="_blank"
@@ -259,6 +280,16 @@ function TemplatePreviewModalBody({
                   <span>{resolved.isAvailable ? 'Open live site' : 'Open source'}</span>
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
+                {resolved.isAvailable && (
+                  <a
+                    href={resolved.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2c2c35] bg-[#141418] px-4 py-2 text-sm font-medium text-[#e4e4e7] hover:border-[#3f3f4a] hover:text-white"
+                  >
+                    <span>View source</span>
+                  </a>
+                )}
               </div>
             </div>
           )}

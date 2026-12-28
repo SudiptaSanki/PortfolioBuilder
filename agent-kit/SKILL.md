@@ -1,6 +1,6 @@
 ---
 name: portfolio-builder
-description: Build and customize production portfolio sites, components, and multi-shard deployments using Portfolio Builder's 917 verified templates, 7,357 UI components, design skills, and MCP server.
+description: Build and customize production portfolio sites, components, and multi-shard deployments using Portfolio Builder's 1,050 verified templates, 7,357 UI components, 20 packs, design skills, and MCP server.
 ---
 
 # Portfolio Builder Agent Skill
@@ -24,9 +24,9 @@ Use this skill whenever an AI coding agent builds a portfolio website, scaffolds
 
 | Tool | Purpose |
 | --- | --- |
-| `search_templates` | Typo-tolerant semantic search across 917 templates by keyword, category, stack, tone, color, or style. |
+| `search_templates` | Typo-tolerant semantic search across 1,050 templates by keyword, category, stack, tone, color, or style. |
 | `get_template_code` | Read `template.json` and source files (`index.html`, CSS, JS) safely from a matching template ID or path. |
-| `list_component_taxonomy` | List the 6 top-level groups, 26 Effects Shelf categories (7,357 pieces), 8 multi-stack packs, motion demos, symbols, and palettes. |
+| `list_component_taxonomy` | List the 6 top-level groups, 26 Effects Shelf categories (7,357 pieces), 20 multi-stack packs, motion demos, symbols, and palettes. |
 | `search_components` | Search component categories, sample modules, and standalone packs by keyword or type (`css`/`js`). |
 | `recommend_portfolio_stack` | Map a short project brief to top matching templates, recommended component categories, a Design Skill, and a Recipe. |
 | `get_agent_kit_item` | Retrieve any Design Skill, Prompt blueprint, or Assembly Recipe markdown file from `agent-kit/`. |

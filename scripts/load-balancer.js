@@ -293,12 +293,24 @@ function writeSnapshot(shardsDoc, policy, templates) {
       };
     });
 
+  const registeredIds = new Set(shards.filter((s) => s.id !== 'contributor-external').map((s) => s.id));
+  let unassignedExternalCount = 0;
+  let unassignedExternalBytes = 0;
+  for (const [sid, u] of currentUsage.entries()) {
+    if (!registeredIds.has(sid)) {
+      unassignedExternalCount += u.templates;
+      unassignedExternalBytes += u.bytes;
+    }
+  }
+
   const payload = {
     generatedAt: new Date().toISOString(),
     totalTemplates: templates.length,
     totalTemplatesMB: Number(
       (templates.reduce((sum, t) => sum + t.stats.bytes, 0) / (1024 * 1024)).toFixed(2)
     ),
+    unassignedExternalCount,
+    unassignedExternalMB: Number((unassignedExternalBytes / (1024 * 1024)).toFixed(2)),
     components: {
       host: policy.componentsPolicy?.currentHost || 'cloudflare-showcase',
       path: policy.componentsPolicy?.currentPath || 'showcase/public/effects-shelf',

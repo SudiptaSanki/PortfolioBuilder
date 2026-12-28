@@ -115,7 +115,7 @@ With MCP configured: `audit_unslop`, `audit_security`, `check_copy_humanizer`,
   with a Commons Clause (inside products yes, resale no). Volt UI's README says
   MIT but ships no LICENSE file. Fontshare is free for commercial use but
   closed-source families may not be redistributed inside a template.
-- Before shipping, run the two gates: `list_gates` describes them, and
+- Before shipping, run the three gates: `list_gates` describes them, and
   `npx unslopme-verify --dir dist` measures the hover-delta and zero-CLS
   streaming checks in headless Chromium.
 
