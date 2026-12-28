@@ -28,8 +28,8 @@ const HERO_WITH_EMPTY_SLOT = `<html><body><section class="hero">
 describe('static UI: the rules are part of the craft pass', () => {
   it('adds four rules with unique ids to the craft set', () => {
     assert.equal(STATIC_UI_RULES.length, 4);
-    assert.equal(CRAFT_RULES.length, 12);
-    assert.equal(new Set(craftRuleIds()).size, 12);
+    assert.equal(CRAFT_RULES.length, 20);
+    assert.equal(new Set(craftRuleIds()).size, 20);
     for (const id of staticUiRuleIds()) assert.ok(craftRuleIds().includes(id), `${id} is not in the craft set`);
   });
 

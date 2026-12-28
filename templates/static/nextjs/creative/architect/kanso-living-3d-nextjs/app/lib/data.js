@@ -1,0 +1,341 @@
+/* Kanso Living — Architectural Residences & Spatial Studio
+   Single source of truth for the material library, residence index, method and metrics. */
+
+export const BRAND = {
+  name: 'Kanso Living',
+  monogram: 'KANSO°',
+  line: 'Architectural Residences & Spatial Studio',
+  coords: '35.6762° N / 139.6503° E',
+  address: '2-14-6 Komaba, Meguro-ku, Tokyo 153-0041',
+  phone: '+81 3 6455 0162',
+  email: 'studio@kansoliving.jp',
+  hours: 'Tue – Sat, 09:00 – 18:00 JST',
+  founded: '2014',
+};
+
+export const NAV_LINKS = [
+  { index: '01', label: 'Pavilion', sub: 'Live sun-path study', href: '#pavilion' },
+  { index: '02', label: 'Materials', sub: 'Charred cedar · travertine · brass', href: '#materials' },
+  { index: '03', label: 'Residences', sub: 'Six current works', href: '#residences' },
+  { index: '04', label: 'Method', sub: 'Process & sustainability', href: '#method' },
+  { index: '05', label: 'Private viewing', sub: 'Request an appointment', action: 'inquiry' },
+];
+
+export const MATERIALS = [
+  {
+    id: 'cedar',
+    code: 'M-01',
+    name: 'Charred Cedar',
+    jp: '焼杉',
+    tone: 'Warm-black umber',
+    hex: '#6b4a35',
+    line: 'Sugi cedar, thermally charred in three brushed passes. The grain reads like topography and needs no chemical preservative.',
+    specs: [
+      ['Origin', 'Kiso Valley, Nagano — managed forest'],
+      ['Finish', 'Yakisugi · 3-pass hand brush, oil-free'],
+      ['Density', '0.41 g/cm³'],
+      ['Fire rating', 'Class A after burn (quasi-non-combustible)'],
+      ['Weathering', '40–60 yr exterior life; silver-grey patina'],
+      ['Maintenance', 'Re-oil every 7 years'],
+      ['Carbon', '−0.62 kg CO₂e stored per kg dry timber'],
+      ['Applications', 'Cladding · columns · soffit · screens'],
+    ],
+  },
+  {
+    id: 'travertine',
+    code: 'M-02',
+    name: 'Honed Travertine',
+    jp: 'トラバーチン',
+    tone: 'Limestone · unfilled pore',
+    hex: '#b9a78f',
+    line: 'Quarried in Tivoli and honed to a satin face with its pores left open, so light catches the strata instead of reflecting off it.',
+    specs: [
+      ['Origin', 'Tivoli, Lazio — Classico quarry'],
+      ['Finish', 'Honed satin · unfilled pores'],
+      ['Density', '2.45 g/cm³'],
+      ['Compressive', '78 MPa · Mohs 3.5 – 4'],
+      ['Fire rating', 'Class A1 non-combustible'],
+      ['Weathering', 'Sealed, <0.2% water absorption'],
+      ['Maintenance', 'Re-seal every 5 years'],
+      ['Applications', 'Plinth · hearth · pool coping · floors'],
+    ],
+  },
+  {
+    id: 'brass',
+    code: 'M-03',
+    name: 'Brushed Brass',
+    jp: '真鍮',
+    tone: 'Living bronze patina',
+    hex: '#d9a24a',
+    line: 'Hand-brushed, unlaquered brass cast in Takaoka. It is left to age on purpose — the only finish in the library that changes with you.',
+    specs: [
+      ['Origin', 'Takaoka, Toyama — sand-cast foundry'],
+      ['Finish', 'Hand-brushed · unlacquered living finish'],
+      ['Density', '8.5 g/cm³'],
+      ['Hardness', 'HV 120 · tensile 340 MPa'],
+      ['Fire rating', 'Non-combustible'],
+      ['Weathering', 'Warm bronze patina in ~18 months'],
+      ['Maintenance', 'Dry cloth · wax yearly (optional)'],
+      ['Applications', 'Fascia · pulls · nosing · lanterns'],
+    ],
+  },
+];
+
+export const RESIDENCES = [
+  {
+    code: 'K-01',
+    name: 'Komaba Court',
+    place: 'Komaba, Meguro-ku, Tokyo',
+    year: '2025',
+    status: 'One remaining',
+    viz: 'court',
+    brief: 'A single-storey glass-and-timber pavilion folded around a gravel court. Deep eaves shade the engawa through summer; winter noon reaches six metres inside.',
+    area: 214,
+    site: 386,
+    beds: '4 LDK + engawa',
+    structure: 'CLT frame · charred cedar rain screen',
+    orientation: 'South-east garden frontage',
+    energy: 'ZEB Ready · 74% site energy',
+    price: 268000000,
+    tenure: 'Freehold land · shinchiku',
+    delivery: 'Immediate — furniture-ready',
+    rooms: [
+      { name: 'Engawa', x: 1, y: 6.1, w: 10, h: 1.5, m2: 24 },
+      { name: 'Living', x: 1, y: 2.5, w: 5, h: 3.6, m2: 52 },
+      { name: 'Tatami', x: 6, y: 2.5, w: 3, h: 3.6, m2: 27 },
+      { name: 'Kitchen / Dining', x: 1, y: 0.7, w: 4.2, h: 1.8, m2: 34 },
+      { name: 'Sleeping suite', x: 9, y: 2.5, w: 2, h: 3.6, m2: 38 },
+      { name: 'Bath / Service', x: 5.2, y: 0.7, w: 2.4, h: 1.8, m2: 17 },
+      { name: 'Entry court', x: 7.6, y: 0.7, w: 3.4, h: 1.8, m2: 22 },
+    ],
+    features: [
+      '7.4 m reflecting pool with honed travertine coping',
+      'Charred cedar soffit — 44 slats over the engawa',
+      'Hearth monolith in travertine with cast brass fire lip',
+    ],
+    extras: [
+      ['Interior finish package', 18400000],
+      ['Landscape & reflecting pool', 9800000],
+      ['Smart climate & lighting', 4200000],
+    ],
+  },
+  {
+    code: 'K-02',
+    name: 'Karuizawa Pinewood',
+    place: 'Karuizawa, Nagano',
+    year: '2024',
+    status: 'By appointment',
+    viz: 'ridge',
+    brief: 'One long roof over a larch forest clearing. Radiant floors and a geothermal loop carry the house through −12 °C mornings without a visible radiator.',
+    area: 286,
+    site: 1204,
+    beds: '3 suites + study',
+    structure: 'Steel frame · CLT roof deck',
+    orientation: 'Clearing to the south-west',
+    energy: 'Net-zero ready · geothermal + 9 kW PV',
+    price: 342000000,
+    tenure: 'Freehold land · 1,204 m² lot',
+    delivery: 'Move-in ready',
+    rooms: [
+      { name: 'Pavilion Living', x: 0.8, y: 0.8, w: 6.4, h: 4.4, m2: 98 },
+      { name: 'Dining', x: 7.2, y: 0.8, w: 4, h: 2.2, m2: 34 },
+      { name: 'Kitchen', x: 7.2, y: 3, w: 4, h: 2.2, m2: 30 },
+      { name: 'Master Suite', x: 0.8, y: 5.2, w: 4.2, h: 2, m2: 44 },
+      { name: 'Guest / Study', x: 5, y: 5.2, w: 3.2, h: 2, m2: 32 },
+      { name: 'Spa / Bath', x: 8.2, y: 5.2, w: 3, h: 2, m2: 24 },
+      { name: 'Forest Terrace', x: 0.8, y: 0.8, w: 0, h: 0, m2: 24, terrace: true },
+    ],
+    features: [
+      '16 m cantilevered roof over the forest terrace',
+      'Geothermal loop + radiant timber floor',
+      'Brushed brass fascia, left unlacquered to patina',
+    ],
+    extras: [
+      ['Interior finish package', 22000000],
+      ['Forest restoration & deck', 11500000],
+      ['Geothermal loop & PV', 8400000],
+    ],
+  },
+  {
+    code: 'K-03',
+    name: 'Hakone Mist House',
+    place: 'Sengokuhara, Hakone',
+    year: '2026',
+    status: 'Completing spring 2026',
+    viz: 'cantilever',
+    brief: 'The living floor projects four metres past the slope. On mist days the glass disappears and only the roof line and the fire remain.',
+    area: 178,
+    site: 642,
+    beds: '2 suites + tatami alcove',
+    structure: 'Steel cantilever · cedar rain screen',
+    orientation: 'Valley view to the south',
+    energy: 'ZEB · hot-spring heat exchange',
+    price: 296000000,
+    tenure: 'Freehold land · 642 m² slope lot',
+    delivery: 'Estimated handover April 2026',
+    rooms: [
+      { name: 'Living / Hearth', x: 1, y: 2.5, w: 5.4, h: 3.8, m2: 56 },
+      { name: 'Tatami Alcove', x: 6.4, y: 2.5, w: 3, h: 3.8, m2: 26 },
+      { name: 'Kitchen', x: 1, y: 0.8, w: 3.6, h: 1.7, m2: 22 },
+      { name: 'Bedroom', x: 9.4, y: 2.5, w: 2.1, h: 3.8, m2: 32 },
+      { name: 'Mist Terrace', x: 4.6, y: 0.8, w: 4.4, h: 1.7, m2: 24 },
+      { name: 'Onsen Bath', x: 9.4, y: 0.8, w: 2, h: 1.7, m2: 18 },
+    ],
+    features: [
+      '4 m cantilever with a single 9 t steel spine',
+      'Natural onsen-fed hinoki bath',
+      'Triple-glazed low-iron glass wall',
+    ],
+    extras: [
+      ['Interior finish package', 19200000],
+      ['Onsen source works', 12600000],
+      ['Cantilever steel package', 14000000],
+    ],
+  },
+  {
+    code: 'K-04',
+    name: 'Setagaya Atrium',
+    place: 'Seijō, Setagaya-ku, Tokyo',
+    year: '2025',
+    status: 'Reserved',
+    viz: 'atrium',
+    brief: 'A small city house planned around one open courtyard. Every room borrows daylight across the centre; the street elevation stays quiet.',
+    area: 162,
+    site: 208,
+    beds: '3 LDK + study',
+    structure: 'RC walls · timber infill',
+    orientation: 'Dual aspect · north and south',
+    energy: 'ZEB Ready · 68% site energy',
+    price: 224000000,
+    tenure: 'Freehold land · 208 m² lot',
+    delivery: 'Resale — private viewing only',
+    rooms: [
+      { name: 'Living', x: 0.8, y: 2.4, w: 3.8, h: 3.2, m2: 42 },
+      { name: 'Kitchen', x: 0.8, y: 0.8, w: 10.4, h: 1.6, m2: 28 },
+      { name: 'Sleeping', x: 7.4, y: 2.4, w: 3.8, h: 3.2, m2: 38 },
+      { name: 'Entry / Study', x: 0.8, y: 5.6, w: 10.4, h: 1.6, m2: 24 },
+      { name: 'Courtyard', x: 4.6, y: 2.4, w: 2.8, h: 3.2, m2: 30 },
+    ],
+    features: [
+      '6 × 5 m open courtyard with a single maple',
+      'Cross-ventilation stack over the atrium',
+      'Honed travertine floors throughout',
+    ],
+    extras: [
+      ['Interior finish package', 15800000],
+      ['Courtyard garden', 7200000],
+      ['Atrium glazing upgrade', 6500000],
+    ],
+  },
+  {
+    code: 'K-05',
+    name: 'Kamakura Tide Pavilion',
+    place: 'Zaimokuza, Kamakura',
+    year: '2024',
+    status: 'Available now',
+    viz: 'terrace',
+    brief: 'A low, wide pavilion facing the bay. The engawa becomes a sea terrace in one step; salt-hardened cedar and brass fittings take the weather.',
+    area: 198,
+    site: 412,
+    beds: '3 LDK + sea terrace',
+    structure: 'CLT frame · marine-grade fittings',
+    orientation: 'Full bay frontage to the south',
+    energy: 'ZEB Ready · 71% site energy',
+    price: 252000000,
+    tenure: 'Freehold land · 412 m² lot',
+    delivery: 'Immediate — furniture-ready',
+    rooms: [
+      { name: 'Sea Terrace', x: 0.8, y: 0.8, w: 10.4, h: 1.6, m2: 28 },
+      { name: 'Living', x: 0.8, y: 2.4, w: 5.6, h: 3.6, m2: 62 },
+      { name: 'Kitchen / Dining', x: 6.4, y: 2.4, w: 4.8, h: 2.1, m2: 42 },
+      { name: 'Bedroom', x: 6.4, y: 4.5, w: 2.6, h: 1.5, m2: 38 },
+      { name: 'Bath', x: 9, y: 4.5, w: 2.2, h: 1.5, m2: 16 },
+      { name: 'Entry', x: 0.8, y: 6, w: 5.6, h: 1.2, m2: 12 },
+    ],
+    features: [
+      '11 m sea-facing glass wall with storm shutters',
+      'Chloride-resistant cedar and silicon bronze fixings',
+      'Outdoor hinoki soaking tub on the terrace',
+    ],
+    extras: [
+      ['Interior finish package', 17400000],
+      ['Coastal cedar treatment', 5200000],
+      ['Storm glazing & shutters', 6800000],
+    ],
+  },
+  {
+    code: 'K-06',
+    name: 'Kyoto Lantern Row',
+    place: 'Higashiyama, Kyoto',
+    year: '2026',
+    status: 'Completing autumn 2026',
+    viz: 'row',
+    brief: 'A machiya in plan, a pavilion in section. Lanterns guide you past a moss garden toward a single room where the city is heard but never seen.',
+    area: 240,
+    site: 318,
+    beds: '3 LDK + tea room',
+    structure: 'Timber row frame · charred cedar',
+    orientation: 'Garden to the west · lane to the east',
+    energy: 'ZEB Ready · 66% site energy',
+    price: 318000000,
+    tenure: 'Freehold land · 318 m² lot',
+    delivery: 'Estimated handover October 2026',
+    rooms: [
+      { name: 'Moss Garden', x: 0.8, y: 0.8, w: 3.2, h: 5.6, m2: 36 },
+      { name: 'Living', x: 4, y: 0.8, w: 4.6, h: 3.2, m2: 58 },
+      { name: 'Tatami', x: 8.6, y: 0.8, w: 2.6, h: 3.2, m2: 34 },
+      { name: 'Kitchen', x: 4, y: 4, w: 3, h: 2.4, m2: 34 },
+      { name: 'Bedroom', x: 7, y: 4, w: 2.2, h: 2.4, m2: 38 },
+      { name: 'Lantern Passage', x: 9.2, y: 4, w: 2, h: 2.4, m2: 40 },
+    ],
+    features: [
+      'Reused machiya beams, re-milled and charred',
+      'Brass lantern row along the entry passage',
+      'Sealed moss garden with borrowed Higashiyama view',
+    ],
+    extras: [
+      ['Interior finish package', 21600000],
+      ['Moss garden & lanterns', 8900000],
+      ['Machiya joinery restoration', 12300000],
+    ],
+  },
+];
+
+export const PROCESS = [
+  { n: '01', title: 'Listen', when: 'Weeks 01 – 03', text: 'Three weeks on site before a line is drawn. Sun, wind, sightlines and how you actually live.' },
+  { n: '02', title: 'Draw', when: 'Weeks 04 – 09', text: 'One drawing, revised until it holds. Section first — every material and joint named.' },
+  { n: '03', title: 'Build', when: 'Months 03 – 11', text: 'Two joinery partners, one site lead. Thirty-four quality gates, photographed every Friday.' },
+  { n: '04', title: 'Handover', when: 'Month 12', text: 'A linen folder of drawings, a seasonal maintenance calendar, and our number for the first decade.' },
+];
+
+export const METRICS = [
+  { value: '−68%', label: 'Operational carbon', note: 'vs. 2019 studio baseline', pct: 68 },
+  { value: '74%', label: 'Site energy self-sufficiency', note: 'rooftop PV + geothermal loop', pct: 74 },
+  { value: '100%', label: 'FSC® chain-of-custody timber', note: 'every structural member traced', pct: 100 },
+  { value: '−41%', label: 'Embodied carbon', note: '412 kg CO₂e/m² · vs. sector', pct: 41 },
+];
+
+export const SUN_PRESETS = [
+  { label: 'Dawn', time: 6.5, note: '06:30' },
+  { label: 'Noon', time: 13, note: '13:00' },
+  { label: 'Golden', time: 18.5, note: '18:30' },
+  { label: 'Night', time: 22, note: '22:00' },
+];
+
+export const PLAN_ROOMS = [
+  { key: 'kitchen', label: 'KITCHEN / DINING', area: '34 m²', world: [-4.3, 0.6, -1.6] },
+  { key: 'living', label: 'TATAMI / LIVING', area: '79 m²', world: [-0.6, 0.6, 0.9] },
+  { key: 'sleep', label: 'SLEEPING SUITE', area: '38 m²', world: [3.9, 0.6, -1.6] },
+  { key: 'engawa', label: 'ENGAWA DECK', area: '24 m²', world: [0.0, 0.5, 5.1] },
+];
+
+export function yen(n) {
+  return '¥' + Math.round(n).toLocaleString('en-US');
+}
+
+export function residenceTotal(r) {
+  const extras = r.extras.reduce((s, [, v]) => s + v, 0);
+  const subtotal = r.price + extras;
+  const tax = Math.round(subtotal * 0.1);
+  return { extras, subtotal, tax, total: subtotal + tax };
+}

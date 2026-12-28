@@ -1,0 +1,387 @@
+/* =============================================================================
+   Maison Varel — Work view: airy gallery stage, tilted 3D plate carousel,
+   echoed mini plates, caption and carousel atmosphere fallback.
+   ============================================================================= */
+
+.work-view {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  overflow: hidden;
+}
+
+.work-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* Three.js gallery light (fixed behind everything, paused when hidden) */
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--plaster);
+}
+.atmosphere-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.atmosphere.is-fallback {
+  background:
+    radial-gradient(58% 58% at 27% 30%, #fbfbf8 0%, rgba(251, 251, 248, 0) 62%),
+    radial-gradient(55% 60% at 82% 78%, rgba(224, 230, 231, 0.6) 0%, rgba(224, 230, 231, 0) 66%),
+    var(--plaster);
+}
+
+/* ---- turn hint -------------------------------------------------------------- */
+.turn-hint {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 0.045em;
+  color: var(--ink-3);
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity 420ms var(--ease-out),
+    transform 420ms var(--ease-out);
+}
+.turn-hint.is-gone {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+.hint-coarse {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .hint-fine {
+    display: none;
+  }
+  .hint-coarse {
+    display: inline;
+  }
+}
+
+/* ---- carousel viewport & 3D ring ------------------------------------------- */
+.carousel-viewport {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  height: calc(var(--ph, 347px) + clamp(64px, 12vh, 112px));
+  width: 100%;
+  perspective: var(--persp, 1750px);
+  perspective-origin: 50% 46%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.carousel-viewport.is-dragging {
+  cursor: grabbing;
+}
+.carousel-ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* ---- plate (a button) ------------------------------------------------------ */
+.plate {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  height: var(--ph, 400px);
+  width: calc(var(--ph, 400px) * var(--ratio, 1.5));
+  aspect-ratio: var(--ar, 3 / 2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+  -webkit-tap-highlight-color: transparent;
+}
+.plate:focus-visible {
+  outline: none;
+}
+
+.plate-inner {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-card);
+  opacity: 0;
+}
+.carousel-viewport.is-ready .plate-inner {
+  opacity: 1;
+}
+.carousel-viewport.is-ready:not(.is-reduced) .plate-inner {
+  animation: plate-in 780ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 55ms + 40ms);
+}
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.plate:focus-visible .plate-inner {
+  outline: 2px solid var(--ink);
+  outline-offset: 7px;
+}
+
+.plate-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--plaster-2);
+  /* layered elevation shadow + 1px transparent border for forced-colors */
+  border: 1px solid transparent;
+  box-shadow:
+    0 34px 62px -34px rgba(15, 19, 21, 0.38),
+    0 10px 24px -16px rgba(15, 19, 21, 0.22);
+  transition: box-shadow 260ms var(--ease-out);
+  transform: translateZ(0);
+}
+/* pure monochrome 1px inset photo outline */
+.plate-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.1);
+  pointer-events: none;
+}
+.plate-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.plate-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--plaster);
+  opacity: var(--veil, 0);
+  pointer-events: none;
+}
+
+/* ---- echoes: two mini plates peeking toward the centre ---------------------- */
+.plate-echo {
+  position: absolute;
+  top: 50%;
+  height: calc(var(--ph, 400px) * 0.28);
+  aspect-ratio: 4 / 5;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--plaster-2);
+  opacity: var(--echo, 0);
+  pointer-events: none;
+  box-shadow:
+    0 18px 30px -22px rgba(15, 19, 21, 0.35),
+    0 4px 10px -8px rgba(15, 19, 21, 0.18);
+}
+.plate-echo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.1);
+  pointer-events: none;
+}
+.plate-echo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plate-echo.echo-b {
+  top: 54%;
+  height: calc(var(--ph, 400px) * 0.215);
+}
+.plate[data-side='left'] .echo-a {
+  left: calc(100% - 6px);
+  transform: translateY(-62%);
+}
+.plate[data-side='left'] .echo-b {
+  left: calc(100% + (var(--ph, 400px) * 0.165));
+  transform: translateY(-30%);
+}
+.plate[data-side='right'] .echo-a {
+  right: calc(100% - 6px);
+  transform: translateY(-62%);
+}
+.plate[data-side='right'] .echo-b {
+  right: calc(100% + (var(--ph, 400px) * 0.165));
+  transform: translateY(-30%);
+}
+
+@media (hover: hover) {
+  .plate.is-hover .plate-frame {
+    box-shadow:
+      0 46px 84px -36px rgba(15, 19, 21, 0.46),
+      0 14px 30px -16px rgba(15, 19, 21, 0.26);
+  }
+}
+
+/* ---- caption ---------------------------------------------------------------- */
+.plate-caption {
+  position: relative;
+  z-index: 4;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  min-height: 78px;
+  padding: 8px var(--pad-x) 14px;
+}
+.caption-text {
+  min-width: 0;
+}
+.caption-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(23px, 2vw, 29px);
+  line-height: 1.04;
+  letter-spacing: 0.002em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.caption-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  letter-spacing: 0.035em;
+  color: var(--ink-3);
+}
+.caption-open {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  /* optical padding: 2px less on the trailing icon side */
+  padding: 0 4px 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12.5px/1 var(--sans);
+  letter-spacing: 0.012em;
+  cursor: pointer;
+}
+.caption-open::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 4px;
+  bottom: 9px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.32;
+  transform-origin: left center;
+  transition: opacity 220ms var(--ease-out);
+}
+.caption-open svg {
+  transition: transform 240ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .caption-open:hover::after {
+    opacity: 0.95;
+  }
+  .caption-open:hover svg {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* ---- compact viewports ------------------------------------------------------ */
+@media (max-width: 640px) {
+  /* touch screens stay calm: no echo mini plates behind the side slivers */
+  .plate-echo {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .turn-hint {
+    top: 0;
+    font-size: 10.5px;
+  }
+  .plate-caption {
+    gap: 0 14px;
+    min-height: 62px;
+    padding: 4px var(--pad-x) 8px;
+  }
+  .caption-title {
+    font-size: 22px;
+  }
+  .caption-meta {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+  .caption-open {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 640px) {
+  .turn-hint {
+    top: -2px;
+    font-size: 10px;
+  }
+  .plate-caption {
+    min-height: 54px;
+    padding: 2px var(--pad-x) 4px;
+    gap: 2px 18px;
+  }
+  .caption-title {
+    font-size: 20px;
+  }
+  .caption-meta {
+    margin-top: 2px;
+    font-size: 10.5px;
+  }
+  .caption-open {
+    min-height: 44px;
+    font-size: 11.5px;
+  }
+}

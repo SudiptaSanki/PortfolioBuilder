@@ -1,0 +1,516 @@
+/* ==========================================================================
+   Zermatt & Ice — Projects archive: search, filter chips, 12 3D-flip cards
+   ========================================================================== */
+
+.projects-body {
+  padding: 44px 0 96px;
+  background: var(--navy);
+}
+
+.ptools {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ptools__search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(440px, 100%);
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line-dark-2);
+  border-radius: 6px;
+  background: rgba(10, 27, 46, 0.7);
+  color: var(--muted-dark);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ptools__search:focus-within {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  color: var(--cyan-bright);
+}
+
+.ptools__search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ice);
+  font-size: 14.5px;
+}
+
+.ptools__search input::placeholder {
+  color: rgba(241, 245, 249, 0.46);
+}
+
+.ptools__search input::-webkit-search-cancel-button,
+.ptools__search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.ptools__x {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line-dark-2);
+  background: transparent;
+  color: var(--ice);
+  font-size: 17px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.ptools__x:hover {
+  border-color: var(--cyan);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.pchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip--filter {
+  padding: 9px 12px;
+}
+
+.chip--filter b {
+  font-weight: 600;
+  opacity: 0.6;
+}
+
+.chip--filter.is-active b {
+  opacity: 1;
+}
+
+.pcount {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.pcount b {
+  color: var(--cyan-bright);
+}
+
+/* ---------- card grid ---------- */
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin-top: 24px;
+}
+
+.pcard {
+  perspective: 1400px;
+  position: relative;
+  animation: cardIn 0.6s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pcard__inner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  transform-style: preserve-3d;
+  transition: transform 0.75s var(--ease);
+  will-change: transform;
+}
+
+.pcard.is-flipped .pcard__inner {
+  transform: rotateY(180deg);
+}
+
+.pcard__face {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* the face turned away never intercepts the pointer (robust even in software rasterisers) */
+.pcard.is-flipped .pcard__front {
+  pointer-events: none;
+}
+
+.pcard:not(.is-flipped) .pcard__back {
+  pointer-events: none;
+}
+
+.pcard__front {
+  background: #0a1b2e;
+  border: 1px solid var(--line-dark);
+}
+
+.pcard__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.9s var(--ease), filter 0.4s;
+}
+
+.pcard:not(.is-flipped):hover .pcard__img {
+  transform: scale(1.055);
+  filter: saturate(1.08);
+}
+
+.pcard__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 19, 32, 0.56) 0%,
+    rgba(6, 19, 32, 0.04) 32%,
+    rgba(6, 19, 32, 0.3) 56%,
+    rgba(6, 19, 32, 0.95) 100%
+  );
+}
+
+.pcard__top,
+.pcard__backtop {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 2;
+}
+
+.pcard__no {
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(6, 19, 32, 0.74);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--cyan-bright);
+  line-height: 1;
+}
+
+.pcard__cat {
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(6, 19, 32, 0.74);
+  border: 1px solid var(--line-dark-2);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: rgba(241, 245, 249, 0.88);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pcard__foot {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 54px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.pcard__alt {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan-bright);
+}
+
+.pcard__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ice);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+}
+
+.pcard__year {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(241, 245, 249, 0.7);
+}
+
+.pcard__flipbtn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  z-index: 1;
+  cursor: pointer;
+  text-align: right;
+  border-radius: 8px;
+}
+
+.pcard__flipbtn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -4px;
+}
+
+.pcard__flipchip {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: rgba(6, 19, 32, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--cyan-bright);
+  line-height: 1;
+  transition: background 0.22s, color 0.22s, transform 0.22s var(--ease), border-color 0.22s;
+}
+
+.pcard__flipbtn:hover .pcard__flipchip {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #03131f;
+  transform: translateY(-1px);
+}
+
+/* ---------- back face (spec sheet) ---------- */
+.pcard__back {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  padding: 46px 18px 15px;
+  background:
+    radial-gradient(90% 55% at 92% 0%, rgba(56, 189, 248, 0.16), transparent 60%),
+    linear-gradient(168deg, #0d2338 0%, #081729 100%);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  text-align: left;
+}
+
+.pcard__back .pcard__backtop {
+  top: 14px;
+  left: 18px;
+  right: 18px;
+}
+
+.pcard__backtitle {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ice);
+}
+
+.pcard__backplace {
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan-bright);
+}
+
+.pcard__summary {
+  margin-top: 10px;
+  font-size: 12.8px;
+  line-height: 1.52;
+  color: var(--muted-dark);
+}
+
+.pcard__specs {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-dark);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pcard__specs div {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.pcard__specs dt {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(241, 245, 249, 0.55);
+}
+
+.pcard__specs dd {
+  font-size: 11.8px;
+  line-height: 1.4;
+  color: rgba(241, 245, 249, 0.92);
+}
+
+.pcard__backactions {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line-dark);
+}
+
+.pcard__backbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 4px;
+  border: 1px solid var(--line-dark-2);
+  background: rgba(6, 19, 32, 0.4);
+  color: var(--ice);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.pcard__backbtn:hover {
+  border-color: var(--cyan);
+  color: var(--cyan-bright);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+/* ---------- empty state & foot ---------- */
+.pempty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  padding: 72px 22px;
+  text-align: center;
+  border: 1px dashed var(--line-dark-2);
+  border-radius: 8px;
+  color: var(--muted-dark);
+}
+
+.pempty svg {
+  color: var(--cyan);
+}
+
+.pempty h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 25px;
+  color: var(--ice);
+  letter-spacing: -0.01em;
+}
+
+.pempty p {
+  max-width: 46ch;
+  font-size: 14px;
+}
+
+.pempty .btn {
+  margin-top: 8px;
+}
+
+.projects-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-top: 42px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line-dark);
+}
+
+.projects-foot p {
+  max-width: 72ch;
+  font-size: 13px;
+  color: var(--muted-dark);
+}
+
+.projects-foot code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cyan-bright);
+}
+
+@media (max-width: 1100px) {
+  .pgrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .projects-body {
+    padding: 32px 0 72px;
+  }
+  .projects-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .pgrid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .pcard__inner {
+    aspect-ratio: 4 / 5;
+    max-height: 560px;
+  }
+  .pcard__title {
+    font-size: 22px;
+  }
+  .ptools__search {
+    width: 100%;
+  }
+}

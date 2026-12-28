@@ -1,4 +1,47 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import previewThumbIds from '@/data/preview-thumbs.json';
+
+const PREVIEW_THUMB_SET = new Set<string>(Array.isArray(previewThumbIds) ? previewThumbIds : []);
+
+export interface ResolvedThumb {
+  src: string;
+  fallbackSrc: string;
+  isEdgeThumb: boolean;
+}
+
+/**
+ * Resolves the fastest globally edge-cached preview thumbnail URL for a template:
+ *  1. Same-origin Cloudflare Pages WebP preview (/previews/<id>.webp, 330+ PoPs incl. Tokyo & Singapore)
+ *  2. jsDelivr multi-CDN mirror for Alex-DevDrift/Assets images (with automatic raw.githubusercontent fallback)
+ *  3. Direct HTTPS preview URL when present
+ */
+export function resolvePreviewThumbUrl(template: any): ResolvedThumb | null {
+  const id = String(template?.id || '').trim();
+  if (id && PREVIEW_THUMB_SET.has(id)) {
+    return {
+      src: `/previews/${encodeURIComponent(id)}.webp`,
+      fallbackSrc: '',
+      isEdgeThumb: true,
+    };
+  }
+
+  const raw = typeof template?.preview === 'string' ? template.preview.trim() : '';
+  if (!raw || !raw.startsWith('https://')) return null;
+
+  const ghRawMatch = raw.match(
+    /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/(?:refs\/heads\/)?([^/]+)\/(.+)$/i
+  );
+  if (ghRawMatch) {
+    const [, owner, repo, branch, filePath] = ghRawMatch;
+    return {
+      src: `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${filePath}`,
+      fallbackSrc: raw,
+      isEdgeThumb: true,
+    };
+  }
+
+  return { src: raw, fallbackSrc: '', isEdgeThumb: false };
+}
 
 export type DeploymentStatus = 'active' | 'pending' | 'broken' | 'deprecated' | 'migrated';
 
@@ -49,10 +92,12 @@ export function resolveTemplateUrl(template: any): ResolvedTemplateUrls {
   const status: DeploymentStatus = deployment.status || 'active';
   const isAvailable = status === 'active';
   const isCommunity =
-    type === 'contributor-hosted' ||
-    type === 'external' ||
-    deployment.managedBy === 'contributor' ||
-    shard === 'contributor-external';
+    deployment.managedBy === 'core'
+      ? false
+      : type === 'contributor-hosted' ||
+        type === 'external' ||
+        deployment.managedBy === 'contributor' ||
+        shard === 'contributor-external';
   const embeddable = isAvailable && deployment.embeddable !== false;
 
   let statusMessage: string | undefined;

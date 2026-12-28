@@ -1,0 +1,331 @@
+/* Hall I — the full-viewport 3D hero. The canvas scrolls in normal flow:
+   nothing is pinned and the wheel is never intercepted. */
+.hero {
+  position: relative;
+  height: 100svh;
+  min-height: 540px;
+  overflow: hidden;
+  background: var(--limestone);
+}
+
+.hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Warm limestone scrim under the title, so copy always clears the render. */
+.hero__scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(234, 230, 223, 0.95) 0%, rgba(234, 230, 223, 0.78) 6%, rgba(234, 230, 223, 0) 19%),
+    linear-gradient(to top, rgba(234, 230, 223, 0.9) 0%, rgba(234, 230, 223, 0.62) 11%, rgba(234, 230, 223, 0.12) 27%, rgba(234, 230, 223, 0) 40%),
+    radial-gradient(74% 66% at 0% 100%, rgba(234, 230, 223, 0.95) 0%, rgba(234, 230, 223, 0.55) 34%, rgba(234, 230, 223, 0) 66%);
+}
+
+.hero__copy {
+  position: absolute;
+  left: var(--gutter);
+  bottom: clamp(26px, 7.4vh, 82px);
+  z-index: 5;
+  max-width: min(580px, 42vw);
+}
+
+.hero__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(40px, 4.9vw, 78px);
+  line-height: 0.98;
+  letter-spacing: -0.026em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.hero__lede {
+  margin-top: 18px;
+  font-size: clamp(15px, 1.15vw, 17.5px);
+  line-height: 1.52;
+  color: #333438;
+  max-width: 38ch;
+  text-wrap: pretty;
+}
+
+.hero__enter {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.hero__enter span {
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 3px;
+}
+
+.hero__enter svg {
+  transition: transform 0.3s var(--ease-out);
+}
+
+.hero__hint {
+  display: none;
+  position: absolute;
+  right: var(--gutter);
+  bottom: 26px;
+  z-index: 5;
+  font-size: 12.5px;
+  color: var(--stone);
+  transition: opacity 0.2s var(--ease-out);
+}
+
+.hero__hint.is-hidden {
+  opacity: 0;
+}
+
+/* ---------- spatial placard ---------- */
+.placard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  width: max-content;
+  max-width: min(264px, 74vw);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s var(--ease-out);
+  will-change: transform;
+  transform: translate3d(-9999px, 0, 0);
+}
+
+.placard.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.placard__inner {
+  position: relative;
+  background: rgba(27, 28, 30, 0.95);
+  color: var(--limestone);
+  border: 1px solid rgba(234, 230, 223, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px 12px;
+  box-shadow: 0 20px 44px -18px rgba(18, 18, 20, 0.6), 0 2px 6px rgba(18, 18, 20, 0.2);
+}
+
+.placard__inner::after {
+  content: '';
+  position: absolute;
+  left: var(--stem-x, 50%);
+  bottom: -16px;
+  width: 1px;
+  height: 16px;
+  background: rgba(27, 28, 30, 0.55);
+}
+
+.placard[data-below='1'] .placard__inner::after {
+  bottom: auto;
+  top: -22px;
+  height: 22px;
+}
+
+.placard__artist {
+  font-size: 12.5px;
+  letter-spacing: 0.015em;
+  color: #bdb7ab;
+}
+
+.placard__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  margin-top: 2px;
+  text-wrap: balance;
+}
+
+.placard__meta {
+  font-size: 12.5px;
+  color: #d3ccbe;
+  margin-top: 4px;
+}
+
+.placard__open {
+  margin-top: 11px;
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: var(--verdigris);
+  color: var(--limestone);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 0.2s var(--ease-out);
+}
+
+/* ---------- DOM fallback (no WebGL) ---------- */
+.hero__fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 26px);
+  align-items: center;
+  padding: calc(var(--header-h) + 16px) var(--gutter) clamp(220px, 34vh, 300px);
+  background: linear-gradient(180deg, var(--limestone) 0%, var(--limestone-2) 100%);
+}
+
+.hero__fallback-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 4px;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+}
+
+.hero__fallback-card .work-plate {
+  border-radius: 6px;
+  margin-bottom: 8px;
+  transition: transform 0.4s var(--ease-out);
+}
+
+.hero__fallback-name {
+  font-size: 12.5px;
+  color: var(--stone);
+}
+
+.hero__fallback-title {
+  font-family: var(--serif);
+  font-size: clamp(16px, 1.5vw, 21px);
+  line-height: 1.15;
+}
+
+.hero__fallback-card.is-active .work-plate,
+.hero__fallback-card:focus-visible .work-plate {
+  outline: 2px solid var(--verdigris);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .hero__enter:hover svg {
+    transform: translateY(3px);
+  }
+
+  .hero__enter:hover span {
+    border-color: var(--verdigris);
+    color: var(--verdigris);
+  }
+
+  .hero__enter:hover span {
+    text-decoration: none;
+  }
+
+  .placard__open:hover {
+    background: var(--verdigris-deep);
+  }
+
+  .hero__fallback-card:hover .work-plate {
+    transform: translateY(-4px);
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hero__hint {
+    display: block;
+  }
+}
+
+/* portrait phones */
+@media (max-width: 640px) {
+  .hero__copy {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: clamp(22px, 4vh, 40px);
+    max-width: none;
+  }
+
+  .hero__title {
+    font-size: clamp(34px, 9.8vw, 46px);
+    letter-spacing: -0.022em;
+  }
+
+  .hero__lede {
+    margin-top: 12px;
+    font-size: 14.5px;
+    line-height: 1.48;
+    max-width: 35ch;
+  }
+
+  .hero__enter {
+    margin-top: 10px;
+  }
+
+  .hero__scrim {
+    background:
+      linear-gradient(to bottom, rgba(234, 230, 223, 0.95) 0%, rgba(234, 230, 223, 0.75) 8%, rgba(234, 230, 223, 0) 22%),
+      linear-gradient(to top, rgba(234, 230, 223, 0.96) 0%, rgba(234, 230, 223, 0.8) 20%, rgba(234, 230, 223, 0.16) 40%, rgba(234, 230, 223, 0) 54%);
+  }
+
+  .hero__fallback {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+    padding-bottom: 210px;
+    align-content: start;
+    overflow: hidden;
+  }
+}
+
+/* short landscape (phones on their side) */
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero {
+    min-height: 360px;
+  }
+
+  .hero__copy {
+    bottom: 14px;
+    max-width: min(400px, 46vw);
+  }
+
+  .hero__title {
+    font-size: clamp(26px, 7.2vh, 38px);
+  }
+
+  .hero__lede {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.42;
+    max-width: 36ch;
+  }
+
+  .hero__enter {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .hero__scrim {
+    background:
+      linear-gradient(to bottom, rgba(234, 230, 223, 0.95) 0%, rgba(234, 230, 223, 0.72) 12%, rgba(234, 230, 223, 0) 30%),
+      linear-gradient(to top, rgba(234, 230, 223, 0.97) 0%, rgba(234, 230, 223, 0.86) 18%, rgba(234, 230, 223, 0.12) 40%, rgba(234, 230, 223, 0) 52%),
+      radial-gradient(72% 100% at 0% 100%, rgba(234, 230, 223, 0.97) 0%, rgba(234, 230, 223, 0.6) 40%, rgba(234, 230, 223, 0) 70%);
+  }
+
+  .hero__hint {
+    bottom: 10px;
+    font-size: 12px;
+  }
+}

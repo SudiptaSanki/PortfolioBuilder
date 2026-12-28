@@ -32,7 +32,7 @@ test('GET /health reports status, version and rule counts', async () => {
   assert.equal(body.status, 'ok');
   assert.equal(body.name, NAME);
   assert.equal(body.version, VERSION);
-  assert.deepEqual(body.rules, { indicators: 20, structural: 15, heroes: 8, security: 10, stack: 65, gates: 2 });
+  assert.deepEqual(body.rules, { indicators: 20, structural: 15, heroes: 8, security: 10, stack: 65, gates: 3 });
   assert.equal(typeof body.uptimeSeconds, 'number');
 });
 

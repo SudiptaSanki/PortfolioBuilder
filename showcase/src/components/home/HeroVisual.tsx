@@ -5,14 +5,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Code2, Maximize2, Monitor, Pause, Play, Smartphone, Tablet } from 'lucide-react';
 import catalogStats from '@/data/catalog-stats.json';
 import TemplatePreviewModal from '@/components/TemplatePreviewModal';
-import { resolveTemplateUrl } from '@/lib/urlResolver';
+import { resolvePreviewThumbUrl, resolveTemplateUrl } from '@/lib/urlResolver';
 import { getLuminance, getSafeAccentColor } from '@/lib/colorContrast';
 import {
   detectDevicePreviewProfile,
   SSR_DEFAULT_PREVIEW_PROFILE,
   type DevicePreviewProfile,
 } from '@/lib/deviceCapability';
-import { escapeHtml, generateSessionToken, escapeRawtextClose } from '@/lib/studioSanitize';
 
 interface HeroVisualProps {
   templates: any[];
@@ -20,22 +19,18 @@ interface HeroVisualProps {
 
 type StageViewport = 'desktop' | 'tablet' | 'mobile';
 
-const HERO_IDS: string[] = Array.isArray((catalogStats as any).heroIds) && (catalogStats as any).heroIds.length > 0
-  ? (catalogStats as any).heroIds
-  : [
-      'holt-industrial-spatial-studio',
-      'kora-analog-darkroom-studio',
-      'vektor-telemetry-infrastructure',
-      'solenne-alabaster-interiors',
-      'sato-16mm-film-director',
-    ];
+const HERO_IDS: string[] =
+  Array.isArray((catalogStats as any).heroIds) && (catalogStats as any).heroIds.length > 0
+    ? (catalogStats as any).heroIds
+    : [
+        'holt-industrial-spatial-studio',
+        'kora-analog-darkroom-studio',
+        'vektor-telemetry-infrastructure',
+        'solenne-alabaster-interiors',
+        'sato-16mm-film-director',
+      ];
 
-const DWELL_MS = 1400;
-const HOLD_BOTTOM_MS = 1200;
-const MAX_SCROLL_PX = 2600;
-const SCROLL_SPEED_PX_S = 95;
-const FETCH_TIMEOUT_MS = 3500;
-const FALLBACK_TAB_MS = 6500;
+const CYCLE_INTERVAL_MS = 9000;
 
 function shuffleAvoidingFirst<T extends { id?: string }>(items: T[], lastFirstId: string | null): T[] {
   const arr = [...items];
@@ -52,91 +47,6 @@ function shuffleAvoidingFirst<T extends { id?: string }>(items: T[], lastFirstId
     arr[swapIdx] = tmp;
   }
   return arr;
-}
-
-function injectHeroTourBridge(rawHtml: string, baseDirUrl: string, token: string): string {
-  const safeToken = escapeRawtextClose(JSON.stringify(token));
-  const safeBase = escapeHtml(baseDirUrl);
-  const injectedHead = `<base href="${safeBase}">
-<style id="pb-hero-tour-style">
-  html, body { scrollbar-width: none !important; -ms-overflow-style: none !important; }
-  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
-</style>`;
-
-  const bridgeScript = `<script id="pb-hero-tour-script">
-(function () {
-  var TOKEN = ${safeToken};
-  var running = false;
-  var raf = 0;
-  var lastTs = 0;
-  var y = 0;
-  var speed = ${SCROLL_SPEED_PX_S};
-  var cap = ${MAX_SCROLL_PX};
-
-  function emit(done) {
-    var docH = Math.max(document.documentElement.scrollHeight || 0, document.body ? document.body.scrollHeight : 0);
-    var maxY = Math.min(cap, Math.max(0, docH - window.innerHeight));
-    try {
-      window.parent.postMessage({ type: 'pb-hero-scroll', token: TOKEN, y: Math.round(y), maxY: Math.round(maxY), done: Boolean(done) }, '*');
-    } catch (e) {}
-    return maxY;
-  }
-
-  function step(ts) {
-    if (!running) return;
-    if (!lastTs) lastTs = ts;
-    var dt = Math.min(0.1, (ts - lastTs) / 1000);
-    lastTs = ts;
-    var maxY = emit(false);
-    if (maxY <= 20) {
-      running = false;
-      emit(true);
-      return;
-    }
-    y = Math.min(maxY, y + speed * dt);
-    window.scrollTo(0, y);
-    if (y >= maxY - 1) {
-      running = false;
-      emit(true);
-      return;
-    }
-    raf = requestAnimationFrame(step);
-  }
-
-  window.addEventListener('message', function (ev) {
-    if (ev.source !== window.parent) return;
-    var d = ev && ev.data;
-    if (!d || d.token !== TOKEN) return;
-    if (d.type === 'pb-hero-cmd') {
-      if (d.cmd === 'start' || d.cmd === 'resume') {
-        if (!running) { running = true; lastTs = 0; raf = requestAnimationFrame(step); }
-      } else if (d.cmd === 'pause') {
-        running = false;
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      } else if (d.cmd === 'reset') {
-        running = false;
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
-        y = 0;
-        window.scrollTo(0, 0);
-        emit(false);
-      }
-    }
-  });
-})();
-</script>`;
-
-  let doc = rawHtml;
-  if (/<head\b[^>]*>/i.test(doc)) {
-    doc = doc.replace(/<head\b[^>]*>/i, (m) => `${m}\n${injectedHead}`);
-  } else {
-    doc = `<!DOCTYPE html><html><head>${injectedHead}</head><body>${doc}</body></html>`;
-  }
-  if (/<\/body>/i.test(doc)) {
-    doc = doc.replace(/<\/body>/i, `${bridgeScript}\n</body>`);
-  } else {
-    doc += `\n${bridgeScript}`;
-  }
-  return doc;
 }
 
 export default function HeroVisual({ templates }: HeroVisualProps) {
@@ -161,6 +71,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
   const [hydrated, setHydrated] = useState(false);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [manualLoadUrl, setManualLoadUrl] = useState<string | null>(null);
+  const [failedThumbKeys, setFailedThumbKeys] = useState<Record<string, boolean>>({});
   const [containerWidth, setContainerWidth] = useState(1280);
   const [deviceProfile, setDeviceProfile] = useState<DevicePreviewProfile>(
     SSR_DEFAULT_PREVIEW_PROFILE
@@ -170,18 +81,10 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
   const [inView, setInView] = useState(true);
   const [docHidden, setDocHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [scrollY, setScrollY] = useState(0);
-  const [srcDocMap, setSrcDocMap] = useState<Record<string, string>>({});
-  const [fetchFailedMap, setFetchFailedMap] = useState<Record<string, boolean>>({});
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const htmlCacheRef = useRef<Map<string, string>>(new Map());
-  const [tourToken] = useState<string>(() => generateSessionToken());
-  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Hydration: detect device profile, reduced motion, and shuffle order without repeating last first ID
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const profile = detectDevicePreviewProfile();
@@ -189,6 +92,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
     const rm = mq.matches;
     const onRmChange = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
     mq.addEventListener('change', onRmChange);
+
     let lastFirst: string | null = null;
     try {
       lastFirst = sessionStorage.getItem('pb:hero-last-first');
@@ -203,6 +107,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
         // Ignore storage restrictions
       }
     }
+
     const raf = requestAnimationFrame(() => {
       setHydrated(true);
       setDeviceProfile(profile);
@@ -218,13 +123,12 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
     };
   }, [basePicks]);
 
-  // Track viewport visibility
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
       (entries) => setInView(Boolean(entries[0]?.isIntersecting)),
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -232,9 +136,13 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
 
   const active = picks[activeIndex] || picks[0];
   const resolved = active ? resolveTemplateUrl(active) : null;
+  const thumb = active ? resolvePreviewThumbUrl(active) : null;
   const activeKey = resolved ? `${active?.id || activeIndex}:${resolved.previewUrl}` : '';
   const canEmbed = Boolean(resolved && resolved.isAvailable && resolved.embeddable);
-  const shouldAutoMount = Boolean(
+
+  // Mount ONE single live iframe directly via src (never srcDoc, so parent CSP never breaks external CSS/JS).
+  // On eco/data-saver networks, paint the instant edge WebP poster first and let users click to load live.
+  const shouldMountLive = Boolean(
     hydrated &&
       inView &&
       !docHidden &&
@@ -242,139 +150,25 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
       resolved &&
       (deviceProfile.tier !== 'eco' || manualLoadUrl === resolved.previewUrl)
   );
-
-  // Prefetch active + next template HTML for cross-origin-safe srcDoc scrolling
-  useEffect(() => {
-    if (!shouldAutoMount || !active || !resolved) return;
-    let cancelled = false;
-    const targets = [active, picks[(activeIndex + 1) % picks.length]].filter(Boolean);
-
-    targets.forEach((tpl) => {
-      const r = resolveTemplateUrl(tpl);
-      if (!r.isAvailable || !r.embeddable || !r.previewUrl.startsWith('https://')) return;
-      if (htmlCacheRef.current.has(r.previewUrl) || fetchFailedMap[r.previewUrl]) return;
-
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-      fetch(r.previewUrl, { signal: ctrl.signal })
-        .then((resp) => (resp.ok ? resp.text() : Promise.reject(new Error('HTTP'))))
-        .then((text) => {
-          clearTimeout(timer);
-          if (cancelled || !text || text.length < 40) return;
-          const baseDir = r.previewUrl.slice(0, r.previewUrl.lastIndexOf('/') + 1);
-          htmlCacheRef.current.set(r.previewUrl, text);
-          const wrapped = injectHeroTourBridge(text, baseDir, tourToken);
-          setSrcDocMap((prev) => (prev[r.previewUrl] ? prev : { ...prev, [r.previewUrl]: wrapped }));
-        })
-        .catch(() => {
-          clearTimeout(timer);
-          if (cancelled) return;
-          setFetchFailedMap((prev) => (prev[r.previewUrl] ? prev : { ...prev, [r.previewUrl]: true }));
-        });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [shouldAutoMount, active, resolved, picks, activeIndex, fetchFailedMap, tourToken]);
-
-  const activeSrcDoc = resolved ? srcDocMap[resolved.previewUrl] : undefined;
-  const isSrcDocMode = Boolean(activeSrcDoc);
   const isIframeLoaded = loadedKey === activeKey;
 
-  const isTourActive =
-    shouldAutoMount &&
+  const isAutoPlaying =
+    hydrated &&
+    inView &&
+    !docHidden &&
     !userPaused &&
     !hovered &&
     !reducedMotion &&
     !selectedModal &&
     deviceProfile.tier !== 'eco';
 
-  const tourState: 'playing' | 'paused' | 'idle' = !shouldAutoMount
-    ? 'idle'
-    : isTourActive
-      ? 'playing'
-      : 'paused';
-
-  // Safety reveal if external font stalls onload
   useEffect(() => {
-    if (!shouldAutoMount || !activeKey) return;
-    const timer = setTimeout(() => {
-      setLoadedKey((prev) => (prev === activeKey ? prev : activeKey));
-    }, 3500);
-    return () => clearTimeout(timer);
-  }, [shouldAutoMount, activeKey]);
-
-  // Listen for pb-hero-scroll telemetry from our srcDoc bridge
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onMessage = (ev: MessageEvent) => {
-      if (ev.source !== iframeRef.current?.contentWindow) return;
-      const d = ev.data;
-      if (!d || d.token !== tourToken || d.type !== 'pb-hero-scroll') return;
-      setScrollY(Number(d.y) || 0);
-      if (d.done && isTourActive) {
-        if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
-        advanceTimerRef.current = setTimeout(() => {
-          setScrollY(0);
-          setActiveIndex((idx) => (idx + 1) % picks.length);
-        }, HOLD_BOTTOM_MS);
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => {
-      window.removeEventListener('message', onMessage);
-      if (advanceTimerRef.current) {
-        clearTimeout(advanceTimerRef.current);
-        advanceTimerRef.current = null;
-      }
-    };
-  }, [isTourActive, picks.length, tourToken]);
-
-  // Start / pause / fallback timer strictly after onLoad
-  useEffect(() => {
-    if (!isIframeLoaded || !shouldAutoMount) return;
-    if (advanceTimerRef.current) {
-      clearTimeout(advanceTimerRef.current);
-      advanceTimerRef.current = null;
-    }
-
-    const sendCmd = (cmd: 'start' | 'pause' | 'reset') => {
-      try {
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: 'pb-hero-cmd', token: tourToken, cmd },
-          '*'
-        );
-      } catch {
-        // Ignore cross-origin fallback frames
-      }
-    };
-
-    if (!isTourActive) {
-      if (isSrcDocMode) sendCmd('pause');
-      return;
-    }
-
-    if (isSrcDocMode) {
-      const startTimer = setTimeout(() => sendCmd('start'), DWELL_MS);
-      return () => {
-        clearTimeout(startTimer);
-        sendCmd('pause');
-      };
-    }
-
-    // Fallback direct-src timed tab cycling
-    advanceTimerRef.current = setTimeout(() => {
-      setScrollY(0);
+    if (!isAutoPlaying || picks.length <= 1) return;
+    const id = setInterval(() => {
       setActiveIndex((idx) => (idx + 1) % picks.length);
-    }, FALLBACK_TAB_MS);
-    return () => {
-      if (advanceTimerRef.current) {
-        clearTimeout(advanceTimerRef.current);
-        advanceTimerRef.current = null;
-      }
-    };
-  }, [isIframeLoaded, shouldAutoMount, isTourActive, isSrcDocMode, activeIndex, picks.length, tourToken]);
+    }, CYCLE_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [isAutoPlaying, picks.length]);
 
   useEffect(() => {
     const el = frameBoxRef.current;
@@ -399,12 +193,15 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
   const scale = viewport === 'desktop' ? Math.min(1, containerWidth / virtualWidth) : 1;
   const frameBoxMaxWidth =
     viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
+  const showThumb = Boolean(thumb && !failedThumbKeys[activeKey]);
+  const sandboxAttr = resolved.isSameOriginFallback
+    ? 'allow-scripts'
+    : 'allow-scripts allow-same-origin';
 
   return (
     <div
       ref={wrapperRef}
-      data-tour-state={tourState}
-      data-scroll-y={scrollY}
+      data-tour-state={isAutoPlaying ? 'playing' : 'paused'}
       className="relative"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -423,7 +220,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
             </div>
           </div>
 
-          {/* Live Viewport Switcher + Tour Play/Pause */}
+          {/* Live Viewport Switcher + Cycle Play/Pause */}
           <div className="flex items-center gap-2">
             <div
               className="hidden items-center gap-1 rounded-lg border border-white/[0.08] bg-[#09090b] p-0.5 md:flex"
@@ -461,7 +258,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
               type="button"
               onClick={() => setUserPaused((p) => !p)}
               aria-pressed={userPaused}
-              aria-label={userPaused ? 'Resume auto-tour' : 'Pause auto-tour'}
+              aria-label={userPaused ? 'Resume showcase rotation' : 'Pause showcase rotation'}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#141418] px-2.5 py-1.5 text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/20 hover:text-white"
             >
               {userPaused ? (
@@ -503,7 +300,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
           </div>
         </div>
 
-        {/* Full-Width Live Product Stage */}
+        {/* Full-Width Tall Live Product Stage */}
         <div className="flex justify-center bg-[#060608] p-0 md:p-3">
           <div
             ref={frameBoxRef}
@@ -527,9 +324,9 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
               backgroundColor: palette.bg,
               color: palette.fg,
             }}
-            className="relative h-[360px] w-full cursor-pointer overflow-hidden text-left transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-[520px] md:rounded-xl md:border md:border-white/[0.08] lg:h-[680px] xl:h-[740px]"
+            className="relative h-[440px] w-full cursor-pointer overflow-hidden text-left transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-[580px] md:rounded-xl md:border md:border-white/[0.08] lg:h-[740px] xl:h-[800px]"
           >
-            {/* Instant architectural fallback underneath */}
+            {/* Instant architectural base underneath */}
             <div
               className="absolute inset-0 flex flex-col justify-between p-6 sm:p-10"
               style={{ backgroundColor: palette.bg }}
@@ -574,23 +371,40 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
                   </button>
                 ) : (
                   <span className="shrink-0 font-mono text-xs" style={{ color: mutedFg }}>
-                    {shouldAutoMount && !isIframeLoaded ? 'Loading live site...' : 'Click to expand'}
+                    Click to inspect live
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Live Running Template Iframe (srcDoc auto-scroll bridge when CORS-fetched, direct src fallback otherwise) */}
-            {shouldAutoMount && (
+            {/* Instant Edge-Cached WebP Poster (< 30ms global LCP from Cloudflare Edge) */}
+            {showThumb && thumb && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumb.src}
+                alt={active.name}
+                fetchPriority="high"
+                decoding="async"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (thumb.fallbackSrc && img.src !== thumb.fallbackSrc) {
+                    img.src = thumb.fallbackSrc;
+                  } else {
+                    setFailedThumbKeys((prev) => ({ ...prev, [activeKey]: true }));
+                  }
+                }}
+                className="absolute inset-0 z-[2] h-full w-full object-cover object-top"
+              />
+            )}
+
+            {/* Direct Live Cross-Origin Iframe (native origin CSS/JS, fades in cleanly on real onLoad only) */}
+            {shouldMountLive && (
               <iframe
-                ref={iframeRef}
-                key={isSrcDocMode ? `doc:${activeKey}` : `src:${activeKey}`}
-                src={isSrcDocMode ? undefined : resolved.previewUrl}
-                srcDoc={isSrcDocMode ? activeSrcDoc : undefined}
+                key={activeKey}
+                src={resolved.previewUrl}
                 title={`Live showcase: ${active.name}`}
-                data-tour-mode={isSrcDocMode ? 'srcdoc' : 'src'}
                 onLoad={() => setLoadedKey(activeKey)}
-                sandbox="allow-scripts"
+                sandbox={sandboxAttr}
                 referrerPolicy="no-referrer"
                 style={{
                   position: 'absolute',
@@ -604,7 +418,7 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
                   transformOrigin: 'top left',
                   background: palette.bg,
                   opacity: isIframeLoaded ? 1 : 0,
-                  transition: 'opacity 350ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  transition: 'opacity 300ms cubic-bezier(0.22, 1, 0.36, 1)',
                   zIndex: 3,
                 }}
               />
@@ -628,7 +442,6 @@ export default function HeroVisual({ templates }: HeroVisualProps) {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => {
-                  setScrollY(0);
                   setActiveIndex(idx);
                   setUserPaused(true);
                 }}

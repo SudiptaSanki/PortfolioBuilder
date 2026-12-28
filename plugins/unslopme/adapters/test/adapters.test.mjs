@@ -196,7 +196,7 @@ test('Cursor rule file has valid frontmatter and the core rules', () => {
 test('Claude plugin manifest is a valid manifest with a skill and an MCP server', () => {
   const manifest = JSON.parse(read('claude/.claude-plugin/plugin.json'));
   assert.equal(manifest.name, 'unslopme');
-  assert.equal(manifest.version, '1.3.0');
+  assert.equal(manifest.version, '1.4.0');
   assert.equal(manifest.license, 'MIT');
   assert.ok(manifest.description.length > 60);
   assert.equal(typeof manifest.author, 'object');

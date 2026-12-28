@@ -37,8 +37,8 @@ type MegaKey = 'templates' | 'labs' | 'tools' | 'resources' | null;
 
 const QUICK_TEMPLATE_VIEWS = [
   {
-    label: 'All 917 live templates',
-    desc: 'Full directory with live previews and filter drawer',
+    label: `All ${catalogStats.templateCount.toLocaleString('en-US')} live templates`,
+    desc: 'Full directory with instant previews and filter drawer',
     href: '/templates/',
   },
   {

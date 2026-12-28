@@ -26,7 +26,7 @@ const ids = (findings) => findings.map((finding) => finding.id);
 
 const DEAD_HOVER = `<html><head><style>
   .btn { background: #14b8a6; color: #04110f; }
-  .btn:hover { cursor: pointer; }
+  @media (hover: hover) { .btn:hover { cursor: pointer; } }
 </style></head><body>
   <button class="btn">Send invoice</button>
   <button class="btn">Save draft</button>
@@ -145,8 +145,8 @@ describe('uncontained-stream', () => {
 });
 
 describe('gates catalogue', () => {
-  it('lists the two 1.3.0 gates with static and runtime halves', () => {
-    assert.deepEqual(gateIds(), ['hover-delta', 'zero-cls-streaming']);
+  it('lists the gates with static and runtime halves', () => {
+    assert.deepEqual(gateIds(), ['hover-delta', 'zero-cls-streaming', 'restraint-cssom']);
     for (const gate of GATES) {
       assert.ok(gate.static.length >= 1, `${gate.id} needs a static rule`);
       assert.ok(gate.runtime.length >= 1, `${gate.id} needs a runtime check`);

@@ -1,0 +1,639 @@
+/* SPIN ARCHIVE — the 3D hero stage: canvas, editorial info, curved timeline, controls, CSS fallback. */
+
+.hero {
+  position: relative;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--bg);
+  transition: background-color 0.45s var(--ease-out);
+}
+
+.hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+  animation: fadeIn 0.7s var(--ease-out) both;
+}
+
+.hero__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--vignette), var(--hero-top);
+}
+
+.hero__bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'info controls'
+    'timeline timeline';
+  align-items: end;
+  gap: clamp(8px, 1.5vh, 16px) 20px;
+  padding: clamp(16px, 3.2vh, 32px) var(--pad-x) clamp(10px, 2vh, 22px);
+  pointer-events: none;
+}
+
+.hero__bottom > * {
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------------------------ editorial block */
+
+.hero__info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  max-width: min(600px, 64vw);
+}
+
+.hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.hero__meta span + span {
+  position: relative;
+  margin-left: 6px;
+  padding-left: 14px;
+}
+
+.hero__meta span + span::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--rule-strong);
+}
+
+.hero__title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(40px, 4.6vw, 68px);
+  line-height: 0.96;
+  letter-spacing: -0.014em;
+  color: var(--text);
+  text-wrap: balance;
+  text-shadow: 0 2px 34px color-mix(in srgb, var(--bg) 65%, transparent);
+}
+
+.hero__byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.hero__artist {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.005em;
+}
+
+.hero__genre {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.hero__liner {
+  max-width: 48ch;
+  font-size: 14.5px;
+  line-height: 1.52;
+  color: var(--text-2);
+  text-wrap: pretty;
+  text-shadow: 0 1px 18px color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.hero__swap {
+  display: inline-block;
+  animation: swapIn 0.5s var(--ease-out) both;
+}
+
+.hero__inspect {
+  margin-top: 1px;
+}
+
+/* ------------------------------------------------------------------ prev / next */
+
+.hero__controls {
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+  align-self: end;
+  padding-bottom: 2px;
+}
+
+.hero__pos {
+  min-width: 64px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.arrow-btn {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+}
+
+/* ------------------------------------------------------------------ curved timeline */
+
+.timeline {
+  grid-area: timeline;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  justify-self: center;
+}
+
+.timeline__rail {
+  width: 100%;
+}
+
+.timeline__inner {
+  position: relative;
+  height: 80px;
+  color: var(--text);
+}
+
+.timeline__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.timeline__fill {
+  transition: stroke-dasharray 0.75s var(--ease-out);
+}
+
+.tl-tick {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  color: var(--text);
+  z-index: 2;
+}
+
+.tl-tick__mark {
+  display: block;
+  width: 2px;
+  height: 11px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 42%, transparent);
+  transition: transform 0.4s var(--ease-spring), background-color 0.28s var(--ease-out), width 0.35s var(--ease-spring), height 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-out);
+}
+
+.tl-tick.is-active .tl-tick__mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 14%, transparent), 0 0 20px color-mix(in srgb, var(--text) 42%, transparent);
+}
+
+.tl-tick:active .tl-tick__mark {
+  transform: scaleY(0.6) scaleX(2.4);
+}
+
+.tl-tick__year {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: tickYearIn 0.4s var(--ease-spring) both;
+}
+
+@keyframes tickYearIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 7px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.timeline__end {
+  position: absolute;
+  bottom: -2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.timeline__end--start {
+  left: 1.6%;
+}
+
+.timeline__end--end {
+  right: 1.6%;
+}
+
+/* ------------------------------------------------------------------ CSS 3D fallback stack */
+
+.hero--fallback {
+  background:
+    radial-gradient(60% 52% at 52% 36%, color-mix(in srgb, var(--surface-2) 90%, transparent) 0%, transparent 72%),
+    var(--bg);
+}
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.fallback__stage {
+  position: absolute;
+  inset: 0;
+  perspective: 1400px;
+  perspective-origin: 50% 36%;
+  transform-style: preserve-3d;
+}
+
+.fb-case {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: clamp(150px, 20vw, 232px);
+  aspect-ratio: 1.42 / 1.25;
+  margin-left: calc(clamp(150px, 20vw, 232px) / -2);
+  margin-top: calc(clamp(150px, 20vw, 232px) / 1.25 / 1.42 / -2);
+  border-radius: 8px 16px 16px 8px;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.24, 0.86, 0.26, 1), opacity 0.4s var(--ease-out);
+  box-shadow: 0 28px 54px -20px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--rule-strong);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fb-case__face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #101216;
+}
+
+.fb-case__face canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fb-case__gloss {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.04) 20%, transparent 40%, transparent 70%, rgba(255, 255, 255, 0.12) 86%, transparent 100%);
+  pointer-events: none;
+}
+
+.fb-case__spine {
+  display: none;
+}
+
+.fb-case__disc {
+  position: absolute;
+  left: 56%;
+  top: 50%;
+  width: 82%;
+  aspect-ratio: 1;
+  margin: -41% 0 0 -41%;
+  border-radius: 50%;
+  transform: translateZ(26px);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(226, 230, 238, 0.95) 0 12%, rgba(226, 230, 238, 0.3) 12% 14%, transparent 14%),
+    conic-gradient(from 210deg, #ff4d8d, #ffd447, #6fe8a8, #59e1ff, #8c7bff, #ff4d8d 55%, #ffd447 70%, #6fe8a8 85%, #ff4d8d);
+  -webkit-mask: radial-gradient(circle, transparent 0 5.5%, #000 6% 100%);
+  mask: radial-gradient(circle, transparent 0 5.5%, #000 6% 100%);
+  animation: fbDiscSpin 7s linear infinite;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes fbDiscSpin {
+  to {
+    transform: translateZ(26px) rotate(360deg);
+  }
+}
+
+.fallback--shelf .fb-case {
+  top: 36%;
+  width: 46px;
+  aspect-ratio: 1.42 / 1.25;
+  margin-left: -23px;
+  margin-top: calc(clamp(150px, 20vw, 232px) / 1.25 / 1.42 / -2);
+}
+
+.fallback--shelf .fb-case.is-active {
+  width: clamp(150px, 20vw, 232px);
+  margin-left: calc(clamp(150px, 20vw, 232px) / -2);
+  z-index: 40;
+}
+
+.fallback--shelf .fb-case:not(.is-active) .fb-case__face {
+  display: none;
+}
+
+.fallback--shelf .fb-case:not(.is-active) .fb-case__spine {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-radius: inherit;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 6px 0 10px -6px rgba(255, 255, 255, 0.3), 0 16px 30px -14px rgba(0, 0, 0, 0.55);
+}
+
+.fb-case__spine-cat {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.fb-case__spine-title {
+  writing-mode: vertical-rl;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.fb-case__spine-artist {
+  writing-mode: vertical-rl;
+  font-size: 9.5px;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.fallback--shelf .fb-case.is-active .fb-case__spine {
+  display: none;
+}
+
+@media (hover: hover) {
+  .fb-case:hover {
+    filter: brightness(1.06);
+  }
+}
+
+.fb-case:active {
+  filter: brightness(0.94);
+}
+
+/* ------------------------------------------------------------------ hover (pointer-capable only) */
+
+@media (hover: hover) {
+  .arrow-btn:hover {
+    background: var(--text);
+    color: var(--bg);
+    border-color: transparent;
+  }
+
+  .tl-tick:hover .tl-tick__mark {
+    transform: scaleY(1.55);
+    background: var(--text);
+  }
+
+  .tl-tick.is-active:hover .tl-tick__mark {
+    transform: scale(1.25);
+  }
+
+  .tl-tick:hover .tl-tick__year {
+    letter-spacing: 0.1em;
+  }
+}
+
+/* ------------------------------------------------------------------ responsive: tablet & mobile portrait */
+
+@media (max-width: 1023px) {
+  .hero__info {
+    max-width: min(520px, 72vw);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero__bottom {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'info'
+      'controls'
+      'timeline';
+    gap: 2px;
+    padding-bottom: 8px;
+    padding-top: 12px;
+  }
+
+  .hero__info {
+    max-width: 100%;
+    gap: 7px;
+  }
+
+  .hero__title {
+    font-size: clamp(34px, 10.4vw, 46px);
+  }
+
+  .hero__artist {
+    font-size: 14.5px;
+  }
+
+  .hero__liner {
+    font-size: 13.5px;
+    max-width: 42ch;
+  }
+
+  .hero__controls {
+    justify-self: end;
+    padding: 2px 0 4px;
+  }
+
+  .hero__pos {
+    min-width: 52px;
+    font-size: 11px;
+  }
+
+  .timeline {
+    max-width: none;
+  }
+
+  .timeline__rail {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -6px;
+    padding: 0 6px;
+  }
+
+  .timeline__rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .timeline__inner {
+    min-width: 760px;
+    height: 70px;
+  }
+
+  .fb-case {
+    top: 27%;
+    width: clamp(140px, 44vw, 190px);
+    margin-left: calc(clamp(140px, 44vw, 190px) / -2);
+    margin-top: calc(clamp(140px, 44vw, 190px) / 1.25 / 1.42 / -2);
+  }
+
+  .fallback--shelf .fb-case {
+    top: 28%;
+  }
+
+  .fallback--shelf .fb-case.is-active {
+    width: clamp(140px, 44vw, 190px);
+    margin-left: calc(clamp(140px, 44vw, 190px) / -2);
+  }
+}
+
+/* Narrow inline timelines scroll horizontally so 44px tick targets never overlap. */
+@media (max-width: 820px) {
+  .timeline__rail {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .timeline__rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .timeline__inner {
+    min-width: 740px;
+  }
+}
+
+/* ------------------------------------------------------------------ responsive: phone landscape (short viewport) */
+
+@media (max-height: 560px) and (orientation: landscape) {
+  :root {
+    --header-h: 58px;
+  }
+
+  .hero__bottom {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 46%);
+    grid-template-areas:
+      'info timeline'
+      'info controls';
+    gap: 2px 22px;
+    padding-bottom: 8px;
+    padding-top: 8px;
+  }
+
+  .hero__info {
+    max-width: none;
+    gap: 4px;
+  }
+
+  .hero__title {
+    font-size: clamp(26px, 5.2vh + 0.8vw, 36px);
+  }
+
+  .hero__byline {
+    gap: 2px 10px;
+  }
+
+  .hero__artist {
+    font-size: 13.5px;
+  }
+
+  .hero__genre {
+    font-size: 12px;
+  }
+
+  .hero__liner {
+    display: none;
+  }
+
+  .hero__inspect {
+    min-height: 44px;
+    margin-top: -4px;
+  }
+
+  .hero__controls {
+    justify-self: end;
+    padding-bottom: 4px;
+  }
+
+  .timeline {
+    max-width: none;
+  }
+
+  .timeline__rail {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .timeline__rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .timeline__inner {
+    height: 54px;
+    min-width: 740px;
+  }
+
+  .tl-tick__year {
+    bottom: 32px;
+    font-size: 10.5px;
+  }
+
+  .timeline__end {
+    display: none;
+  }
+
+  .fb-case {
+    top: 30%;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) and (max-width: 760px) {
+  .hero__bottom {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 44%);
+  }
+}

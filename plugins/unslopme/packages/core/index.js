@@ -36,6 +36,11 @@ export {
   runInteractionChecks,
 } from './rules/craft-interaction.js';
 export {
+  RESTRAINT_RULES,
+  restraintRuleIds,
+  runRestraintChecks,
+} from './rules/craft-restraint.js';
+export {
   GATES,
   GATE_THRESHOLDS,
   gateIds,
@@ -127,6 +132,7 @@ import { SLOP_INDICATORS, runSlopIndicators, listIndicators } from './rules/slop
 import { craftChecklist, runCraftChecks } from './rules/craft-3d-audio.js';
 import { STATIC_UI_RULES, runStaticUiChecks } from './rules/craft-static-ui.js';
 import { INTERACTION_RULES, runInteractionChecks } from './rules/craft-interaction.js';
+import { RESTRAINT_RULES, restraintRuleIds, runRestraintChecks } from './rules/craft-restraint.js';
 import { STACK_CATEGORIES, STACK_SKILLS, listSkillLibraries, recommendStack, stackHintsFor, stackMarkdown } from './rules/stack-skills.js';
 import { formatStackTerminal, formatStackMarkdown, formatRecommendation } from './format/stack.js';
 import { securityRuleIds, listSecurityPoints, SECURITY_POINTS, runSecurityChecks } from './rules/security-privacy.js';
@@ -161,6 +167,9 @@ const unslopme = {
   runStaticUiChecks,
   INTERACTION_RULES,
   runInteractionChecks,
+  RESTRAINT_RULES,
+  restraintRuleIds,
+  runRestraintChecks,
   STACK_CATEGORIES,
   STACK_SKILLS,
   listSkillLibraries,

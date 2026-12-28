@@ -100,7 +100,7 @@ const MCP_TOOLS_LIST = [
   {
     name: 'search_templates',
     args: 'query?, category?, stack?, tone?, color?, style?, limit?',
-    desc: 'Typo-tolerant search across 917 deployed portfolio templates.',
+    desc: `Typo-tolerant search across ${catalogStats.templateCount.toLocaleString('en-US')} deployed portfolio templates.`,
   },
   {
     name: 'get_template_code',
@@ -110,7 +110,7 @@ const MCP_TOOLS_LIST = [
   {
     name: 'list_component_taxonomy',
     args: '(none)',
-    desc: 'Returns the 6 React Bits-inspired groups mapped to all 26 Shelf categories and 8 packs.',
+    desc: `Returns the 6 React Bits-inspired groups mapped to all 26 Shelf categories and ${catalogStats.packCount} packs.`,
   },
   {
     name: 'search_components',

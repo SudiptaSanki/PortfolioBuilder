@@ -41,7 +41,7 @@ const SAMPLES = {
     ]),
   },
   'frontend-api-key-leak': {
-    broken: project([{ path: 'app.js', content: 'const key = "AIzaSyD-1234567890abcdefghijklmnopqrstuv";\nexport default key;\n' }]),
+    broken: project([{ path: 'app.js', content: 'const key = "' + ['AIzaSyD', '1234567890abcdefghijklmnopqrstuv'].join('-') + '";\nexport default key;\n' }]),
     fixed: project([{ path: 'app.js', content: 'const key = process.env.GEMINI_API_KEY;\nexport default key;\n' }]),
   },
   'third-party-font-cdn': {

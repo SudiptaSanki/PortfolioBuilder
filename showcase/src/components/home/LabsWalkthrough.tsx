@@ -40,7 +40,7 @@ const STEP_META: Array<{ label: string; caption: string }> = [
   },
 ];
 
-const STEP_DURATION_MS = 3200;
+const STEP_DURATION_MS = 5500;
 
 function compileWalkthroughHtml(step: WalkthroughStep): {
   html: string;
@@ -172,6 +172,8 @@ ${bodyHtml}
 
 export default function LabsWalkthrough() {
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const stageBoxRef = useRef<HTMLDivElement | null>(null);
+  const [stageWidth, setStageWidth] = useState(1280);
   const [inView, setInView] = useState(false);
   const [deviceProfile, setDeviceProfile] = useState<DevicePreviewProfile>(
     SSR_DEFAULT_PREVIEW_PROFILE
@@ -182,7 +184,7 @@ export default function LabsWalkthrough() {
   const [interact, setInteract] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const prevUrlRef = useRef<string | null>(null);
+  const blobCacheRef = useRef<Map<WalkthroughStep, string>>(new Map());
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -211,28 +213,36 @@ export default function LabsWalkthrough() {
 
   const compiled = useMemo(() => compileWalkthroughHtml(step), [step]);
 
-  // Create isolated blob: preview URL for the active step and revoke superseded URL after replacement
+  // Cache compiled blob URL per step to avoid repeated blob creation/teardown churn
   useEffect(() => {
     if (!inView || typeof window === 'undefined') return;
-    const blob = new Blob([compiled.html], { type: 'text/html;charset=utf-8' });
-    const nextUrl = URL.createObjectURL(blob);
-    Promise.resolve().then(() => setPreviewUrl(nextUrl));
-    const oldUrl = prevUrlRef.current;
-    prevUrlRef.current = nextUrl;
-    if (oldUrl) {
-      const t = setTimeout(() => URL.revokeObjectURL(oldUrl), 1500);
-      return () => clearTimeout(t);
+    let url = blobCacheRef.current.get(step);
+    if (!url) {
+      const blob = new Blob([compiled.html], { type: 'text/html;charset=utf-8' });
+      url = URL.createObjectURL(blob);
+      blobCacheRef.current.set(step, url);
     }
-  }, [compiled.html, inView]);
+    const nextUrl = url;
+    Promise.resolve().then(() => setPreviewUrl(nextUrl));
+  }, [compiled.html, inView, step]);
 
   useEffect(() => {
+    const cache = blobCacheRef.current;
     return () => {
-      if (prevUrlRef.current) {
-        URL.revokeObjectURL(prevUrlRef.current);
-        prevUrlRef.current = null;
-      }
+      cache.forEach((u) => URL.revokeObjectURL(u));
+      cache.clear();
     };
   }, []);
+
+  useEffect(() => {
+    const el = stageBoxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => setStageWidth(el.clientWidth || 1280);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [compiled.viewport]);
 
   // Auto-advance loop
   useEffect(() => {
@@ -330,29 +340,41 @@ export default function LabsWalkthrough() {
         </div>
       </div>
 
-      {/* Sandboxed blob: Preview Stage */}
+      {/* Sandboxed blob: Preview Stage (tall unclipped desktop viewport) */}
       <div className="flex flex-col items-center bg-[#060608] p-3 sm:p-5">
         <div
-          className={`relative w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#f8f7f3] transition-[max-width] duration-300 ${
+          ref={stageBoxRef}
+          className={`relative h-[540px] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#f8f7f3] transition-[max-width] duration-300 sm:h-[640px] lg:h-[740px] ${
             compiled.viewport === 'mobile' ? 'max-w-[390px]' : 'max-w-full'
           }`}
-          style={{ height: 480 }}
         >
           {inView && previewUrl ? (
-            <iframe
-              key={previewUrl}
-              src={previewUrl}
-              title={`Visual Page Studio live step: ${compiled.title}`}
-              sandbox="allow-scripts"
-              referrerPolicy="no-referrer"
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 0,
-                pointerEvents: interact ? 'auto' : 'none',
-                display: 'block',
-              }}
-            />
+            (() => {
+              const isDesktop = compiled.viewport === 'desktop';
+              const virtualW = 1360;
+              const scale = isDesktop ? Math.min(1, stageWidth / virtualW) : 1;
+              return (
+                <iframe
+                  key={previewUrl}
+                  src={previewUrl}
+                  title={`Visual Page Studio live step: ${compiled.title}`}
+                  sandbox="allow-scripts"
+                  referrerPolicy="no-referrer"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: isDesktop ? virtualW : '100%',
+                    height: isDesktop ? `${100 / scale}%` : '100%',
+                    border: 0,
+                    pointerEvents: interact ? 'auto' : 'none',
+                    transform: isDesktop ? `scale(${scale})` : 'none',
+                    transformOrigin: 'top left',
+                    display: 'block',
+                  }}
+                />
+              );
+            })()
           ) : (
             <div className="flex h-full items-center justify-center bg-[#0e0e12] text-xs text-[#a1a1aa]">
               Real template preview loads as you scroll here.

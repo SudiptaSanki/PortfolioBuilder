@@ -29,13 +29,14 @@ test('list_gates is registered with an id enum', () => {
   assert.ok(tool.description.includes('Zero-CLS'));
 });
 
-test('list_gates returns both gates as Markdown by default', async () => {
+test('list_gates returns all gates as Markdown by default', async () => {
   const result = await callTool('list_gates', {});
   assert.equal(result.isError, false);
   assert.match(result.content[0].text, /# UnslopMe gates/);
   assert.match(result.content[0].text, /Hover-Delta Gate/);
   assert.match(result.content[0].text, /Zero-CLS Streaming/);
-  assert.equal(result.structuredContent.gates.length, 2);
+  assert.equal(result.structuredContent.gates.length, 3);
+  assert.match(result.content[0].text, /Radical Restraint/);
 });
 
 test('list_gates filters to one gate and returns JSON on request', async () => {

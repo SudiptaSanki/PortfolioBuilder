@@ -268,11 +268,7 @@ export default function FilmRollShowcase({
       const ratio = reelTemplates.length > 1 ? clamped / (reelTemplates.length - 1) : 0;
       const targetY = elTop - stickyStart + ratio * scrollable;
 
-      if (window.__pbLenis) {
-        window.__pbLenis.scrollTo(targetY, { duration: 0.9 });
-      } else {
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
-      }
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
     },
     [reelTemplates.length, compactMode]
   );

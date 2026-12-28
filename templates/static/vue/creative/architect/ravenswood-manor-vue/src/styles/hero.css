@@ -1,0 +1,135 @@
+/* Ravenswood Estate — 3D stage, overlays, hover tag, static fallback hall. */
+.stage {
+  position: relative; height: 100svh; min-height: min(580px, 100svh); overflow: hidden;
+  background: #0B0F15; isolation: isolate;
+}
+.stage__canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; outline: none; }
+
+.stage::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 150px; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(7, 11, 16, 0.72) 0%, rgba(7, 11, 16, 0.28) 55%, rgba(7, 11, 16, 0) 100%);
+}
+.stage::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 52%; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(7, 11, 16, 0) 0%, rgba(7, 11, 16, 0.5) 58%, rgba(7, 11, 16, 0.86) 100%);
+}
+
+.stage__caption {
+  position: absolute; z-index: 3; pointer-events: none;
+  left: clamp(20px, 5vw, 76px); bottom: clamp(26px, 6vh, 62px);
+  max-width: min(480px, calc(100% - 40px));
+}
+.stage__cap-stack { display: grid; }
+.stage__cap-stack > * { grid-area: 1 / 1; }
+.stage__numeral { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.05em; color: var(--amber-soft); margin-bottom: 10px; text-shadow: 0 2px 18px rgba(5, 8, 12, 0.9); }
+.stage__numeral span { opacity: 0.6; }
+.stage__title { font-family: var(--serif); font-weight: 600; font-size: clamp(42px, 5.6vw, 80px); line-height: 0.95; letter-spacing: -0.018em; color: #F3F6F9; text-wrap: balance; text-shadow: 0 4px 40px rgba(5, 8, 12, 0.75); }
+.stage__blurb { margin-top: 14px; font-size: 15.5px; line-height: 1.6; color: rgba(220, 228, 236, 0.88); max-width: 42ch; text-wrap: pretty; text-shadow: 0 2px 16px rgba(5, 8, 12, 0.9); }
+.stage__scroll {
+  pointer-events: auto; margin-top: 20px; display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 0; min-height: 44px; color: #F1F5F9; font-weight: 600; font-size: 13.5px; text-decoration: none;
+  border-bottom: 1px solid rgba(220, 228, 236, 0.35);
+  transition: color 0.25s ease, border-color 0.25s ease, gap 0.3s var(--ease);
+}
+.stage__scroll svg { transition: transform 0.3s var(--ease); }
+@media (hover: hover) {
+  .stage__scroll:hover { color: var(--amber-soft); border-color: var(--amber); gap: 11px; }
+  .stage__scroll:hover svg { transform: translateY(2px); }
+}
+.stage__scroll:active { transform: scale(0.98); }
+
+.cap-enter-active, .cap-leave-active { transition: opacity 0.34s ease, transform 0.46s var(--ease); }
+.cap-enter-from { opacity: 0; transform: translateY(14px); }
+.cap-leave-to { opacity: 0; transform: translateY(-8px); }
+
+.stage__hint {
+  position: absolute; z-index: 3; right: clamp(20px, 4vw, 58px); bottom: clamp(28px, 5vh, 58px);
+  display: inline-flex; align-items: center; gap: 8px; pointer-events: none;
+  font-family: var(--mono); font-size: 11.5px; color: rgba(220, 228, 236, 0.68); letter-spacing: 0.005em;
+  padding: 9px 13px; border-radius: 11px; background: rgba(10, 15, 21, 0.5);
+  border: 1px solid rgba(220, 228, 236, 0.1);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.stage__hint svg { flex: none; color: var(--amber-soft); }
+@media (max-width: 1120px) { .stage__hint { display: none; } }
+
+.stage__tag {
+  position: absolute; top: 0; left: 0; z-index: 5; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: -54px 0 0 16px; padding: 9px 13px 9px 11px; border-radius: 12px;
+  background: rgba(12, 17, 24, 0.9); border: 1px solid rgba(232, 155, 74, 0.5);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font-weight: 600; font-size: 12.5px; color: #F1F5F9; white-space: nowrap;
+  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.7);
+  will-change: transform;
+}
+.stage__tag-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); animation: tagPulse 1.6s ease-in-out infinite; }
+.stage__tag-act { color: var(--amber-soft); font-weight: 500; padding-left: 9px; border-left: 1px solid var(--line); }
+@keyframes tagPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.82); } }
+
+.stage__veil {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6;
+  display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 14px;
+  background: rgba(10, 15, 21, 0.82); border: 1px solid var(--line); color: var(--frost);
+  font-family: var(--mono); font-size: 12.5px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.stage__veil--load { top: auto; bottom: 13%; transform: translateX(-50%); }
+.stage__veil-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); animation: tagPulse 1.3s ease-in-out infinite; }
+.veil-enter-active, .veil-leave-active { transition: opacity 0.3s ease; }
+.veil-enter-from, .veil-leave-to { opacity: 0; }
+
+@media (max-width: 700px) {
+  .stage__caption { bottom: 24px; left: 18px; max-width: calc(100% - 36px); }
+  .stage__blurb { font-size: 14px; margin-top: 10px; max-width: 34ch; }
+  .stage__scroll { margin-top: 12px; }
+  .stage__title { font-size: clamp(38px, 11.5vw, 54px); }
+}
+
+/* ── Static fallback hall (?no3d / no WebGL) ────────────────────────── */
+.static-hall { position: absolute; inset: 0; background: #0B0F15; overflow: hidden; }
+.static-hall__art { width: 100%; height: 100%; }
+.static-hall.mode--lantern {
+  --sh-top: #0c1118; --sh-mid: #192028; --sh-low: #221a14;
+  --sh-wall-a: #3a4450; --sh-wall-b: #232b35;
+  --sh-floor-a: #2a2c2f; --sh-floor-b: #14161a;
+  --sh-tile-a: #3d434a; --sh-tile-b: #1b2026;
+  --sh-moon: #d6e3f2; --sh-glow: #ffb066; --sh-glass: #dce4ec;
+}
+.static-hall.mode--moonlit {
+  --sh-top: #050b16; --sh-mid: #0d1a2c; --sh-low: #10202e;
+  --sh-wall-a: #31445c; --sh-wall-b: #192534;
+  --sh-floor-a: #1b2836; --sh-floor-b: #0a1018;
+  --sh-tile-a: #25364a; --sh-tile-b: #0f1924;
+  --sh-moon: #eaf2ff; --sh-glow: #8fb8ee; --sh-glass: #cfe4fa;
+}
+.static-hall .static-hall__art { transition: filter 0.5s ease; }
+.static-hall__note {
+  position: absolute; left: clamp(18px, 4vw, 56px); bottom: clamp(20px, 5vh, 48px); z-index: 4;
+  width: min(430px, calc(100% - 36px)); padding: 18px 18px 16px; border-radius: 18px;
+  background: rgba(10, 15, 21, 0.82); border: 1px solid var(--line-strong);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.static-hall__kicker { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--amber-soft); margin-bottom: 8px; }
+.static-hall__note p:not(.static-hall__kicker) { font-size: 13.5px; color: #B4C0CC; line-height: 1.58; }
+.static-hall__clues { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.static-hall__clue {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; text-align: left;
+  border-radius: 12px; border: 1px solid rgba(232, 155, 74, 0.42); background: rgba(232, 155, 74, 0.09);
+  color: var(--amber-soft); font-weight: 600; font-size: 13.5px; cursor: pointer;
+  transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+}
+.static-hall__clue-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); flex: none; }
+.static-hall__clue:active { transform: scale(0.97); }
+@media (hover: hover) { .static-hall__clue:hover { background: var(--amber); color: #12171e; } }
+
+@media (min-width: 1000px) {
+  .stage.is-fallback .static-hall__note { left: auto; right: clamp(20px, 4vw, 58px); bottom: clamp(26px, 5vh, 52px); width: 360px; }
+  .stage.is-fallback .stage__blurb { max-width: 36ch; }
+}
+@media (max-width: 999px) {
+  .stage.is-fallback .static-hall__note { left: 12px; right: 12px; bottom: 12px; width: auto; padding: 14px; }
+  .stage.is-fallback .static-hall__note p:not(.static-hall__kicker) { display: none; }
+  .stage.is-fallback .stage__caption { top: 132px; bottom: auto; left: 18px; }
+  .stage.is-fallback .stage__blurb { display: none; }
+  .stage.is-fallback .stage__title { font-size: clamp(34px, 9.5vw, 48px); }
+}

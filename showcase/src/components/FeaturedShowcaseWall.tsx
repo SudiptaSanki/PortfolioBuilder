@@ -1,19 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Eye, Pause, Play, Shuffle } from 'lucide-react';
 import catalogStats from '@/data/catalog-stats.json';
 import TemplatePreviewModal from '@/components/TemplatePreviewModal';
 import { fetchFullCatalog, getLoadedCatalog } from '@/lib/catalogLoader';
-import { resolveTemplateUrl } from '@/lib/urlResolver';
+import { resolvePreviewThumbUrl } from '@/lib/urlResolver';
 import { getLuminance, getSafeAccentColor } from '@/lib/colorContrast';
-import {
-  detectDevicePreviewProfile,
-  SSR_DEFAULT_PREVIEW_PROFILE,
-  type DevicePreviewProfile,
-} from '@/lib/deviceCapability';
 import { sampleShowcaseRows, type ShowcaseRowSpec } from '@/lib/showcaseSampler';
 
 interface FeaturedShowcaseWallProps {
@@ -22,7 +17,6 @@ interface FeaturedShowcaseWallProps {
 }
 
 const PER_ROW = 6;
-const TILE_LOAD_TIMEOUT_MS = 4000;
 const SHOWCASE_EXCLUDED_IDS: string[] = Array.isArray((catalogStats as any).excludedFromShowcaseIds)
   ? (catalogStats as any).excludedFromShowcaseIds
   : [];
@@ -30,22 +24,13 @@ const SHOWCASE_EXCLUDED_TAGS: string[] = Array.isArray((catalogStats as any).exc
   ? (catalogStats as any).excludedFromShowcaseTags
   : [];
 
-function getWallBudget(profile: DevicePreviewProfile): {
-  maxLive: number;
-  concurrent: number;
-  staggerMs: number;
-  exclude3d: boolean;
-} {
-  if (profile.tier === 'high') {
-    return { maxLive: 12, concurrent: 3, staggerMs: 90, exclude3d: false };
-  }
-  if (profile.tier === 'balanced') {
-    return { maxLive: 9, concurrent: 2, staggerMs: 140, exclude3d: false };
-  }
-  if (profile.tier === 'light') {
-    return { maxLive: 4, concurrent: 1, staggerMs: 220, exclude3d: true };
-  }
-  return { maxLive: 2, concurrent: 1, staggerMs: 360, exclude3d: true };
+/**
+ * Prioritize templates with verified global edge WebP thumbnails so every card
+ * in the 3-row moving wall renders instantaneously like Dribbble with zero iframe lag.
+ */
+function pickThumbBackedPool(pool: any[]): any[] {
+  const withThumbs = pool.filter((t) => Boolean(resolvePreviewThumbUrl(t)));
+  return withThumbs.length >= PER_ROW * 3 ? withThumbs : pool;
 }
 
 export default function FeaturedShowcaseWall({
@@ -55,14 +40,11 @@ export default function FeaturedShowcaseWall({
   const [selectedTemplate, setSelectedTemplate] = useState<any | null>(null);
   const [motionPaused, setMotionPaused] = useState(false);
   const [inView, setInView] = useState(false);
-  const [docHidden, setDocHidden] = useState(false);
   const [shuffleKey, setShuffleKey] = useState(0);
-  const [deviceProfile, setDeviceProfile] = useState<DevicePreviewProfile>(
-    SSR_DEFAULT_PREVIEW_PROFILE
-  );
-  // Deterministic SSR initial sample; upgraded when wall approaches viewport
+
+  // Deterministic SSR initial sample; upgraded with fresh random sample once near viewport
   const [rows, setRows] = useState<ShowcaseRowSpec[]>(() =>
-    sampleShowcaseRows(templates, {
+    sampleShowcaseRows(pickThumbBackedPool(templates), {
       perRow: PER_ROW,
       randomize: false,
       excludeIds: SHOWCASE_EXCLUDED_IDS,
@@ -70,58 +52,45 @@ export default function FeaturedShowcaseWall({
     })
   );
 
-  // Staggered live-iframe queue state across all 3 moving rows
-  const [mountedIds, setMountedIds] = useState<Set<string>>(() => new Set());
-  const [loadedIds, setLoadedIds] = useState<Set<string>>(() => new Set());
-  const [timedOutIds, setTimedOutIds] = useState<Set<string>>(() => new Set());
-
   const sectionRef = useRef<HTMLElement | null>(null);
   const fullPoolRef = useRef<any[]>(getLoadedCatalog() || templates);
-  const profileRef = useRef<DevicePreviewProfile>(SSR_DEFAULT_PREVIEW_PROFILE);
   const fetchedCatalogRef = useRef(false);
-  const loadedIdsRef = useRef<Set<string>>(new Set());
-  const tileTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  // Detect browser/device tier on mount (do not fetch 1.15 MB catalog until near viewport)
+  // Track visibility so marquee animations pause automatically when off-screen
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const profile = detectDevicePreviewProfile();
-    profileRef.current = profile;
-    const raf = requestAnimationFrame(() => setDeviceProfile(profile));
-    const onVisibility = () => setDocHidden(document.hidden);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      const raf = requestAnimationFrame(() => setInView(true));
+      return () => cancelAnimationFrame(raf);
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(Boolean(entries[0]?.isIntersecting));
+      },
+      { rootMargin: '260px 0px', threshold: 0.01 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
-  // Lazy-fetch full catalog once the wall approaches viewport and shuffle cleanly
+  // Lazy-fetch full catalog once the wall approaches viewport and deal a fresh thumb-backed set
   useEffect(() => {
     if (!inView || fetchedCatalogRef.current || typeof window === 'undefined') return;
     fetchedCatalogRef.current = true;
     let active = true;
-    const budget = getWallBudget(profileRef.current);
 
     const dealFresh = (pool: any[]) => {
       if (!active) return;
       fullPoolRef.current = pool;
-      tileTimersRef.current.forEach((t) => clearTimeout(t));
-      tileTimersRef.current.clear();
       setRows(
-        sampleShowcaseRows(pool, {
+        sampleShowcaseRows(pickThumbBackedPool(pool), {
           perRow: PER_ROW,
           randomize: true,
-          exclude3d: budget.exclude3d,
-          max3dPerRow: budget.exclude3d ? 0 : 1,
           excludeIds: SHOWCASE_EXCLUDED_IDS,
           excludeTags: SHOWCASE_EXCLUDED_TAGS,
         })
       );
-      setMountedIds(new Set());
-      loadedIdsRef.current = new Set();
-      setLoadedIds(new Set());
-      setTimedOutIds(new Set());
       setShuffleKey((k) => k + 1);
     };
 
@@ -143,141 +112,20 @@ export default function FeaturedShowcaseWall({
     };
   }, [inView, templates]);
 
-  // Activate/suspend live iframes based on viewport visibility
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      const raf = requestAnimationFrame(() => setInView(true));
-      return () => cancelAnimationFrame(raf);
-    }
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        setInView(Boolean(entries[0]?.isIntersecting));
-      },
-      { rootMargin: '320px 0px', threshold: 0.01 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  // Build interleaved load priority across rows; right-scrolling rows start visible at the right edge
-  const interleavedIds = useMemo(() => {
-    const ids: string[] = [];
-    for (let col = 0; col < PER_ROW; col++) {
-      for (const row of rows) {
-        const pickIdx =
-          row.direction === 'right' ? Math.max(0, row.templates.length - 1 - col) : col;
-        const item = row.templates[pickIdx];
-        if (!item) continue;
-        const resolved = resolveTemplateUrl(item);
-        if (resolved.isAvailable && resolved.embeddable) {
-          ids.push(String(item.id || item.path || item.name));
-        }
-      }
-    }
-    return ids;
-  }, [rows]);
-
-  const shouldRenderIframes = inView && !docHidden;
-
-  // Pump staggered auto-loading iframes cleanly within device budget + safety timeouts
-  useEffect(() => {
-    if (!shouldRenderIframes || interleavedIds.length === 0) return;
-
-    const budget = getWallBudget(deviceProfile);
-    const targetIds = interleavedIds.slice(0, budget.maxLive);
-    let idx = 0;
-    let cancelled = false;
-    const timers: Array<ReturnType<typeof setTimeout>> = [];
-    const perTileTimers = tileTimersRef.current;
-
-    const mountNextBatch = () => {
-      if (cancelled || idx >= targetIds.length) return;
-      const batch = targetIds.slice(idx, idx + budget.concurrent);
-      idx += batch.length;
-
-      setMountedIds((prev) => {
-        const next = new Set(prev);
-        for (const id of batch) next.add(id);
-        return next;
-      });
-
-      for (const id of batch) {
-        if (perTileTimers.has(id) || loadedIdsRef.current.has(id)) continue;
-        const st = setTimeout(() => {
-          perTileTimers.delete(id);
-          if (loadedIdsRef.current.has(id)) return;
-          setTimedOutIds((prev) => {
-            if (prev.has(id)) return prev;
-            const next = new Set(prev);
-            next.add(id);
-            return next;
-          });
-        }, TILE_LOAD_TIMEOUT_MS);
-        perTileTimers.set(id, st);
-      }
-
-      if (idx < targetIds.length) {
-        const t = setTimeout(mountNextBatch, budget.staggerMs * 4);
-        timers.push(t);
-      }
-    };
-
-    const startTimer = setTimeout(mountNextBatch, 120);
-    timers.push(startTimer);
-
-    return () => {
-      cancelled = true;
-      timers.forEach((t) => clearTimeout(t));
-      perTileTimers.forEach((t) => clearTimeout(t));
-      perTileTimers.clear();
-    };
-  }, [shouldRenderIframes, interleavedIds, deviceProfile, shuffleKey]);
-
   const handleShuffle = useCallback(() => {
-    const budget = getWallBudget(profileRef.current);
-    tileTimersRef.current.forEach((t) => clearTimeout(t));
-    tileTimersRef.current.clear();
     setRows(
-      sampleShowcaseRows(fullPoolRef.current, {
+      sampleShowcaseRows(pickThumbBackedPool(fullPoolRef.current), {
         perRow: PER_ROW,
         randomize: true,
-        exclude3d: budget.exclude3d,
-        max3dPerRow: budget.exclude3d ? 0 : 1,
         excludeIds: SHOWCASE_EXCLUDED_IDS,
         excludeTags: SHOWCASE_EXCLUDED_TAGS,
       })
     );
-    setMountedIds(new Set());
-    loadedIdsRef.current = new Set();
-    setLoadedIds(new Set());
-    setTimedOutIds(new Set());
     setShuffleKey((k) => k + 1);
   }, []);
 
-  const markLoaded = useCallback((id: string) => {
-    const timer = tileTimersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      tileTimersRef.current.delete(id);
-    }
-    loadedIdsRef.current.add(id);
-    setTimedOutIds((prev) => {
-      if (!prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-    setLoadedIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-  }, []);
-
   const totalDisplay = totalCount ?? catalogStats.templateCount;
+  const effectivePaused = motionPaused || !inView || Boolean(selectedTemplate);
 
   if (!rows.length) return null;
 
@@ -294,8 +142,9 @@ export default function FeaturedShowcaseWall({
             See them in action
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
-            Live previews across our newest releases, mid-journey builds, and classic archive.
-            Hover any row to pause, shuffle for a fresh set, or select a tile to inspect.
+            Instant edge-cached previews across our newest releases, mid-journey builds, and classic
+            archive. Hover any row to pause, shuffle for a fresh set, or click any card to inspect
+            the live site.
           </p>
         </div>
 
@@ -338,9 +187,8 @@ export default function FeaturedShowcaseWall({
         </div>
       </div>
 
-      {/* Three Living Bidirectional Streams */}
+      {/* Three Zero-Lag Hardware-Accelerated Streams */}
       <div className="relative mt-10 space-y-6 sm:space-y-7">
-        {/* Subtle Edge Fade Masks */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 z-20 hidden w-16 bg-gradient-to-r from-[#060608] to-transparent sm:block sm:w-24"
@@ -355,7 +203,7 @@ export default function FeaturedShowcaseWall({
             <div className="mx-auto flex max-w-[1400px] items-center justify-between px-5 sm:px-6">
               <span className="text-xs font-medium text-[#a1a1aa]">{row.label}</span>
               <span className="font-mono text-[11px] text-[#71717a]">
-                {row.templates.length} live sites
+                {row.templates.length} sites · click to launch live
               </span>
             </div>
 
@@ -363,7 +211,7 @@ export default function FeaturedShowcaseWall({
               <div
                 className="pb-drift-track gap-4 px-5 sm:gap-5 sm:px-8"
                 data-dir={row.direction}
-                data-paused={motionPaused ? 'true' : 'false'}
+                data-paused={effectivePaused ? 'true' : 'false'}
                 style={
                   {
                     '--pb-drift-duration': `${row.durationSec}s`,
@@ -373,13 +221,9 @@ export default function FeaturedShowcaseWall({
                 {row.templates.map((t, colIdx) => {
                   const id = String(t.id || t.path || `${row.era}-${colIdx}`);
                   return (
-                    <LiveShowcaseTile
+                    <EdgePreviewTile
                       key={id}
                       template={t}
-                      mounted={shouldRenderIframes && mountedIds.has(id)}
-                      loaded={loadedIds.has(id)}
-                      timedOut={timedOutIds.has(id)}
-                      onLoad={() => markLoaded(id)}
                       onSelect={() => setSelectedTemplate(t)}
                     />
                   );
@@ -398,71 +242,37 @@ export default function FeaturedShowcaseWall({
   );
 }
 
-function LiveShowcaseTile({
+function EdgePreviewTile({
   template,
-  mounted,
-  loaded,
-  timedOut,
-  onLoad,
   onSelect,
 }: {
   template: any;
-  mounted: boolean;
-  loaded: boolean;
-  timedOut: boolean;
-  onLoad: () => void;
   onSelect: () => void;
 }) {
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const [scale, setScale] = useState(0.32);
   const [imgFailed, setImgFailed] = useState(false);
 
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const update = () => {
-      const w = el.clientWidth || 400;
-      setScale(w / 1280);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const resolved = resolveTemplateUrl(template);
+  const thumb = resolvePreviewThumbUrl(template);
   const palette = template.palette || { bg: '#131318', fg: '#f4f4f5', accent: '#e7b86b' };
   const isLight = getLuminance(palette.bg) > 0.45;
   const safeAccent = getSafeAccentColor(palette.bg, palette.fg, palette.accent);
   const mutedFg = isLight ? 'rgba(24,24,27,0.72)' : 'rgba(244,244,245,0.72)';
   const subtleSurface = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
   const subtleBorder = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
-  const isLoading = mounted && !loaded && !timedOut;
-  const showScreenshot =
-    !imgFailed &&
-    template.previewKind === 'screenshot' &&
-    typeof template.preview === 'string' &&
-    template.preview.startsWith('https://');
-  const sandboxAttr = resolved.isSameOriginFallback
-    ? 'allow-scripts'
-    : 'allow-scripts allow-same-origin';
+  const showImage = Boolean(thumb && !imgFailed);
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      aria-label={`Inspect ${template.name}`}
+      aria-label={`Inspect ${template.name} live`}
       className="group relative flex w-[320px] shrink-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#111114] text-left transition-colors duration-300 hover:border-white/30 sm:w-[390px] lg:w-[440px]"
     >
-      {/* Live 16:10 Viewport Stage */}
+      {/* Dribbble-style 16:10 Edge WebP Stage (ZERO background iframes!) */}
       <div
-        ref={stageRef}
-        className={`relative aspect-[16/10] w-full overflow-hidden ${
-          isLoading ? (isLight ? 'pb-shimmer pb-shimmer-light' : 'pb-shimmer') : ''
-        }`}
+        className="relative aspect-[16/10] w-full overflow-hidden"
         style={{ backgroundColor: palette.bg, color: palette.fg }}
       >
-        {/* Instant high-contrast architectural card underneath */}
+        {/* Instant zero-CLS architectural base underneath */}
         <div
           className="absolute inset-0 flex flex-col justify-between p-4 sm:p-5"
           style={{ backgroundColor: palette.bg }}
@@ -502,48 +312,32 @@ function LiveShowcaseTile({
           </div>
         </div>
 
-        {/* Verified Screenshot Thumbnail Underneath (when available) */}
-        {showScreenshot && (
+        {/* Edge-Cached WebP Screenshot Thumbnail */}
+        {showImage && thumb && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={template.preview}
+            src={thumb.src}
             alt={template.name}
+            width={720}
+            height={450}
             loading="lazy"
             decoding="async"
-            onError={() => setImgFailed(true)}
-            className="absolute inset-0 z-[2] h-full w-full object-cover object-top"
-          />
-        )}
-
-        {/* Auto-Loaded Real Live Iframe (no loading="lazy" so budget-selected right-edge tiles boot immediately) */}
-        {mounted && resolved.isAvailable && resolved.embeddable && (
-          <iframe
-            src={resolved.previewUrl}
-            title={template.name}
-            onLoad={onLoad}
-            sandbox={sandboxAttr}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: 1280,
-              height: 800,
-              border: 'none',
-              pointerEvents: 'none',
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
-              background: palette.bg,
-              opacity: loaded ? 1 : 0,
-              transition: 'opacity 350ms cubic-bezier(0.22, 1, 0.36, 1)',
-              zIndex: 3,
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (thumb.fallbackSrc && img.src !== thumb.fallbackSrc) {
+                img.src = thumb.fallbackSrc;
+              } else {
+                setImgFailed(true);
+              }
             }}
+            className="absolute inset-0 z-[2] h-full w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
           />
         )}
 
         {/* Quiet Hover Inspect Pill */}
         <div className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#09090b]/90 px-2.5 py-1 text-xs font-medium text-[#f4f4f5] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
           <Eye className="h-3.5 w-3.5 text-[#e7b86b]" />
-          <span>Inspect</span>
+          <span>Inspect live</span>
         </div>
       </div>
 

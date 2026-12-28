@@ -25,8 +25,8 @@ describe('craft checklist', () => {
   });
 
   it('lists twelve craft rules with unique ids', () => {
-    assert.equal(CRAFT_RULES.length, 12);
-    assert.equal(new Set(craftRuleIds()).size, 12);
+    assert.equal(CRAFT_RULES.length, 20);
+    assert.equal(new Set(craftRuleIds()).size, 20);
   });
 });
 

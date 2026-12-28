@@ -1,0 +1,381 @@
+/* ==========================================================================
+   Kurogane Studio — the void floor grid and the curved 3D S-ribbon.
+   ========================================================================== */
+
+/* ---- Receding floor grid (fixed in space while cards glide above) ------- */
+.floor {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64vh;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 620px;
+  perspective-origin: 50% 0%;
+}
+
+.floor__refl {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.refl {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: calc(var(--cw) * 1.0);
+  height: 122px;
+  margin-left: calc(var(--cw) * -0.5);
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center 62%;
+  filter: blur(18px) saturate(1.5) brightness(0.82);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.34s var(--ease), filter 0.34s var(--ease);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 34%, rgba(0, 0, 0, 0) 96%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 34%, rgba(0, 0, 0, 0) 96%);
+  will-change: transform, opacity;
+}
+
+/* Hovering a card lights its reflection on the grid. */
+.refl.is-hot {
+  opacity: 0.92 !important;
+  filter: blur(11px) saturate(1.95) brightness(1.38);
+}
+
+.floor__plane {
+  position: absolute;
+  left: -80%;
+  right: -80%;
+  top: 7%;
+  height: 300%;
+  transform-origin: 50% 0 0;
+  transform: rotateX(76.5deg);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 90px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.17) 0 1px, transparent 1px 90px);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.9) 7%, #000 34%, rgba(0, 0, 0, 0.5) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.9) 7%, #000 34%, rgba(0, 0, 0, 0.5) 100%);
+  opacity: 0.86;
+}
+
+.floor__horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.24) 50%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0.65;
+}
+
+.floor__fade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.42) 9%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.22) 100%),
+    radial-gradient(80% 80% at 50% 30%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* ---- 3D stage & ribbon plane -------------------------------------------- */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  perspective: 1500px;
+  perspective-origin: 50% 44%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage.is-grabbing {
+  cursor: grabbing;
+}
+
+.ribbon {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  will-change: transform;
+}
+
+.rcard {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: var(--cw);
+  height: var(--ch);
+  margin-left: calc(var(--cw) / -2);
+  margin-top: calc(var(--ch) / -2);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #131313;
+  box-shadow:
+    0 56px 96px -34px rgba(0, 0, 0, 0.96),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.rcard__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.001);
+  filter: saturate(1.05) contrast(1.02);
+  transition: transform 1.15s var(--ease), filter 0.5s var(--ease);
+}
+
+.rcard:hover .rcard__img {
+  transform: scale(1.06);
+  filter: saturate(1.12) contrast(1.03);
+}
+
+.rcard__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.34) 27%, rgba(0, 0, 0, 0) 56%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0) 24%);
+}
+
+.rcard__dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #000;
+  opacity: var(--dim, 0);
+  transition: opacity 0.55s var(--ease);
+}
+
+.rcard:hover .rcard__dim {
+  opacity: 0;
+}
+
+.rcard__meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 20px 20px;
+  pointer-events: none;
+}
+
+.rcard__text {
+  min-width: 0;
+}
+
+.rcard__kicker {
+  display: block;
+  margin-bottom: 7px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.65);
+}
+
+.rcard__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: #fff;
+  text-wrap: balance;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+}
+
+/* Arrow button: scales and lifts on hover. */
+.rcard__arrow {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #000;
+  transform: translate3d(0, 0, 0) scale(1);
+  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.6);
+  transition:
+    transform 0.45s var(--ease),
+    background-color 0.35s var(--ease),
+    color 0.35s var(--ease),
+    box-shadow 0.45s var(--ease);
+}
+
+.rcard:hover .rcard__arrow,
+.rcard:focus-within .rcard__arrow {
+  transform: translate3d(4px, -4px, 0) scale(1.16);
+  background: #000;
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.68),
+    0 16px 30px -10px rgba(0, 0, 0, 0.82);
+}
+
+.rcard__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rcard__hit:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -6px;
+}
+
+.ribbon-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--pad-y) + 1px);
+  transform: translateX(-50%);
+  margin: 0;
+  z-index: 30;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ribbon-hint i {
+  font-style: normal;
+  margin: 0 4px;
+  opacity: 0.55;
+}
+
+/* ---- Responsive ribbon -------------------------------------------------- */
+@media (max-width: 900px) {
+  .rcard {
+    border-radius: 20px;
+  }
+
+  .rcard__hit {
+    border-radius: 20px;
+  }
+
+  .rcard__meta {
+    padding: 18px 16px 16px;
+  }
+
+  .rcard__title {
+    font-size: 23px;
+  }
+
+  .rcard__arrow {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 700px) {
+  .stage {
+    perspective: 1100px;
+    perspective-origin: 50% 43%;
+  }
+
+  .rcard {
+    top: 46%;
+    border-radius: 18px;
+  }
+
+  .rcard__hit {
+    border-radius: 18px;
+  }
+
+  .rcard__title {
+    font-size: 21px;
+  }
+
+  .rcard__kicker {
+    font-size: 8.5px;
+  }
+
+  .rcard__arrow {
+    width: 38px;
+    height: 38px;
+  }
+
+  .ribbon-hint {
+    display: none;
+  }
+
+  .floor {
+    height: 58vh;
+  }
+
+  .refl {
+    height: 110px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .rcard {
+    top: 47%;
+    border-radius: 18px;
+  }
+
+  .rcard__meta {
+    padding: 14px 14px 13px;
+  }
+
+  .rcard__title {
+    font-size: 20px;
+  }
+
+  .rcard__kicker {
+    font-size: 8px;
+    margin-bottom: 5px;
+  }
+
+  .rcard__arrow {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ribbon-hint {
+    display: none;
+  }
+
+  .floor {
+    height: 68vh;
+  }
+}
+
+@media (hover: none) {
+  .stage {
+    cursor: default;
+  }
+}

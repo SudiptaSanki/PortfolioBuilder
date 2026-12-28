@@ -125,16 +125,38 @@ when no applicable check fails.
 
 ## The runtime gates
 
-Two gates added in 1.3.0 pair a static rule with a measurement in headless
-Chromium. The **Hover-Delta Gate** hovers each button, link and card, then
+Three gates (v1.4.0) pair static rules with measurements in headless Chromium.
+The **Hover-Delta Gate** (1.3.0) hovers each button, link and card, then
 focuses it, and fails a control that looks identical at rest and under the
 pointer (inspired by ns-ui's Playwright gate). The **Zero-CLS Streaming &
-Reduced-Motion Gate** reads layout-shift entries, inspects live containers for
-reserved space, and counts canvas frames under emulated reduced motion
-(inspired by affectUI's streaming guide and easy-3dkit's 3D kit).
+Reduced-Motion Gate** (1.3.0) reads layout-shift entries, inspects live
+containers for reserved space, and counts canvas frames under emulated reduced
+motion (inspired by affectUI's streaming guide and easy-3dkit's 3D kit).
+
+The **Radical Restraint & CSSOM Craft Gate** (1.4.0) adds eight static rules
+and six runtime checks:
+
+- **Radical Restraint / anti-HUD** — `fake-hud-telemetry` (coordinates,
+  bearings, `MODE // DUSK`, `FIG. 01`, `01 / 06`, local-clock stamps),
+  `hud-stat-strip` (four or more numeric KPI tiles in the hero),
+  `pill-wall-cluster` (five or more pills or a hero button cluster) and
+  `allcaps-eyebrow`.
+- **ui-skills.com CSSOM craft** — `hover-outside-hover-media` (static) and
+  `hover-media-query` (runtime CSSOM), `ease-in-motion` (static) and
+  `ease-in-transition` (runtime CSSOM, also catches `scale(0)`),
+  `dialog-missing-overscroll` (static) and `dialog-overscroll` (runtime CSSOM).
+- **Live feedback & timing** — `transition-timing` (runtime CSSOM: state
+  transitions stay at or under 700ms with delays under 250ms) and
+  `active-feedback` (a real pointer holds each sampled control down and
+  compares its pressed computed style with its hovered state, so a control
+  with only a hover state is caught; the Hover-Delta, focus-visible and
+  dead-control checks already cover hover, keyboard focus and click).
+- **Touch & reduced-motion** — `touch-target-undersized` (static) and
+  `touch-targets` (runtime, 44×44px minimum on every visible control), with the
+  existing `reduced-motion` / `canvas-motion` checks guarding the motion.
 
 ```bash
-npx unslopme audit src/              # the two static rules
+npx unslopme audit src/              # static rules, now 20 craft checks
 npx unslopme-verify --dir dist/      # the runtime checks at three viewports
 npx unslopme stack ui --need "agent chat streaming"
 ```
@@ -142,9 +164,22 @@ npx unslopme stack ui --need "agent chat streaming"
 Over MCP: `list_gates` and the `unslopme://rules/gates` resource. Over HTTP:
 `GET /gates`. The precise thresholds are in [`docs/RULES.md`](docs/RULES.md#the-runtime-gates).
 
+### Clone X-Ray bridge
+
+[`tools/clone-xray/extract.mjs`](../../tools/clone-xray/extract.mjs) writes
+`tokens.json`, `hover-effects.json`, `animations.json` (including its
+`cssSignals`: hover-rule wrapping, ease-in, scale(0), reduced-motion),
+`blueprint.json` (with `audit.flags`: `allcaps-eyebrows`, `decorative-numbering`,
+`arrow-spam`, `hover-outside-hover-media`, `ease-in-opens`, `scale-zero`,
+`images-missing-aspect-ratio`, plus `controlsUnder44`) and a `spec.json`.
+UnslopMe v1.4.0 reads those findings as its own rule ids, so the rebuild you
+write from the X-ray is gated on exactly what the X-ray flagged. The full
+mapping and the extract → rebuild → audit → verify loop is in
+[`docs/CLONE-XRAY.md`](docs/CLONE-XRAY.md).
+
 ## Verification
 
-- **644 tests** — 393 core, 94 CLI, 104 MCP, 41 HTTP, 12 adapters with `npm test`,
+- **664 tests** with `npm test` (20 of them cover the v1.4.0 rules and gate),
   plus 17 browser tests in `packages/verify-harness` (`node --test
   packages/verify-harness/test`), which need Playwright or Puppeteer with a
   Chromium build.

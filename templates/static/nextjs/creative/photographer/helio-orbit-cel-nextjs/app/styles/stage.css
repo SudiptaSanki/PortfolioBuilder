@@ -1,0 +1,332 @@
+/* Helio & Orbit — the fixed cel-shaded orrery stage, spark intro and hover tooltip. */
+
+.orrery {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--space);
+  overflow: hidden;
+}
+.orrery__canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  touch-action: pan-y;
+}
+.orrery__canvas:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -5px;
+}
+.orrery__vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(14, 26, 43, 0) 40%, rgba(6, 12, 21, 0.55) 100%),
+    linear-gradient(180deg, rgba(8, 17, 29, 0.55) 0, rgba(8, 17, 29, 0) 17%, rgba(8, 17, 29, 0) 76%, rgba(8, 17, 29, 0.66) 100%);
+}
+.orrery__grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.15;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.6'/></svg>");
+}
+
+.orrery__fallback {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(880px, 94vw);
+  height: auto;
+  transform: translate(-50%, -50%);
+  opacity: 0.95;
+}
+
+.orrery__tip {
+  position: fixed;
+  z-index: 76;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  transform: translate(18px, 20px);
+  background: var(--parchment);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.orrery__tip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------------ ignite the spark intro */
+
+.spark {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(420px, 94vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-align: center;
+}
+.spark__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(112px, 11.5vw, 148px);
+  aspect-ratio: 1;
+}
+.spark__halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(620px, 132vw);
+  aspect-ratio: 1.16;
+  transform: translate(-50%, -52%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(8, 17, 29, 0.84) 0%, rgba(8, 17, 29, 0.66) 38%, rgba(8, 17, 29, 0.18) 60%, rgba(8, 17, 29, 0) 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+.spark__orb {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff0c8 0%, #f4c96a 22%, #e6b450 46%, #d96b43 80%, #9c3f22 100%);
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 5.5px var(--parchment), 0 18px 70px rgba(217, 107, 67, 0.55);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s;
+}
+.spark__orb::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: 2px solid rgba(9, 13, 20, 0.5);
+  pointer-events: none;
+}
+.spark__orb::after {
+  content: '';
+  position: absolute;
+  right: 22%;
+  bottom: 24%;
+  width: 12%;
+  height: 12%;
+  border-radius: 50%;
+  background: rgba(9, 13, 20, 0.5);
+  pointer-events: none;
+}
+.spark__orb:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 5.5px var(--gold), 0 24px 90px rgba(230, 180, 80, 0.66);
+}
+.spark__orb:active {
+  transform: scale(0.96);
+}
+.spark__orbit {
+  position: absolute;
+  inset: -22px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(242, 233, 216, 0.66);
+  animation: orbit-spin 18s linear infinite;
+  pointer-events: none;
+}
+.spark__orbit i {
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--ink);
+}
+.spark__core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.spark__flare {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+}
+.spark__flare--a {
+  left: 8%;
+  top: 20%;
+  width: 44%;
+  height: 30%;
+  border: 2.5px solid transparent;
+  border-bottom-color: rgba(9, 13, 20, 0.5);
+  border-left-color: rgba(9, 13, 20, 0.5);
+  transform: rotate(-26deg);
+}
+.spark__flare--b {
+  right: 12%;
+  bottom: 16%;
+  width: 30%;
+  height: 22%;
+  border: 2px solid transparent;
+  border-top-color: rgba(9, 13, 20, 0.42);
+  border-right-color: rgba(9, 13, 20, 0.42);
+  transform: rotate(-18deg);
+}
+.spark__flare--c {
+  left: 20%;
+  top: 13%;
+  width: 34%;
+  height: 20%;
+  background: radial-gradient(ellipse at center, rgba(255, 247, 226, 0.92), rgba(255, 247, 226, 0) 70%);
+}
+@keyframes orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+.spark__label {
+  position: relative;
+  z-index: 3;
+  margin-top: 30px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  text-indent: 0.34em;
+  color: var(--gold);
+  text-shadow: 0 2px 16px rgba(8, 17, 29, 0.95);
+}
+.spark__hint {
+  position: relative;
+  z-index: 3;
+  margin-top: 9px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-transform: uppercase;
+  color: rgba(242, 233, 216, 0.58);
+  text-shadow: 0 2px 10px rgba(8, 17, 29, 0.95);
+}
+
+/* burst */
+.spark__burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 400px;
+  height: 400px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.spark__burst svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 50%;
+}
+.spark__burst line {
+  stroke: var(--parchment);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.spark__burst-ring {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.spark__burst-ring--2 {
+  stroke: var(--rust);
+  stroke-width: 2.5;
+}
+.spark.is-bursting .spark__burst,
+.spark.is-bursting .spark__burst-ring {
+  opacity: 1;
+}
+.spark.is-bursting .spark__burst svg {
+  animation: burst-pop 0.66s cubic-bezier(0.16, 0.8, 0.25, 1) both;
+}
+.spark.is-bursting .spark__burst-ring {
+  animation: burst-ring 0.72s cubic-bezier(0.16, 0.8, 0.25, 1) both;
+}
+.spark.is-bursting .spark__burst-ring--2 {
+  animation-delay: 0.07s;
+}
+.spark.is-bursting .spark__orb {
+  animation: orb-fire 0.62s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+.spark.is-bursting .spark__label,
+.spark.is-bursting .spark__hint {
+  animation: fade-out 0.34s ease-out both;
+}
+@keyframes burst-pop {
+  0% { opacity: 0; transform: scale(0.38); }
+  22% { opacity: 1; transform: scale(0.86); }
+  55% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes burst-ring {
+  0% { opacity: 0; transform: scale(0.4); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+@keyframes orb-fire {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.34); filter: brightness(1.35); }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+/* hero scroll cue after the spark — nothing to restyle */
+@media (max-width: 640px) {
+  .spark {
+    top: 40%;
+  }
+  .spark__label {
+    font-size: 10.5px;
+    letter-spacing: 0.28em;
+  }
+  .orrery__vignette {
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(14, 26, 43, 0) 34%, rgba(6, 12, 21, 0.62) 100%),
+      linear-gradient(180deg, rgba(8, 17, 29, 0.6) 0, rgba(8, 17, 29, 0) 14%, rgba(8, 17, 29, 0) 70%, rgba(8, 17, 29, 0.72) 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark.is-bursting .spark__burst {
+    display: none !important;
+  }
+}

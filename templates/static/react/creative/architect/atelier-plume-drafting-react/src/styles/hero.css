@@ -1,0 +1,460 @@
+/* Hero: one quiet drafting sheet. Headline, one line of copy, handwritten notes,
+   the cobalt ink-wash pavilion, plain text mode links, whisper-quiet edge coordinates. */
+.hero {
+  position: relative;
+  min-height: 100svh;
+  padding-top: var(--nav-h);
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 1px solid var(--ink);
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(48% 44% at 55% 58%, rgba(30, 78, 216, 0.1), rgba(30, 78, 216, 0) 72%);
+}
+
+.hero__copy {
+  position: absolute;
+  top: calc(var(--nav-h) + clamp(20px, 4.2vh, 44px));
+  left: var(--pad);
+  z-index: 4;
+  width: min(62vw, 820px);
+  pointer-events: none;
+}
+
+.hero__copy a {
+  pointer-events: auto;
+}
+
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.hero__eyebrow i {
+  width: 4px;
+  height: 4px;
+  background: var(--red);
+  transform: rotate(45deg);
+  display: inline-block;
+}
+
+.hero__title {
+  margin-top: clamp(12px, 2vh, 22px);
+  font-size: clamp(2.7rem, 6.9vw, 6.5rem);
+  line-height: 0.89;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.hero__title-em {
+  position: relative;
+  display: inline-block;
+  color: var(--cobalt);
+}
+
+.swash {
+  position: absolute;
+  left: -1%;
+  bottom: -0.15em;
+  width: 102%;
+  height: 0.17em;
+  overflow: visible;
+}
+
+.swash path {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s ease 0.5s;
+}
+
+.hero.is-ready .swash path {
+  stroke-dashoffset: 0;
+}
+
+.hero__lede {
+  margin-top: clamp(14px, 2.2vh, 24px);
+  max-width: 46ch;
+  font-size: clamp(14.5px, 1.15vw, 17px);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.hero__link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--cobalt);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.hero__link:hover {
+  color: var(--cobalt);
+}
+
+.hand--hero {
+  position: absolute;
+  left: calc(100% + 20px);
+  top: 26px;
+  width: 150px;
+  transform: rotate(-4deg);
+  font-size: 23px;
+}
+
+.hand--hero svg {
+  width: 60px;
+  height: 28px;
+  margin: 2px 0 0 14px;
+}
+
+/* --- Stage ------------------------------------------------------------------- */
+.hero__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+}
+
+.hero__stage[data-dragging='1'] .hero__canvas {
+  cursor: grabbing;
+}
+
+.hero__canvas:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: -5px;
+}
+
+.hero__fallback {
+  display: none;
+}
+
+.no-webgl .hero__canvas {
+  display: none;
+}
+
+.no-webgl .hero__fallback {
+  display: block;
+  position: absolute;
+  top: 22%;
+  right: 6%;
+  width: min(58vw, 620px);
+}
+
+/* --- Pins: small numbered markers projected from the 3D model ----------------- */
+.hero__pins {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.6s ease 0.25s;
+}
+
+.hero.is-ready .pin {
+  opacity: 1;
+}
+
+.pin[data-visible='0'] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.pin__no {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(250, 252, 255, 0.92);
+  border: 1px solid var(--cobalt);
+  color: var(--cobalt-deep);
+  font-family: var(--f-mono);
+  font-size: 10px;
+  font-weight: 700;
+  transition: transform 0.2s var(--ease), background 0.2s ease, color 0.2s ease;
+}
+
+.pin:hover .pin__no,
+.pin:focus-visible .pin__no {
+  background: var(--cobalt);
+  color: #fff;
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.pin__tag {
+  position: absolute;
+  left: 20px;
+  top: -9px;
+  padding: 3px 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.pin:hover .pin__tag,
+.pin:focus-visible .pin__tag {
+  opacity: 1;
+  transform: none;
+}
+
+/* --- Handwritten note pointing at the model ----------------------------------- */
+.hero__note-model {
+  position: absolute;
+  z-index: 6;
+  right: clamp(22px, 4vw, 62px);
+  top: 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  transform: rotate(-3deg);
+  pointer-events: none;
+}
+
+.hero__note-model svg {
+  width: 74px;
+  height: 34px;
+}
+
+/* --- Whisper-quiet edge footer: text mode links + 1:50 sheet coordinates ------- */
+.hero__foot {
+  position: absolute;
+  z-index: 8;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.hero__modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 18px;
+  pointer-events: auto;
+}
+
+.hero__mode {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+}
+
+.hero__mode::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s var(--ease);
+}
+
+.hero__mode:hover {
+  color: var(--ink);
+}
+
+.hero__mode.is-active {
+  color: var(--cobalt-deep);
+}
+
+.hero__mode.is-active::after {
+  transform: scaleX(1);
+}
+
+.hero__reset {
+  color: var(--ink-3);
+}
+
+.hero__coords {
+  display: flex;
+  gap: 16px;
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.hero__coords b {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+@media (hover: none) {
+  .hero__coord-xy {
+    display: none;
+  }
+}
+
+/* --- Responsive ---------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .hero__note-model {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+  }
+
+  .hero__copy {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: auto;
+    max-width: none;
+    padding: 18px 18px 0;
+  }
+
+  .hero__title {
+    margin-top: 12px;
+    font-size: clamp(2.55rem, 12vw, 4.2rem);
+  }
+
+  .hero__lede {
+    margin-top: 14px;
+    font-size: 14.5px;
+    max-width: 44ch;
+  }
+
+  .hand--hero {
+    display: none;
+  }
+
+  .hero__stage {
+    position: relative;
+    inset: auto;
+    flex: 1 1 auto;
+    min-height: 390px;
+  }
+
+  .hero__foot {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    gap: 10px;
+  }
+
+  .hero__modes {
+    gap: 0 13px;
+  }
+
+  .hero__mode {
+    font-size: 9.5px;
+    letter-spacing: 0.09em;
+  }
+
+  .hero__coords {
+    font-size: 9px;
+    gap: 10px;
+  }
+
+  .pin__no {
+    width: 28px;
+    height: 28px;
+    font-size: 9.5px;
+  }
+
+  .regmark {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) and (max-height: 520px) {
+  .hero {
+    min-height: auto;
+  }
+
+  .hero__copy {
+    padding-top: 10px;
+  }
+
+  .hero__title {
+    font-size: 2rem;
+    margin-top: 6px;
+  }
+
+  .hero__lede {
+    display: none;
+  }
+
+  .hero__stage {
+    flex: none;
+    height: 220px;
+    min-height: 220px;
+  }
+}

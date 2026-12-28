@@ -10,6 +10,7 @@ import { createFinding } from '../lib/findings.js';
 import { buildLineIndex, lineAt, excerpt } from '../lib/text.js';
 import { STATIC_UI_RULES } from './craft-static-ui.js';
 import { INTERACTION_RULES } from './craft-interaction.js';
+import { RESTRAINT_RULES } from './craft-restraint.js';
 
 function findAll(text, pattern) {
   const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
@@ -276,6 +277,7 @@ export const CRAFT_RULES = [
   },
   ...STATIC_UI_RULES,
   ...INTERACTION_RULES,
+  ...RESTRAINT_RULES,
 ];
 
 export function craftRuleIds() {

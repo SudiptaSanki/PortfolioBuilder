@@ -2,7 +2,7 @@
  * Help text. Kept in one place so `--help` and the README stay aligned.
  */
 
-const VERSION_LINE = 'unslopme 1.3.0';
+const VERSION_LINE = 'unslopme 1.4.0';
 
 const MAIN = `${VERSION_LINE}
 

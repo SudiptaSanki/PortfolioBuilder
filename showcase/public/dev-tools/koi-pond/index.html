@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Koi Pond — Living Background #01</title>
+  <meta name="description" content="A photorealistic, interactive koi pond that lives behind your website headline. Real koi cutouts swim on a mesh spine, sunlight breathes across mossy rocks, lily pads and maple leaves drift, and your pointer draws ripples. Zero dependencies, Canvas 2D.">
+  <meta name="theme-color" content="#061a16">
+  <link rel="stylesheet" href="./src/demo.css">
+</head>
+<body>
+  <!-- Engine mounts its canvas inside this container -->
+  <div id="pond" class="pond" aria-hidden="true"></div>
+
+  <main class="stage">
+    <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span>Living Background · 01</p>
+
+    <div class="hero" id="hero">
+      <h1 class="hero__title" id="headline" contenteditable="true" spellcheck="false" role="textbox" aria-label="Editable sample headline">Your headline here</h1>
+      <p class="hero__sub">A real koi pond, alive behind your words. Move your pointer across the water, click to make a splash — or edit this headline and make it yours.</p>
+    </div>
+  </main>
+
+  <!-- Quiet floating control dock -->
+  <div class="dock" id="dock" data-koi-ui>
+    <button class="dock__toggle" id="dockToggle" type="button" aria-expanded="false" aria-controls="dockPanel">
+      <span class="dock__toggle-dot" aria-hidden="true"></span>
+      <span id="dockToggleLabel">Controls</span>
+      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+
+    <div class="dock__panel" id="dockPanel" role="group" aria-label="Koi pond controls">
+      <div class="ctl">
+        <span class="ctl__label" id="lblSpeed">Speed</span>
+        <div class="seg" role="group" aria-labelledby="lblSpeed">
+          <button class="seg__btn" type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+          <button class="seg__btn" type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button class="seg__btn" type="button" data-speed="2" aria-pressed="false">2×</button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <span class="ctl__label" id="lblFish">Fish mode</span>
+        <div class="seg" role="group" aria-labelledby="lblFish">
+          <button class="seg__btn" type="button" data-fishmode="scatter" aria-pressed="true">Scatter</button>
+          <button class="seg__btn" type="button" data-fishmode="curious" aria-pressed="false">Curious</button>
+        </div>
+      </div>
+
+      <span class="dock__sep" aria-hidden="true"></span>
+
+      <div class="ctl">
+        <span class="ctl__label" id="lblWater">Water</span>
+        <div class="seg" role="group" aria-labelledby="lblWater">
+          <button class="pill-btn" type="button" id="btnRipples" aria-pressed="true">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.3" opacity=".65"/><circle cx="8" cy="8" r="7.4" stroke="currentColor" stroke-width="1.2" opacity=".3"/></svg>
+            <span id="btnRipplesLabel">Ripples On</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <span class="ctl__label" id="lblHeadline">Headline</span>
+        <div class="seg" role="group" aria-labelledby="lblHeadline">
+          <button class="pill-btn" type="button" id="btnHeadline" aria-pressed="true">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 8s2.4-4.4 6.5-4.4S14.5 8 14.5 8s-2.4 4.4-6.5 4.4S1.5 8 1.5 8Z" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.9" fill="currentColor"/></svg>
+            <span id="btnHeadlineLabel">Showing</span>
+          </button>
+        </div>
+      </div>
+
+      <span class="dock__sep" aria-hidden="true"></span>
+
+      <div class="ctl ctl--actions">
+        <button class="pill-btn" type="button" id="btnPause" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" id="pauseIcon"><rect x="3.4" y="2.6" width="3.1" height="10.8" rx="1" fill="currentColor"/><rect x="9.5" y="2.6" width="3.1" height="10.8" rx="1" fill="currentColor"/></svg>
+          <span id="btnPauseLabel">Pause</span>
+        </button>
+        <button class="pill-btn pill-btn--code" type="button" id="btnCode">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.6 4.2 1.8 8l3.8 3.8M10.4 4.2 14.2 8l-3.8 3.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Code
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Code / integration drawer -->
+  <dialog class="drawer" id="codeDialog" aria-labelledby="drawerTitle" data-koi-ui>
+    <div class="drawer__inner">
+      <header class="drawer__head">
+        <div>
+          <p class="drawer__kicker">Koi Pond · Drop-in</p>
+          <h2 class="drawer__title" id="drawerTitle">Take the pond with you</h2>
+        </div>
+        <button class="drawer__close" type="button" id="drawerClose" aria-label="Close code drawer">
+          <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <div class="drawer__body">
+        <div class="tabs" role="tablist" aria-label="Integration snippets">
+          <button class="tab" type="button" role="tab" id="tab-react" aria-selected="true" aria-controls="panel-react" data-tab="react">React / TSX</button>
+          <button class="tab" type="button" role="tab" id="tab-html" aria-selected="false" aria-controls="panel-html" data-tab="html" tabindex="-1">HTML + CSS + JS</button>
+          <button class="tab" type="button" role="tab" id="tab-tailwind" aria-selected="false" aria-controls="panel-tailwind" data-tab="tailwind" tabindex="-1">Tailwind</button>
+        </div>
+
+        <section class="panel" role="tabpanel" id="panel-react" aria-labelledby="tab-react" data-panel="react">
+          <p class="panel__lead">Drop <code>KoiPond.tsx</code>, <code>src/koi-pond-engine.js</code> and the <code>assets/</code> folder beside your component, then place the pond behind any hero content.</p>
+          <div class="codeblock">
+            <div class="codeblock__bar">
+              <span class="codeblock__name">Hero.tsx</span>
+              <button class="copy-btn" type="button" data-copy="react" aria-label="Copy React snippet">
+                <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.4" stroke="currentColor" stroke-width="1.3"/><path d="M2 8V2.6C2 2.27 2.27 2 2.6 2H8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre><code id="code-react"></code></pre>
+          </div>
+        </section>
+
+        <section class="panel" role="tabpanel" id="panel-html" aria-labelledby="tab-html" data-panel="html" hidden>
+          <p class="panel__lead">No build step: one container, the engine module, and <code>assets/embedded-assets.js</code> (sprites as data URIs) — see <code>koi-pond.html</code> for a complete standalone page.</p>
+          <div class="codeblock">
+            <div class="codeblock__bar">
+              <span class="codeblock__name">index.html</span>
+              <button class="copy-btn" type="button" data-copy="html" aria-label="Copy HTML snippet">
+                <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.4" stroke="currentColor" stroke-width="1.3"/><path d="M2 8V2.6C2 2.27 2.27 2 2.6 2H8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre><code id="code-html"></code></pre>
+          </div>
+        </section>
+
+        <section class="panel" role="tabpanel" id="panel-tailwind" aria-labelledby="tab-tailwind" data-panel="tailwind" hidden>
+          <p class="panel__lead">Same component, Tailwind classes for layout. The pond wrapper accepts <code>className</code> and <code>style</code>; content sits above at <code>z-10</code>.</p>
+          <div class="codeblock">
+            <div class="codeblock__bar">
+              <span class="codeblock__name">HeroTailwind.tsx</span>
+              <button class="copy-btn" type="button" data-copy="tailwind" aria-label="Copy Tailwind snippet">
+                <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.4" stroke="currentColor" stroke-width="1.3"/><path d="M2 8V2.6C2 2.27 2.27 2 2.6 2H8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre><code id="code-tailwind"></code></pre>
+          </div>
+        </section>
+
+        <div class="guide">
+          <article class="guide__card">
+            <div class="guide__head"><span class="guide__num">01</span><h3 class="guide__name">Why a living pond?</h3></div>
+            <p>A still hero photograph holds attention for a moment, then sits frozen. This background keeps a real high-resolution Japanese pond photograph intact and brings it to life with four real koi cutouts swimming on a bending mesh spine, sunlight that breathes across the mossy rocks, drifting lily pads and maple leaves, and ripples that answer every pointer move. It reads as a place, not a picture — with no video weight and no WebGL.</p>
+          </article>
+          <article class="guide__card">
+            <div class="guide__head"><span class="guide__num">02</span><h3 class="guide__name">What is inside?</h3></div>
+            <p>Zero dependencies, pure Canvas 2D: <code>createKoiPond(container, options)</code> injects one absolutely-positioned canvas, cover-frames <code>pond-bed.webp</code>, layers screen-blended caustic ribbons, targets sunlight pools and shafts at the exact rock coordinates, slices each koi into 20 strips (amplitude 0.04 head → 0.18 torso → 0.95 tail) with a blurred submerged shadow, floats 5–6 lily pads and 6 leaves, and runs concentric dual-tone ripple physics. It pauses off-screen and on hidden tabs, honours <code>prefers-reduced-motion</code>, caps DPR at 2, and ships zero audio.</p>
+          </article>
+          <article class="guide__card">
+            <div class="guide__head"><span class="guide__num">03</span><h3 class="guide__name">How do I use it?</h3></div>
+            <p>Give a <code>position: relative</code> hero a full-bleed pond: use the React component (<code>speed</code>, <code>interactive</code>, <code>fishMode</code>, <code>fishCount</code>, <code>sunlight</code>, <code>paused</code>, <code>quality</code>) or call <code>createKoiPond</code> directly, then layer your copy above with <code>position: relative; z-index: 1</code>. Assets default to <code>./assets/web/*.webp</code>; pass <code>assets</code> to point anywhere or use the embedded data-URI bundle. To grow the family into a new scene — hill, river, sea, house, garden, tree — keep this engine and swap three things: the base photograph, the transparent cutout sprites, and the small <code>ROCKS</code> coordinate table.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Sprites as data URIs (window.KOI_POND_ASSETS) so text-only hosts work -->
+  <script src="./assets/embedded-assets.js"></script>
+  <script type="module" src="./src/demo.js"></script>
+</body>
+</html>

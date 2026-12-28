@@ -1,0 +1,373 @@
+@import './fonts.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Mainframe® v2 — Midnight Studio tokens
+   60% midnight surfaces · 30% cool chalk & steel · 10% tangerine signal
+   ───────────────────────────────────────────────────────────────────────────── */
+:root {
+  --ink: #070912;
+  --surface: #0e1220;
+  --surface-2: #151b2e;
+  --chalk: #f2f4f8;
+  --muted: #98a2b8;
+  --tangerine: #ff6a3d;
+  --cobalt: #5b7bff;
+  --line: rgba(255, 255, 255, 0.1);
+  --font-sans: 'Geist', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.25rem;
+    background: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--chalk);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01' on, 'cv11' on;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--tangerine);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--tangerine);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  img {
+    display: block;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .container-mf {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4.5vw, 4.5rem);
+  }
+
+  /* ── Hero stage: scroll-scrubbed CSS variables set by the rAF loop ───────── */
+  .hero-shell {
+    position: relative;
+    height: 175vh;
+    height: 175svh;
+  }
+
+  .hero-stage {
+    --p: 0;
+    --mx: 0;
+    --my: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    width: 100%;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--ink);
+  }
+
+  /* Luminous studio fallback behind the WebGL canvas (also the no-WebGL state). */
+  .stage-fallback {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(52% 60% at calc(20% - var(--p) * 14%) 82%, rgba(255, 106, 61, 0.34), transparent 70%),
+      radial-gradient(48% 58% at calc(82% + var(--p) * 10%) 30%, rgba(91, 123, 255, 0.3), transparent 72%),
+      linear-gradient(180deg, #05070f 0%, #0a0e1c 48%, #0b0f1e 60%, #05070f 100%);
+  }
+
+  .stage-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 600ms ease;
+  }
+  .stage-canvas[data-gl='ok'] {
+    opacity: 1;
+  }
+
+  /* Character: scroll lifts, drifts left, scales and tilts; pointer adds a counter tilt. */
+  .hero-character {
+    transform: translate3d(
+        calc(var(--mx) * -16px + var(--p) * -2.4vw),
+        calc(var(--my) * -9px + var(--p) * -5vh),
+        0
+      )
+      scale(calc(1 + var(--p) * 0.06))
+      rotate(calc(var(--p) * -1.5deg + var(--mx) * 0.9deg));
+    transform-origin: 50% 82%;
+    will-change: transform;
+  }
+
+  .hero-halo {
+    transform: translate3d(
+      calc(var(--mx) * 22px + var(--p) * 6vw),
+      calc(var(--my) * 14px + var(--p) * -7vh),
+      0
+    );
+    will-change: transform;
+  }
+
+  .hero-copy {
+    transform: translate3d(0, calc(var(--p) * -10vh), 0);
+    opacity: calc(1 - var(--p) * 1.55);
+    will-change: transform, opacity;
+  }
+
+  .hero-cue {
+    opacity: calc(1 - var(--p) * 4);
+  }
+
+  .hero-fore {
+    transform: translate3d(calc(var(--p) * 9vw), 0, 0) rotate(-14deg);
+  }
+
+  .tw-line {
+    min-height: 2.85em;
+  }
+  /* Reserve the final wrapped height of the two-line intro label so the web-font
+     swap and the blur→sharp reveal never move anything below them (Zero-CLS). */
+  .hero-label {
+    min-height: 2.6em;
+  }
+  .hero-fade-bottom {
+    background: linear-gradient(180deg, rgba(7, 9, 18, 0) 0%, rgba(7, 9, 18, 0.72) 62%, #070912 100%);
+  }
+
+  /* ── Case card hover (hover-capable pointers only) ──────────────────────── */
+  .case-card .case-img {
+    transition: transform 700ms cubic-bezier(0.22, 0.61, 0.36, 1), filter 500ms ease;
+  }
+  .case-card .case-chip {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  .case-card .case-rule {
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  @media (hover: hover) {
+    .case-card:hover .case-img {
+      transform: scale(1.045);
+      filter: saturate(1.06) brightness(1.04);
+    }
+    .case-card:hover .case-chip {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .case-card:hover .case-rule {
+      transform: scaleX(1);
+    }
+    .row-action:hover {
+      background: rgba(255, 255, 255, 0.045);
+    }
+    .row-action:hover .row-dot {
+      background: var(--tangerine);
+      transform: scale(1.25);
+    }
+    .row-action:hover .row-underline {
+      text-decoration-color: var(--tangerine);
+    }
+  }
+
+  /* ── Native dialogs ─────────────────────────────────────────────────────── */
+  dialog.mf-dialog {
+    border: 0;
+    padding: 0;
+    margin: auto;
+    background: transparent;
+    color: var(--chalk);
+    width: min(940px, calc(100vw - 1.5rem));
+    max-width: none;
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100svh - 1.5rem);
+    overflow: visible;
+  }
+  dialog.mf-dialog.mf-dialog--narrow {
+    width: min(660px, calc(100vw - 1.5rem));
+  }
+  dialog.mf-dialog::backdrop {
+    background: rgba(4, 6, 12, 0.74);
+    backdrop-filter: blur(8px);
+  }
+  .mf-dialog-panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100svh - 1.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.06) inset,
+      0 40px 90px -24px rgba(0, 0, 0, 0.85);
+  }
+  dialog[open] .mf-dialog-panel {
+    animation: dialog-in 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Soft page-edge glow used at the top of content sections */
+  .section-glow {
+    background:
+      radial-gradient(60% 42% at 14% 0%, rgba(91, 123, 255, 0.12), transparent 72%),
+      radial-gradient(46% 36% at 92% 8%, rgba(255, 106, 61, 0.1), transparent 74%);
+  }
+
+  /* Hairline feature list */
+  .hairline-list > * + * {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@layer utilities {
+  .text-shadow-soft {
+    text-shadow: 0 1px 24px rgba(4, 6, 12, 0.55);
+  }
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes cue-drop {
+  0% {
+    transform: translateY(-60%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(180%);
+    opacity: 0;
+  }
+}
+
+.cue-dot {
+  animation: cue-drop 2.1s cubic-bezier(0.55, 0.1, 0.45, 0.9) infinite;
+}
+
+/* Short landscape viewports (e.g. 844×390): compress the hero copy so the
+   typewriter and pills stay clear of the fixed navbar. */
+@media (max-height: 620px) {
+  .hero-copy {
+    padding-bottom: 1.25rem;
+  }
+  .hero-label,
+  .hero-type {
+    font-size: 15px !important;
+    line-height: 1.3 !important;
+  }
+  .hero-label {
+    min-height: 2.6em;
+  }
+  .tw-line {
+    min-height: 2.7em;
+  }
+  .hero-pill {
+    font-size: 12px !important;
+    min-height: 44px !important;
+    padding-left: 0.9rem !important;
+    padding-right: 0.9rem !important;
+  }
+  .hero-cue {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .hero-label {
+    min-height: 3.9em;
+  }
+}
+
+@media (max-width: 379px) {
+  .hero-label {
+    min-height: 5.2em;
+  }
+  .tw-line {
+    min-height: 4.15em;
+  }
+}
+
+/* Static, calm fallback for visitors who ask for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .hero-character,
+  .hero-halo,
+  .hero-copy,
+  .hero-fore {
+    transform: none !important;
+  }
+  .hero-copy {
+    opacity: 1 !important;
+  }
+  .cue-dot {
+    animation: none;
+    opacity: 0.8;
+    transform: none;
+  }
+}

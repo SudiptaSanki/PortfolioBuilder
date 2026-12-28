@@ -1,5 +1,5 @@
 /**
- * The 1.3.0 gates: the pairs of checks that a screenshot cannot pass for you.
+ * The 1.4.0 gates: the pairs of checks that a screenshot cannot pass for you.
  *
  * A static rule reads the source. A runtime gate measures the rendered page in
  * headless Chromium. Each gate below lists both halves, so an agent, a bot or a
@@ -30,6 +30,7 @@ export const GATE_THRESHOLDS = {
     'clip-path',
   ],
   framesPer600ms: 18,
+  touchTarget: 44,
 };
 
 export const GATES = [
@@ -62,6 +63,19 @@ export const GATES = [
     fix:
       'Reserve the streaming region with `min-height`, `aspect-ratio` or `contain-intrinsic-size`; insert rows at the end of the reserved block; gate the render loop on `matchMedia("(prefers-reduced-motion: reduce)")` and draw one static frame instead.',
     measure: 'A PerformanceObserver records layout-shift entries from first paint, a probe reads computed min-height, aspect-ratio and containment on live containers, and a wrapped requestAnimationFrame counts frames under emulated reduced motion.',
+  },
+  {
+    id: 'restraint-cssom',
+    name: 'Radical Restraint & CSSOM Craft Gate',
+    inspiredBy: 'Radical Restraint (2026-12-23) and ui-skills.com craft rules (2026-12-24)',
+    summary:
+      'A hero buried under fake telemetry, KPI strips, pill walls and ALL-CAPS eyebrows spends its attention on interface noise instead of the work. And three quiet CSS habits break real devices: :hover rules that latch after a tap, ease-in and scale(0) opens, sluggish transitions, dialogs that chain-scroll the page behind them, and tap targets under 44px. The gate counts the HUD clutter at the source, reads the live CSSOM for hover wrapping, timing curves, overscroll containment and target size, and presses each sampled control with a real pointer to confirm it answers.',
+    runtime: ['touch-targets', 'hover-media-query', 'ease-in-transition', 'dialog-overscroll', 'transition-timing', 'active-feedback'],
+    static: ['fake-hud-telemetry', 'hud-stat-strip', 'pill-wall-cluster', 'allcaps-eyebrow', 'hover-outside-hover-media', 'ease-in-motion', 'dialog-missing-overscroll', 'touch-target-undersized'],
+    threshold: 'No fake telemetry, hero KPI strip, 5+ pill wall or ALL-CAPS eyebrow; every :hover rule sits inside @media (hover: hover); no ease-in open or scale(0); transitions stay at or under 700ms with delays under 250ms; every dialog or drawer carries overscroll-behavior: contain; every interactive target is at least 44×44px; every pressed control shows a visible :active state.',
+    failsWhen: 'A coordinate, bearing, clock or figure label appears as chrome; 4+ stat tiles or 5+ pills stack in the hero; an eyebrow is ALL CAPS; :hover leaks outside (hover: hover); ease-in or scale(0) opens an element; a transition runs past 700ms; a dialog lacks overscroll-behavior: contain; a tap target measures under 44px; a pressed control looks identical to its hovered state.',
+    fix: 'Cut the HUD: one wordmark, one headline and one control (the scene itself). Wrap every :hover block in @media (hover: hover). Use ease-out or a spring and never scale(0). Add overscroll-behavior: contain to dialogs and drawers. Give every button, tab, icon link and input a 44×44px minimum hit area.',
+    measure: 'Static rules read the markup and stylesheets; the runtime half walks document.styleSheets (CSSOM) for :hover outside hover media queries, ease-in, scale(0) and slow transition timing and dialog overscroll rules, measures getBoundingClientRect() on every interactive control, and holds each sampled control down with a real pointer to compare its pressed and hovered computed styles.',
   },
 ];
 

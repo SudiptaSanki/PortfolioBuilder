@@ -1,0 +1,565 @@
+/* Native <dialog> sheets: the Edition Dossier (paper proof) and the printable Edition Price List */
+
+dialog.sheet-dialog,
+dialog.price-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+dialog::backdrop {
+  background: rgba(7, 9, 13, 0.7);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+dialog[open] {
+  animation: dialog-pop 0.28s var(--ease-out) both;
+}
+@keyframes dialog-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------ Edition Dossier */
+.sheet-inner {
+  position: relative;
+  width: min(1100px, calc(100vw - 28px));
+  max-height: calc(100svh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  background: #f1f3f2;
+  color: var(--ink);
+  border: 1px solid rgba(23, 27, 33, 0.12);
+  border-radius: 24px;
+  box-shadow: 0 44px 130px rgba(0, 0, 0, 0.62);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 120, 191, 0.35) transparent;
+}
+.sheet-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(23, 27, 33, 0.2);
+  transition: background-color 0.2s var(--ease-out), transform 0.16s var(--ease-out);
+}
+@media (hover: hover) {
+  .sheet-close:hover {
+    background: #ffffff;
+  }
+}
+.sheet-close:active {
+  transform: scale(0.94);
+}
+
+.sheet-fig {
+  margin: 0;
+  padding: 26px 0 22px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  background: radial-gradient(120% 90% at 18% 8%, #2c323b, #181b20 74%);
+  border-radius: 24px 0 0 24px;
+  min-width: 0;
+}
+.sheet-print {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 760 / 550;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #dfe3e4;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(241, 243, 242, 0.14);
+  transition: box-shadow 0.5s var(--ease-out);
+}
+.sheet-print.is-neon {
+  background: #0b0814;
+  box-shadow: 0 18px 54px rgba(255, 72, 176, 0.28), 0 0 0 1px rgba(255, 138, 208, 0.36);
+}
+.sheet-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sheet-drift {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 10px 4px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--paper);
+  background: rgba(20, 23, 28, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-right: 18px;
+}
+.sheet-layers {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sheet-layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--white-86);
+  background: rgba(241, 243, 242, 0.08);
+  border: 1px solid rgba(241, 243, 242, 0.16);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-layer.is-off {
+  color: var(--white-54);
+  text-decoration: line-through;
+  text-decoration-color: rgba(241, 243, 242, 0.4);
+}
+.sheet-layer-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  flex: none;
+}
+.sheet-mode {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  color: var(--white-70);
+}
+
+.sheet-body {
+  padding: 26px 26px 22px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sheet-kicker {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--blue-ink);
+}
+.sheet-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(28px, 3.7vh, 40px);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.sheet-meta-line {
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-50);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-meta {
+  margin: 0 0 12px;
+  display: grid;
+  gap: 7px;
+}
+.sheet-meta div {
+  display: grid;
+  grid-template-columns: minmax(92px, 34%) minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px dashed rgba(0, 120, 191, 0.3);
+}
+.sheet-meta dt {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--blue-ink);
+  line-height: 1.45;
+}
+.sheet-meta dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-82);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-section {
+  margin-bottom: 10px;
+}
+.sheet-label {
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--blue-ink);
+}
+.sheet-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.52;
+  color: var(--ink-82);
+  text-wrap: pretty;
+}
+.sheet-section--note {
+  padding: 10px 12px;
+  border-left: 5px solid var(--yellow);
+  background: rgba(255, 232, 0, 0.26);
+  border-radius: 0 10px 10px 0;
+}
+.sheet-quote {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.32;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.sheet-nav {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sheet-arrow {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid rgba(23, 27, 33, 0.26);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.2s var(--ease-out), border-color 0.2s var(--ease-out), transform 0.16s var(--ease-out);
+}
+@media (hover: hover) {
+  .sheet-arrow:hover {
+    background: #ffffff;
+    border-color: var(--blue);
+  }
+}
+.sheet-arrow:active {
+  transform: scale(0.95);
+}
+.sheet-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ Edition Price List */
+.price-sheet {
+  width: min(860px, calc(100vw - 28px));
+  max-height: calc(100svh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #f1f3f2;
+  background-image: radial-gradient(rgba(0, 120, 191, 0.07) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+  color: var(--ink);
+  border-radius: 20px;
+  border: 1px solid rgba(23, 27, 33, 0.12);
+  box-shadow: 0 44px 130px rgba(0, 0, 0, 0.62);
+  padding: 24px 26px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 120, 191, 0.35) transparent;
+}
+.price-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 4px solid var(--pink);
+  margin-bottom: 6px;
+}
+.price-kicker {
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--blue-ink);
+}
+.price-name {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(26px, 3.6vh, 38px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.price-sub {
+  margin: 0 0 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-66);
+}
+.price-contact {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--blue-ink);
+}
+.price-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.price-print {
+  height: 44px;
+  padding: 0 15px;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d1120;
+  background: var(--pink);
+  border: 1.5px solid rgba(23, 27, 33, 0.24);
+  transition: background-color 0.2s var(--ease-out), transform 0.16s var(--ease-out);
+}
+@media (hover: hover) {
+  .price-print:hover {
+    background: #ff62bd;
+  }
+}
+.price-print:active {
+  transform: scale(0.95);
+}
+.price-close {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(23, 27, 33, 0.2);
+  transition: background-color 0.2s var(--ease-out), transform 0.16s var(--ease-out);
+}
+@media (hover: hover) {
+  .price-close:hover {
+    background: #ffffff;
+  }
+}
+.price-close:active {
+  transform: scale(0.94);
+}
+.price-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.price-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0 8px;
+  border-bottom: 1px dashed rgba(0, 120, 191, 0.32);
+}
+.price-no {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--pink-ink);
+}
+.price-what {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.price-item {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+.price-note {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-50);
+}
+.price-tag {
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--blue-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.price-notes {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(0, 120, 191, 0.08);
+  border: 1px solid rgba(0, 120, 191, 0.16);
+}
+.price-label {
+  margin: 0 0 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--blue-ink);
+}
+.price-notes ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-82);
+}
+.price-foot {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 2px dashed rgba(0, 120, 191, 0.32);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-50);
+}
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width: 820px) {
+  .sheet-inner {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 22px;
+  }
+  .sheet-fig {
+    padding: 18px 16px 12px;
+    border-radius: 22px 22px 0 0;
+  }
+  .sheet-body {
+    padding: 16px 18px 18px;
+  }
+  .sheet-cap {
+    padding-right: 0;
+  }
+}
+@media (max-width: 560px) {
+  .price-sheet {
+    padding: 18px 16px 14px;
+    border-radius: 18px;
+  }
+  .price-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .price-item {
+    font-size: 14.5px;
+  }
+  .price-tag {
+    font-size: 13px;
+  }
+  .price-name {
+    font-size: 25px;
+  }
+  .price-print {
+    padding: 0 12px;
+  }
+}
+
+/* ------------------------------------------------------------ print: only the price sheet */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  dialog.price-dialog[open],
+  dialog.price-dialog[open] * {
+    visibility: visible !important;
+  }
+  dialog.price-dialog[open] {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    animation: none !important;
+  }
+  dialog.price-dialog[open]::backdrop {
+    display: none !important;
+  }
+  .price-sheet {
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    padding: 8mm 10mm !important;
+    background: #ffffff !important;
+  }
+  .price-tools {
+    display: none !important;
+  }
+  .price-row {
+    break-inside: avoid;
+  }
+}

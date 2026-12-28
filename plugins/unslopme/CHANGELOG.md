@@ -2,6 +2,30 @@
 
 All notable changes to UnslopMe are recorded here. The format follows Keep a Changelog, and the project uses semantic versioning.
 
+## [1.4.0] - 2026-12-25
+
+### Added
+
+- **Radical Restraint & CSSOM Craft Gate** (`restraint-cssom`), the third runtime gate, pairing eight static rules with four runtime checks:
+  - `fake-hud-telemetry` — fake coordinates, bearings, `MODE // DUSK` strings, `FIG. 01`, `01 / 06` chips, local-clock stamps and `LAT/LON` text used as interface chrome.
+  - `hud-stat-strip` — four or more numeric KPI/stat tiles inside the hero.
+  - `pill-wall-cluster` — five or more pill/chip/badge elements or a clustered row of hero buttons.
+  - `allcaps-eyebrow` — an eyebrow/kicker/overline element set in full capitals.
+  - `hover-outside-hover-media` — `:hover` rules not wrapped in `@media (hover: hover)`.
+  - `ease-in-motion` — `ease-in` transition/animation timing and `scale(0)` pop-in starts.
+  - `dialog-missing-overscroll` — a dialog/drawer with no `overscroll-behavior: contain`.
+  - `touch-target-undersized` — a button/tab selector with an explicit width or height under 44px.
+  - Runtime checks in the verify harness: `touch-targets` (44×44px minimum measured on every visible control), `hover-media-query` (CSSOM walk for `:hover` outside hover-capable media), `ease-in-transition` (CSSOM walk for `ease-in` and `scale(0)`), `dialog-overscroll` (CSSOM walk for dialog/drawer overscroll containment), `transition-timing` (state transitions at or under 700ms, delays under 250ms) and `active-feedback` (a real pointer holds each sampled control down and requires a visible `:active` change against its hovered state — no dead-static controls). New FIX_HINTS and a `touchTarget: 44` threshold.
+- The craft pass grows from 12 to 20 rules. `CRAFT_RULES`, `craftRuleIds`, the CLI `--json` index, MCP's gate list and the site's Gates collection all carry the new gate (3 gates).
+- **Clone X-Ray bridge** — `docs/CLONE-XRAY.md` maps every Clone X-Ray output (`blueprint.json → audit.flags`, `animations.json → cssSignals`, `tokens.json → contrast`, `spec.json → rebuildPrompt`) to its UnslopMe v1.4.0 rule or runtime check, with the extract → rebuild → audit → verify loop.
+- Source docs for the rules: `tools/design-skills/radical-restraint-anti-hud.md`, `tools/design-skills/ui-skills-craft-rules.md` and `tools/design-skills/fwa-2026-spatial-archive-and-playful-ui.md`.
+
+### Changed
+
+- Versions to 1.4.0 across the packages, CLI banner, MCP server, HTTP server and Claude plugin manifest.
+- Verify harness samples: `clean.html` now wraps every hover rule in `@media (hover: hover)`, sizes controls to 44px and puts `overscroll-behavior: contain` on its dialog, so it still passes every check with zero warnings.
+- `docs/RULES.md` regenerated from the live ruleset; site data and version lines updated.
+
 ## [1.3.0] - 2026-12-16
 
 ### Added

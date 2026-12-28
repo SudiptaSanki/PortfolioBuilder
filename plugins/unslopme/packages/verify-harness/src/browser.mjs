@@ -338,6 +338,14 @@ class PlaywrightAdapter {
     await this.page.mouse.click(x, y);
   }
 
+  async pressDown() {
+    await this.page.mouse.down();
+  }
+
+  async pressUp() {
+    await this.page.mouse.up();
+  }
+
   async drag(x1, y1, x2, y2) {
     await this.page.mouse.move(x1, y1);
     await this.page.mouse.down();
@@ -482,6 +490,14 @@ class PuppeteerAdapter {
   async clickAt(x, y) {
     await this.page.mouse.move(x, y);
     await this.page.mouse.click(x, y);
+  }
+
+  async pressDown() {
+    await this.page.mouse.down();
+  }
+
+  async pressUp() {
+    await this.page.mouse.up();
   }
 
   async drag(x1, y1, x2, y2) {

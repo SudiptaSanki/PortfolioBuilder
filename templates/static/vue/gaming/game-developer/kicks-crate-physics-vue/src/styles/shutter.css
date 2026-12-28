@@ -1,0 +1,316 @@
+/* Corrugated graffiti shutter intro with torn peekhole */
+
+.shutter {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.68s cubic-bezier(0.62, 0.02, 0.22, 1);
+  will-change: transform;
+}
+.shutter:active {
+  cursor: grabbing;
+}
+.shutter.is-rolling {
+  transform: translateY(-104%);
+  pointer-events: none;
+  cursor: default;
+}
+
+/* The masked wall — hole cut by XOR-ing a full layer with the jagged polygon */
+.shutter__wall {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 8%, rgba(255, 255, 255, 0.07), transparent 55%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 26px, rgba(255, 255, 255, 0.02) 26px 52px),
+    linear-gradient(180deg, #353a41 0%, #282b30 55%, #1e2125 100%);
+  -webkit-mask-image: linear-gradient(#000, #000), var(--hole-mask);
+  -webkit-mask-size: 100% 100%, var(--hs) var(--hs);
+  -webkit-mask-position: 0 0, calc(var(--hx) - var(--hs) / 2) calc(var(--hy) - var(--hs) / 2);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-composite: xor;
+  mask-image: linear-gradient(#000, #000), var(--hole-mask);
+  mask-size: 100% 100%, var(--hs) var(--hs);
+  mask-position: 0 0, calc(var(--hx) - var(--hs) / 2) calc(var(--hy) - var(--hs) / 2);
+  mask-repeat: no-repeat;
+  mask-composite: exclude;
+}
+
+.shutter__slats {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.26) 0 3px,
+    rgba(255, 255, 255, 0.04) 3px 6px,
+    rgba(0, 0, 0, 0.02) 6px 14px,
+    rgba(0, 0, 0, 0.3) 14px 17px
+  );
+}
+.shutter__mural {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.shutter__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.42;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+.shutter__ribs {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(8, 9, 11, 0.78) 0 2.5px,
+    rgba(8, 9, 11, 0.2) 2.5px 6px,
+    rgba(255, 255, 255, 0.11) 6px 8px,
+    rgba(255, 255, 255, 0.02) 8px 12px,
+    rgba(8, 9, 11, 0.58) 13px 15px
+  );
+  opacity: 0.94;
+}
+.shutter__streaks {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(40% 30% at 12% 8%, rgba(255, 87, 34, 0.18), transparent 70%),
+    radial-gradient(34% 40% at 92% 22%, rgba(34, 211, 238, 0.11), transparent 70%),
+    radial-gradient(50% 30% at 70% 100%, rgba(255, 87, 34, 0.16), transparent 70%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* torn metal edge */
+.shutter__torn {
+  position: absolute;
+  left: calc(var(--hx) - var(--hs) / 2);
+  top: calc(var(--hy) - var(--hs) / 2);
+  width: var(--hs);
+  height: var(--hs);
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.55));
+}
+.shutter__hole-shadow {
+  position: absolute;
+  left: calc(var(--hx) - var(--hs) / 2);
+  top: calc(var(--hy) - var(--hs) / 2);
+  width: var(--hs);
+  height: var(--hs);
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: inset 0 0 34px 8px rgba(0, 0, 0, 0.5);
+  opacity: calc(0.35 + var(--hole-shade) * 0.5);
+}
+
+/* chrome */
+.shutter__brand {
+  position: absolute;
+  top: 18px;
+  left: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: rotate(-2deg);
+  pointer-events: none;
+  z-index: 3;
+}
+.shutter__brand-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: var(--acid);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1;
+}
+.shutter__brand-text {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--paper);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.shutter__stop-tag {
+  position: absolute;
+  top: 22px;
+  right: var(--gutter);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(246, 246, 242, 0.35);
+  background: rgba(20, 22, 26, 0.82);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--paper);
+  pointer-events: none;
+}
+.shutter__stop-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.shutter__hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 4;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(246, 246, 242, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.shutter__roll {
+  position: absolute;
+  left: 50%;
+  bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 32px 14px 16px;
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  background: var(--acid);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1;
+  letter-spacing: 0.045em;
+  box-shadow:
+    0 7px 0 var(--ink),
+    0 16px 30px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 0.16s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+.shutter__roll:hover {
+  background: #f0fb61;
+  transform: translate(-50%, -4px);
+  box-shadow:
+    0 11px 0 var(--ink),
+    0 20px 34px rgba(0, 0, 0, 0.5);
+}
+.shutter__roll:active {
+  transform: translate(-50%, 2px);
+  box-shadow:
+    0 3px 0 var(--ink),
+    0 8px 14px rgba(0, 0, 0, 0.5);
+}
+.shutter__roll-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--acid);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.shutter__roll:hover .shutter__roll-icon {
+  transform: translateY(-3px);
+}
+
+.shutter__tube {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  background: linear-gradient(180deg, #565c65 0 4px, #2f3339 4px 10px, #1c1f23 10px 26px);
+  border-top: 2px solid #101215;
+  border-bottom: 4px solid #0b0c0e;
+  box-shadow: 0 -10px 22px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .shutter__stop-tag {
+    display: none;
+  }
+  .shutter__brand {
+    top: 12px;
+    gap: 8px;
+  }
+  .shutter__brand-mark {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+  .shutter__brand-text {
+    font-size: 18px;
+  }
+  .shutter__hint {
+    bottom: calc(98px + env(safe-area-inset-bottom, 0px));
+    font-size: 9.5px;
+    letter-spacing: 0.13em;
+  }
+  .shutter__roll {
+    bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 26px 12px 12px;
+  }
+  .shutter__roll-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+}
+@media (max-height: 480px) {
+  .shutter__brand {
+    top: 8px;
+  }
+  .shutter__stop-tag {
+    top: 10px;
+  }
+  .shutter__hint {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  .shutter__roll {
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 24px 8px 10px;
+    font-size: 22px;
+  }
+  .shutter__roll-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+}

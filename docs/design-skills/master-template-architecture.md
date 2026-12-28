@@ -26,7 +26,19 @@ Never lock into a single aesthetic. Rotate across **cinematic photography-led ge
 
 ---
 
-## 2. The 4-Plane Real-Photo 3D Depth Stack
+## 2. Anti-Formula Rule & True 3D / Interaction Diversity (2026-12-21)
+
+**BANNED DEFAULT FORMULA:** Never repeat the `"background photo + rembg cutout + 6-plate grid"` layout across templates. That pattern is retired as a default. Every build must use a genuinely distinct **3D / WebGL / Layout / Interaction signature** drawn from **GSAP Showcase**, **React Bits**, **Dribbble**, and **Codrops**:
+
+1. **Real 3D & WebGL Scenes (Three.js / GLSL)**: Interactive 3D floating card clusters, wireframe-to-solid architectural models, custom GLSL liquid/displacement shaders, 3D orbital/scroll-driven cameras, 3D carousels — not just CSS `translateZ` on flat photos.
+2. **Preloader / Loading Screen Variety**: Numeric counter split-curtain, SVG blueprint path draw, terminal boot-line shutter, wordmark mask-fill (fast `~0.6–0.8s`, always skipped under `prefers-reduced-motion`).
+3. **Cursor & Cursor-Tail Effects**: Magnetic dot + ring, cursor-tail image trail, spotlight radial illumination, crosshair coordinate HUD, velocity-reactive blob.
+4. **Navbar Effects**: Floating Dynamic Island / pill morph, scramble-text decode links, scroll-hide/reveal smart header, sliding active-tab indicator, full-screen staggered curtain menu.
+5. **Scroll & Hover Choreography**: Pinned horizontal scroll galleries, sticky stacking case-study cards, list-hover floating image preview (text table → tilted photo following cursor), velocity-skew marquee, split-text kinetic reveals, clip-path curtain reveals, 3D tilt + specular glare.
+
+*(When a 4-plane photo stack is used intentionally for a specific photo-led editorial brief, it is one option among many — never the default for consecutive templates.)*
+
+### Legacy 4-Plane Real-Photo 3D Depth Stack (Optional Photo-Stage Option)
 
 Every template leads with **real, copyright-free photography** (Unsplash, Pexels with `&fm=jpg`, or Wikimedia Commons — never copyrighted pins or procedural canvas-only heroes):
 
@@ -66,6 +78,8 @@ Never use a 50/50 left-text / right-image split hero. Rotate across:
 
 - **Color System**: Deliberate 60-30-10 + color-wheel harmonies (never default to pure `#000` + warm cream/terracotta). Distinct primary CTA color.
 - **Self-Hosted Fonts**: Always embed WOFF2 (`@font-face` data URIs or local `/fonts/`). Zero Google Fonts CDN requests (privacy + offline reliability).
+- **Hard Anti-AI-Slop-HUD & Radical Restraint (2026-12-23)**: Never plaster floating dashboard panels, button clusters, fake lat/long coordinates, fake telemetry (`AZ 045°`, `MODE //`, `FIG. 01`, `01 / 06`), KPI stat strips (`4.8M`, `04`, `09`, `60`), or stacked pill badges on top of a 3D or visual hero. Above the fold, the scene, typography, and negative space do 95% of the work: **max 1 quiet wordmark, 1 minimal nav trigger, and 1 concise line/CTA**. Interactive controls belong as tiny, calm text links or inside a click-to-open sheet — let the 3D object or canvas itself be the interface.
+- **Editorial Outlined-Portrait & Podcaster Genre (2026-12-23)**: A dedicated **Podcaster / Interview Show / Keynote / Coach** visual language — real copyright-free human cutout with a crisp `2.5–3px` white/bone sticker contour, flowing script paired with tight bold italic uppercase sans tucked behind the shoulder, delicate hairline tracking lines, rotated across distinct dark colorways (matte black/crimson, forest slate/champagne gold, midnight cobalt/ice cyan, burgundy plum/rose-copper). Keep every portrait hero ultra-minimal.
 - **Hover-Delta Gate**: Every interactive card, pill, and button must produce a measurable visual delta on hover/focus (`transform`, `box-shadow`, `border-color`, or `clip-path`).
 - **Zero-CLS & Reduced Motion**: Reserve explicit dimensions for images and dynamic counters (`CLS < 0.01`). Honor `@media (prefers-reduced-motion: reduce)`.
 - **Opt-In Web Audio**: One `AudioContext` created *only* after explicit header/drawer toggle click; never auto-play on load.
@@ -82,3 +96,19 @@ Every template must ship a rich `README.md` for main-site search indexing:
 3. **Per-Page Component Inventory**
 4. **5-Minute Cross-Profession Remix Guide** (6–7 professions showing how to swap copy, cutout, and lab variables)
 5. **Dense Typo-Tolerant Keyword Block** (era, genre, profession, stack, effects, and common misspellings like `templete`, `portofolio`, `parralax`, `frutiger`, `react`, `vue`, `nextjs`).
+
+---
+
+## 7. Usable Portfolio Archetypes & Real-World Content Depth (2026-12-21 Standard)
+
+A showcase gallery alone is not a portfolio people can actually use. Every new template must clearly declare its **Portfolio Type** and ship the real, usable sections that visitors, clients, or hiring managers expect for that archetype—while keeping clean visual hierarchy, 4-plane real-photo 3D depth, Hover-Delta, and Zero-CLS:
+
+| Portfolio Archetype | Who Uses It | Required Usable Sections & Details |
+|---|---|---|
+| **Personal Portfolio** | Indie builders, designers, polymaths | Hero with identity & availability, **About / Story & Values**, **Selected Projects** (problem → solution → outcome + live/code links), **Skills & Tools**, **Writing / Notes or Now**, **Testimonials**, **Contact / Coffee Chat `<dialog>`** |
+| **Job / Career / CV Portfolio** | Candidates targeting full-time / staff roles | **Open-to-Roles / Location / Notice** status badge, **Experience Timeline** (company, role, dates, measurable impact bullets), **Technical Stack & Proficiency Matrix**, **3–4 Deep Engineering/Design Case Studies**, **Education & Certifications**, **Printable / Viewable CV Sheet**, **Recruiter Direct Contact** |
+| **Professional / Practitioner Portfolio** | Consultants, architects, doctors, lawyers, advisors | **Credentials, Licences & Bar/Board Memberships**, **Advisory Services & Engagement Models**, **Selected Commissions / Matter Outcomes**, **Client Roster & Endorsements**, **Speaking & Publications**, **Consultation Booking `<dialog>`** |
+| **Business / Agency / Studio Portfolio** | B2B studios, creative agencies, engineering firms | **Capabilities & Service Tiers** (Sprint / Retainer / Full Build), **Client Case Studies with Measurable ROI**, **Process (Discovery → Ship)**, **Team / Studio Leadership**, **Client Logos & Testimonials**, **Project Scoping & Budget Inquiry `<dialog>`** |
+| **Creator / Editorial Portfolio** | Photographers, filmmakers, musicians, writers | **Visual Reels / Plates**, **Client & Press Credits**, **Licensing / Print / Booking Terms**, **Bio & Gear / Process**, **Press Kit & Booking Inquiry** |
+| **Academic / Faculty Portfolio** | Professors, researchers, lab PIs | **Appointments & Lab Affiliation**, **Research Themes & Grants**, **Selected Publications (DOI/PDF)**, **Courses & Seminars Taught**, **PhD / Postdoc Openings**, **Office Hours & Contact** |
+

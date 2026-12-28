@@ -1,0 +1,481 @@
+/* =============================================================================
+   Maison Varel v2 — #work hero: full-viewport museum-white stage, tilted 3D
+   concave plate carousel, echoes, caption, controls and the scroll cue.
+   Vertical scrolling is never blocked here; the page flows on to #index.
+   ============================================================================= */
+
+.hero-section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--head-h));
+  min-height: calc(100svh - var(--head-h));
+  background: var(--plaster);
+  /* No overflow on the section itself: an overflow-clipping box would make
+     Chrome ignore its scroll-margin-top when the header links to #work. */
+  scroll-margin-top: var(--head-h);
+}
+
+/* Three.js gallery light — lives inside the hero, pauses when it scrolls away */
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--plaster);
+}
+.atmosphere-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.atmosphere.is-fallback {
+  background:
+    radial-gradient(58% 58% at 27% 30%, #fbfbf8 0%, rgba(251, 251, 248, 0) 62%),
+    radial-gradient(55% 60% at 82% 78%, rgba(224, 230, 231, 0.6) 0%, rgba(224, 230, 231, 0) 66%),
+    var(--plaster);
+}
+
+.hero-stage {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: clamp(6px, 1.4vh, 18px) 0 clamp(10px, 2vh, 24px);
+  min-height: 0;
+}
+
+/* ---- turn hint -------------------------------------------------------------- */
+.turn-hint {
+  position: relative;
+  z-index: 4;
+  height: 20px;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  letter-spacing: 0.012em;
+  color: var(--ink-3);
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity 420ms var(--ease-out),
+    transform 420ms var(--ease-out);
+}
+.turn-hint.is-gone {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.hint-coarse {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .hint-fine {
+    display: none;
+  }
+  .hint-coarse {
+    display: inline;
+  }
+}
+
+/* ---- carousel viewport & 3D ring ------------------------------------------- */
+.carousel-viewport {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  height: calc(var(--ph, 346px) + clamp(58px, 9vh, 96px));
+  width: 100%;
+  perspective: var(--persp, 1700px);
+  perspective-origin: 50% 46%;
+  /* vertical page scroll stays native; horizontal drag is ours */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.carousel-viewport.is-dragging {
+  cursor: grabbing;
+}
+.carousel-ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* ---- plate (a button) ------------------------------------------------------ */
+.plate {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  height: var(--ph, 346px);
+  width: calc(var(--ph, 346px) * var(--ratio, 1.5));
+  aspect-ratio: var(--ar, 3 / 2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+  -webkit-tap-highlight-color: transparent;
+}
+.plate:focus-visible {
+  outline: none;
+}
+
+.plate-inner {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-card);
+  opacity: 0;
+}
+.carousel-viewport.is-ready .plate-inner {
+  opacity: 1;
+}
+.carousel-viewport.is-ready:not(.is-reduced) .plate-inner {
+  animation: plate-in 780ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 55ms + 40ms);
+}
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.plate:focus-visible .plate-inner {
+  outline: 2px solid var(--ink);
+  outline-offset: 7px;
+}
+
+.plate-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--plaster-2);
+  border: 1px solid transparent;
+  box-shadow:
+    0 34px 62px -34px rgba(15, 19, 21, 0.38),
+    0 10px 24px -16px rgba(15, 19, 21, 0.22);
+  transition: box-shadow 260ms var(--ease-out);
+  transform: translateZ(0);
+}
+.plate-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.1);
+  pointer-events: none;
+}
+.plate-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.plate-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--plaster);
+  opacity: var(--veil, 0);
+  pointer-events: none;
+}
+
+/* ---- echoes: two mini plates peeking toward the centre ---------------------- */
+.plate-echo {
+  position: absolute;
+  top: 50%;
+  height: calc(var(--ph, 346px) * 0.28);
+  aspect-ratio: 4 / 5;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--plaster-2);
+  opacity: var(--echo, 0);
+  pointer-events: none;
+  box-shadow:
+    0 18px 30px -22px rgba(15, 19, 21, 0.35),
+    0 4px 10px -8px rgba(15, 19, 21, 0.18);
+}
+.plate-echo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.1);
+  pointer-events: none;
+}
+.plate-echo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plate-echo.echo-b {
+  top: 54%;
+  height: calc(var(--ph, 346px) * 0.215);
+}
+.plate[data-side='left'] .echo-a {
+  left: calc(100% - 6px);
+  transform: translateY(-62%);
+}
+.plate[data-side='left'] .echo-b {
+  left: calc(100% + (var(--ph, 346px) * 0.165));
+  transform: translateY(-30%);
+}
+.plate[data-side='right'] .echo-a {
+  right: calc(100% - 6px);
+  transform: translateY(-62%);
+}
+.plate[data-side='right'] .echo-b {
+  right: calc(100% + (var(--ph, 346px) * 0.165));
+  transform: translateY(-30%);
+}
+
+@media (hover: hover) {
+  .plate.is-hover .plate-frame {
+    box-shadow:
+      0 46px 84px -36px rgba(15, 19, 21, 0.46),
+      0 14px 30px -16px rgba(15, 19, 21, 0.26);
+  }
+}
+
+/* ---- caption ---------------------------------------------------------------- */
+.plate-caption {
+  position: relative;
+  z-index: 4;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  min-height: 76px;
+  padding: 6px var(--pad-x) 8px;
+}
+.caption-text {
+  min-width: 0;
+}
+.caption-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(24px, 2.1vw, 30px);
+  line-height: 1.04;
+  letter-spacing: 0.002em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.caption-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+  font-size: 12px;
+  letter-spacing: 0.012em;
+  color: var(--ink-3);
+}
+.caption-open {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12.5px/1 var(--sans);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+.caption-open::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 9px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.32;
+  transform-origin: left center;
+  transition: opacity 220ms var(--ease-out);
+}
+@media (hover: hover) {
+  .caption-open:hover::after {
+    opacity: 0.95;
+  }
+}
+
+/* ---- controls & scroll cue -------------------------------------------------- */
+.hero-controls {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 44px;
+}
+.hero-counter {
+  min-width: 64px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+
+.scroll-cue {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 4px 12px 2px;
+  font-size: 11.5px;
+  letter-spacing: 0.014em;
+  line-height: 1;
+  color: var(--ink-3);
+  text-decoration: none;
+  transition: color 220ms var(--ease-out);
+}
+.scroll-cue-rule {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 22px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.scroll-cue-rule::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 8px;
+  background: var(--ink);
+  animation: cue-drop 2.4s var(--ease-out-soft) infinite;
+}
+@keyframes cue-drop {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (hover: hover) {
+  .scroll-cue:hover {
+    color: var(--ink);
+  }
+  .scroll-cue:hover .scroll-cue-rule {
+    background: var(--ink-3);
+  }
+}
+
+/* ---- compact viewports ------------------------------------------------------ */
+@media (max-width: 640px) {
+  .plate-echo {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .turn-hint {
+    font-size: 10.5px;
+  }
+  .plate-caption {
+    gap: 0 14px;
+    min-height: 62px;
+    padding: 4px var(--pad-x) 6px;
+  }
+  .caption-title {
+    font-size: 23px;
+  }
+  .caption-meta {
+    margin-top: 3px;
+    font-size: 11.5px;
+  }
+  .caption-open {
+    font-size: 12px;
+  }
+  .scroll-cue {
+    margin-top: 2px;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 640px) {
+  .hero-stage {
+    gap: 0;
+    padding: 0 0 4px;
+  }
+  .turn-hint {
+    display: none;
+  }
+  .carousel-viewport {
+    height: calc(var(--ph, 150px) + 26px);
+  }
+  .plate-caption {
+    min-height: 46px;
+    padding: 0 var(--pad-x) 2px;
+    gap: 0 18px;
+  }
+  .caption-title {
+    font-size: 19px;
+  }
+  .caption-meta {
+    margin-top: 2px;
+    font-size: 10.5px;
+  }
+  .caption-open {
+    min-height: 44px;
+    font-size: 11.5px;
+  }
+  .hero-controls {
+    min-height: 44px;
+  }
+  .scroll-cue {
+    min-height: 44px;
+    margin-top: 0;
+    padding-top: 0;
+    gap: 0;
+    font-size: 10.5px;
+  }
+  .scroll-cue-rule {
+    display: none;
+  }
+}

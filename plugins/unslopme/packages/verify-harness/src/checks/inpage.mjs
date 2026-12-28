@@ -1299,3 +1299,185 @@ export function resetFrameProbe() {
   window.__unslopmeFrames = 0;
   return true;
 }
+
+/* ------------------------------------------- v1.4.0 touch targets (44px) */
+
+export function touchTargetProbe(args) {
+  const options = args || {};
+  const limit = options.limit || 8;
+  const min = options.min || 44;
+
+  function labelOf(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id && /^[A-Za-z][\w-]*$/.test(el.id)) return '#' + el.id;
+    let part = el.tagName.toLowerCase();
+    const cls = (el.getAttribute('class') || '')
+      .trim()
+      .split(/\s+/)
+      .filter((c) => /^[A-Za-z_-][\w-]*$/.test(c))
+      .slice(0, 2);
+    if (cls.length) part += '.' + cls.join('.');
+    return part;
+  }
+
+  function visible(target, source) {
+    for (const el of [target, source]) {
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+      return true;
+    }
+    return false;
+  }
+
+  const selector =
+    'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="slider"], [role="checkbox"], [role="menuitem"]';
+  const seen = new Set();
+  const controls = [];
+  const violations = [];
+
+  for (const el of Array.from(document.querySelectorAll(selector))) {
+    let target = el;
+    if (el.matches('input[type="checkbox"], input[type="radio"]')) {
+      let label = el.closest('label');
+      if (!label && el.id) {
+        try {
+          label = document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(el.id) : el.id) + '"]');
+        } catch (error) {
+          label = null;
+        }
+      }
+      if (label) target = label;
+    }
+    if (seen.has(target)) continue;
+    seen.add(target);
+    if (el.closest('[hidden], [inert], [aria-hidden="true"]')) continue;
+    if (!visible(target, el)) continue;
+    if (el.tagName === 'A') {
+      const cs = getComputedStyle(el);
+      const inNav = el.closest('nav, header, footer, [role="navigation"], [role="tablist"], [class*="btn"], [class*="button"], [class*="cta"]');
+      if (!inNav && cs.display === 'inline') continue;
+    }
+    const rect = target.getBoundingClientRect();
+    if (rect.bottom <= 0) continue;
+    const entry = {
+      selector: labelOf(target),
+      label: (target.getAttribute('aria-label') || target.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height)
+    };
+    controls.push(entry);
+    if (entry.width < min - 0.5 || entry.height < min - 0.5) violations.push(entry);
+  }
+
+  return {
+    min,
+    checked: controls.length,
+    total: violations.length,
+    controls: controls.slice(0, 40),
+    violations: violations.slice(0, limit)
+  };
+}
+
+/* ------------------------------------------ v1.4.0 CSSOM craft inspection */
+
+export function cssomCraftProbe(args) {
+  const options = args || {};
+  const limit = options.limit || 8;
+  const HOVER_MEDIA = /(?:any-)?hover\s*:\s*hover/i;
+  const hoverOutside = [];
+  const easeIn = [];
+  const scaleZero = [];
+  const slowTransitions = [];
+  const overscroll = [];
+  let timedSelectors = 0;
+  let sheets = 0;
+  let accessible = 0;
+  let blocked = 0;
+  let ruleCount = 0;
+
+  function push(list, entry, cap) {
+    if (list.length < cap) list.push(entry);
+  }
+
+  function maxSeconds(value) {
+    let max = 0;
+    for (const part of String(value || '').split(',')) {
+      const token = part.trim();
+      const match = /^(-?\d*\.?\d+)(ms|s)$/i.exec(token);
+      if (!match) continue;
+      const seconds = match[2].toLowerCase() === 'ms' ? Number(match[1]) / 1000 : Number(match[1]);
+      if (Number.isFinite(seconds) && seconds > max) max = seconds;
+    }
+    return max;
+  }
+
+  function walk(rules, inHover) {
+    for (const rule of Array.from(rules || [])) {
+      ruleCount += 1;
+      const isGrouping = rule.cssRules && rule.selectorText === undefined && !rule.keyText;
+      if (isGrouping) {
+        const isMedia = rule.media !== undefined || /MediaRule/.test((rule.constructor && rule.constructor.name) || '');
+        const query = isMedia ? (rule.conditionText || (rule.media && rule.media.mediaText) || '') : '';
+        walk(rule.cssRules, inHover || (isMedia && HOVER_MEDIA.test(query)));
+        continue;
+      }
+      if (!rule.selectorText || !rule.style) continue;
+      const selector = String(rule.selectorText);
+      const short = selector.slice(0, 90);
+      if (/:hover\b/.test(selector) && !inHover) push(hoverOutside, { selector: short }, limit * 2);
+      const style = rule.style;
+      const timing = [style.transition, style.transitionTimingFunction, style.animation, style.animationTimingFunction]
+        .filter(Boolean)
+        .join(' ; ');
+      if (/(?:^|[\s,(])ease-in(?![\w-])/i.test(timing)) {
+        push(easeIn, { selector: short, value: timing.replace(/\s+/g, ' ').slice(0, 80) }, limit * 2);
+      }
+      if (style.transform && /scale\(\s*0(?:\.0+)?\s*[,)]/i.test(style.transform)) {
+        push(scaleZero, { selector: short, value: style.transform.slice(0, 80) }, limit * 2);
+      }
+      const duration = maxSeconds(style.transitionDuration);
+      const delay = maxSeconds(style.transitionDelay);
+      if (duration > 0) timedSelectors += 1;
+      if (duration > 0.7) push(slowTransitions, { selector: short, value: 'transition ' + duration.toFixed(2) + 's (> 0.7s)' }, limit * 2);
+      if (delay > 0.25) push(slowTransitions, { selector: short, value: 'transition-delay ' + delay.toFixed(2) + 's (> 0.25s)' }, limit * 2);
+      const behavior = [style.overscrollBehavior, style.overscrollBehaviorX, style.overscrollBehaviorY].filter(Boolean).join(' ');
+      if (/contain/i.test(behavior) && /dialog|drawer|modal|sheet|overlay|popover/i.test(selector)) push(overscroll, short, 12);
+    }
+  }
+
+  for (const sheet of Array.from(document.styleSheets)) {
+    sheets += 1;
+    let rules = null;
+    try {
+      rules = sheet.cssRules;
+      accessible += 1;
+    } catch (error) {
+      blocked += 1;
+      continue;
+    }
+    walk(rules, false);
+  }
+
+  const dialogs = document.querySelectorAll('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]').length;
+  return {
+    sheets,
+    accessible,
+    blocked,
+    ruleCount,
+    hoverOutside: hoverOutside.slice(0, limit),
+    hoverOutsideTotal: hoverOutside.length,
+    easeIn: easeIn.slice(0, limit),
+    easeInTotal: easeIn.length,
+    scaleZero: scaleZero.slice(0, limit),
+    scaleZeroTotal: scaleZero.length,
+    slowTransitions: slowTransitions.slice(0, limit),
+    slowTransitionsTotal: slowTransitions.length,
+    timedSelectors,
+    dialogs,
+    dialogContained: overscroll.length > 0,
+    overscrollSelectors: Array.from(new Set(overscroll)).slice(0, 6)
+  };
+}

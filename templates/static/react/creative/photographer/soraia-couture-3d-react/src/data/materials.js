@@ -1,0 +1,122 @@
+import { pexels } from './looks';
+
+export const MATERIALS = [
+  {
+    id: 'obsidian',
+    no: '01',
+    name: 'Obsidian Silk',
+    short: 'Obsidian Silk',
+    label: 'House Textile 01',
+    hex: '#09070C',
+    accent: '#FB7185',
+    gradient: 'linear-gradient(135deg,#0B0812 0%,#2A1B38 52%,#FB7185 100%)',
+    photo: pexels(7676886, 1200),
+    cardPhoto: pexels(7676886, 500),
+    composition: '100% mulberry silk, 22-momme charmeuse',
+    weight: '190 GSM',
+    mill: 'Como, Italy — Mill No. 04',
+    drape: '0.86',
+    stretch: '4% bias',
+    trace: 'GOTS-certified silk · 62% less water',
+    hand: 'Cold, liquid, almost weightless. It falls like a held breath and catches stage light in rose and pearl instead of shine.',
+    uses: 'Bias slips · opera coats · floor-length drape',
+    shader: {
+      colorA: '#040308',
+      colorB: '#2E1E3E',
+      colorC: '#FB7185',
+      colorD: '#D8B4FE',
+      irid: 0.6,
+      sheen: 0.95,
+      weave: 0
+    }
+  },
+  {
+    id: 'copper',
+    no: '02',
+    name: 'Liquid Copper',
+    short: 'Liquid Copper',
+    label: 'House Textile 02',
+    hex: '#F97316',
+    accent: '#FDE68A',
+    gradient: 'linear-gradient(135deg,#3A0F04 0%,#F97316 55%,#FDE68A 100%)',
+    photo: pexels(35993324, 1200),
+    cardPhoto: pexels(35993324, 500),
+    composition: '88% silk twill, 12% recycled copper filament',
+    weight: '240 GSM',
+    mill: 'Kyoto, Japan — Hoshikawa Loom',
+    drape: '0.72',
+    stretch: '8% bias',
+    trace: 'Recycled copper filament · traceable dye lot',
+    hand: 'Molten and alive. The copper filament sits inside the twill, so the fabric warms and brightens as the wearer turns through light.',
+    uses: 'Stage columns · sculpted bodices · liquid tailoring',
+    shader: {
+      colorA: '#160502',
+      colorB: '#F0660E',
+      colorC: '#FCD34D',
+      colorD: '#FB7185',
+      irid: 0.85,
+      sheen: 1.05,
+      weave: 0
+    }
+  },
+  {
+    id: 'cobalt',
+    no: '03',
+    name: 'Cobalt Jacquard',
+    short: 'Cobalt Jacquard',
+    label: 'House Textile 03',
+    hex: '#2563EB',
+    accent: '#67E8F9',
+    gradient: 'linear-gradient(135deg,#081737 0%,#2563EB 55%,#67E8F9 100%)',
+    photo: pexels(14933287, 1200),
+    cardPhoto: pexels(14933287, 500),
+    composition: '640-hook silk jacquard, deadstock warp',
+    weight: '310 GSM',
+    mill: 'Biella, Italy — Jacquard House 11',
+    drape: '0.64',
+    stretch: '6% bias',
+    trace: 'Deadstock silk warp · AZO-free dye',
+    hand: 'Structured, sculptural, with a cipher woven into the repeat. It holds a line and flashes cyan where the ribs change direction.',
+    uses: 'Wrap coats · capes · structured tailoring',
+    shader: {
+      colorA: '#040A1E',
+      colorB: '#2158E8',
+      colorC: '#7DD3FC',
+      colorD: '#818CF8',
+      irid: 1.0,
+      sheen: 0.88,
+      weave: 2
+    }
+  },
+  {
+    id: 'cashmere',
+    no: '04',
+    name: 'Raw Cashmere',
+    short: 'Raw Cashmere',
+    label: 'House Textile 04',
+    hex: '#D8C5B6',
+    accent: '#FAF8F5',
+    gradient: 'linear-gradient(135deg,#4A3B37 0%,#D8C5B6 58%,#FAF8F5 100%)',
+    photo: pexels(36198549, 1200),
+    cardPhoto: pexels(36198549, 500),
+    composition: '100% raw Ladakh cashmere, two-ply',
+    weight: '420 GSM',
+    mill: 'Kashmir, India — Cooperative 09',
+    drape: '0.78',
+    stretch: '18% knit rib',
+    trace: 'Traceable 40-goat herd · hand-combed',
+    hand: 'Soft, matte and unhurried — left unbleached in its natural oat tone and felted two days into a double-face that warms from either side.',
+    uses: 'Cocoon capes · thermal knitwear · blanket tailoring',
+    shader: {
+      colorA: '#2B2220',
+      colorB: '#CBB5A5',
+      colorC: '#FB7185',
+      colorD: '#FAF8F5',
+      irid: 0.24,
+      sheen: 0.55,
+      weave: 1
+    }
+  }
+];
+
+export const MATERIAL_MAP = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

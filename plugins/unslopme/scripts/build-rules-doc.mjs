@@ -242,7 +242,7 @@ and library-driven motion, and two for interaction states and streaming layout. 
 ${craftRuleSections}
 ## The runtime gates
 
-Two gates pair a static rule with a measurement in headless Chromium, because a screenshot cannot prove either one: a control can look finished at rest and stay identical under the pointer, and a streamed panel can look fine after it fills while the page jumped for the first second. \`npx unslopme-verify --dir <build>\` runs the runtime half.
+Three gates pair static rules with measurements in headless Chromium, because a screenshot cannot prove them: a control can look finished at rest and stay identical under the pointer, a streamed panel can look fine after it fills while the page jumped for the first second, and a hero can look calm while its CSSOM leaks :hover, ease-in, chained scroll and under-44px tap targets. \`npx unslopme-verify --dir <build>\` runs the runtime half.
 
 ${core.gatesMarkdown()}
 ## The non-slop stack

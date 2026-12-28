@@ -32,6 +32,18 @@ export const FIX_HINTS = {
     'Gate the requestAnimationFrame loop on matchMedia("(prefers-reduced-motion: reduce)") and draw one static frame instead of looping.',
   'hover-delta':
     'Give every button, link and card a visible :hover and :focus-visible change — fill, border, transform, shadow or underline — not just cursor:pointer.',
+  'touch-targets':
+    'Give every button, tab, icon link, input and summary a 44×44px minimum hit area (min-height/min-width or padding on one axis); measure the label wrapper for checkboxes.',
+  'hover-media-query':
+    'Wrap every :hover block in @media (hover: hover) { … } and keep :focus-visible outside the media query.',
+  'ease-in-transition':
+    'Use ease-out or a spring (cubic-bezier(.22,1,.36,1)) for opens, and start from scale(0.96) with opacity instead of scale(0).',
+  'dialog-overscroll':
+    'Add overscroll-behavior: contain to every scrollable dialog, drawer, menu and side panel.',
+  'active-feedback':
+    'Give every interactive control a visible :active state — a 1–2px press translate, darker fill, scale(.98) or shadow drop — so a press feels answered.',
+  'transition-timing':
+    'Keep UI state transitions at or under 700ms (and delays under 250ms): 150–300ms for hovers and presses, 250–450ms for sheets and larger moves; save longer choreography for one orchestrated moment.',
   'layout-shift':
     'Reserve space before late content arrives: set width/height on images, min-height on streamed panels, and load nothing that pushes the reading column.',
   'streaming-container':

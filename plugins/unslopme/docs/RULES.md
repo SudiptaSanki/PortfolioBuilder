@@ -1,6 +1,6 @@
 # UnslopMe rules reference
 
-Version 1.3.0. This file is generated from the live ruleset with `npm run build:rules-doc`, so every weight, fix, and starter below matches what the auditor enforces.
+Version 1.4.0. This file is generated from the live ruleset with `npm run build:rules-doc`, so every weight, fix, and starter below matches what the auditor enforces.
 
 ## Scoring
 
@@ -638,9 +638,73 @@ A container that fills after paint — a streamed model answer, a live feed, a r
 
 Fix: Reserve the region: give the container a `min-height` for the first two or three lines, or `contain-intrinsic-size` with `content-visibility: auto` for long lists. Insert arriving content at the end of a reserved block, and keep the growing column away from the controls the reader is aiming at.
 
+### fake-hud-telemetry
+
+**Fake HUD telemetry used as interface chrome** · Radical Restraint · medium · weight 6
+
+Coordinates, bearings, mode strings, figure numbers, fraction chips and local-clock stamps belong to a drafting sheet, not to a hero. Stamped around a scene they read as fake instrument panel and pull attention off the work.
+
+Fix: Delete the telemetry. Let the scene, the type and negative space carry the first screen. If a coordinate line genuinely belongs to the piece, render it once as a single muted 9px edge line — never a boxed HUD or a cluster of readouts.
+
+### hud-stat-strip
+
+**Numeric KPI stat strip inside the hero** · Radical Restraint · medium · weight 5
+
+Four or more numeric stat tiles (04 · 4.8M · 09 · 60) lined up in the hero turn the first screen into a dashboard. The numbers look like proof but carry no context before the fold.
+
+Fix: Move the numbers below the fold or into a click-to-open sheet, keep at most one proof point beside the headline, and let the scene or type own the hero.
+
+### pill-wall-cluster
+
+**Stacked pill badges and button clusters** · Radical Restraint · medium · weight 5
+
+Five or more pills, chips or badges — or a row of pill buttons in a hero control cluster — read as a committee of controls. Each one dilutes the one action that matters.
+
+Fix: Keep at most one primary control and two quiet text links in the hero. Use the object or scene itself as the interface (click the item to open it), and move secondary toggles into a sheet or below the fold.
+
+### allcaps-eyebrow
+
+**ALL-CAPS eyebrow above a heading** · Radical Restraint · low · weight 4
+
+An eyebrow or kicker set in full capitals above every heading is one of the loudest generated-page tells. It adds a label where the headline should already be speaking.
+
+Fix: Delete the eyebrow, or write it in sentence case with a real sentence that adds information the headline does not. Spend the boldness on one place instead of a label on every section.
+
+### hover-outside-hover-media
+
+**:hover rules outside @media (hover: hover)** · CSSOM · low · weight 4
+
+A :hover rule written at the top level of the stylesheet sticks after a tap on a touch screen: the first tap applies the hover style and the second tap finally activates the control. Only hover-capable pointers should ever see it.
+
+Fix: Wrap every hover-only block in `@media (hover: hover) { … }`. Keep `:focus-visible` outside the media query so keyboard users still get the state.
+
+### ease-in-motion
+
+**ease-in open or scale(0) pop-in** · Motion · low · weight 4
+
+An ease-in curve starts slow and snaps at the end, which reads as a stutter on a UI open. A scale(0) start collapses the element to nothing and pops it back, which feels mechanical beside an ease-out or spring entrance.
+
+Fix: Use an ease-out or spring curve (`cubic-bezier(0.22, 1, 0.36, 1)` or the library spring) for opens, and start from `scale(0.96)` with opacity instead of `scale(0)`.
+
+### dialog-missing-overscroll
+
+**Dialog or drawer with no overscroll-behavior: contain** · CSSOM · low · weight 4
+
+When a dialog, drawer or sheet scrolls to its end, the scroll chains straight to the page behind it. The reader loses their place in both layers at once.
+
+Fix: Add `overscroll-behavior: contain` to every scrollable dialog, drawer, menu and side panel, and clip the page scroll while the layer is open.
+
+### touch-target-undersized
+
+**Button sized under the 44px touch target** · Touch · low · weight 4
+
+A button, tab or icon control with an explicit width or height under 44px is easy to miss on a phone. The pointer looks precise on desktop and fails on a thumb.
+
+Fix: Give every button, tab, icon link and nav control a 44×44px minimum hit area — `min-width: 44px; min-height: 44px` (or 44px padding on one axis) — even when the visible glyph is smaller.
+
 ## The runtime gates
 
-Two gates pair a static rule with a measurement in headless Chromium, because a screenshot cannot prove either one: a control can look finished at rest and stay identical under the pointer, and a streamed panel can look fine after it fills while the page jumped for the first second. `npx unslopme-verify --dir <build>` runs the runtime half.
+Three gates pair static rules with measurements in headless Chromium, because a screenshot cannot prove them: a control can look finished at rest and stay identical under the pointer, a streamed panel can look fine after it fills while the page jumped for the first second, and a hero can look calm while its CSSOM leaks :hover, ease-in, chained scroll and under-44px tap targets. `npx unslopme-verify --dir <build>` runs the runtime half.
 
 # The UnslopMe gates
 
@@ -669,6 +733,18 @@ A streamed answer, feed or result list that grows after paint moves everything b
 - **Fails when:** CLS reaches 0.1, a live or streaming container reserves no height, or a visible canvas keeps drawing more than 18 frames in 600ms with `prefers-reduced-motion: reduce`.
 - **How it measures:** A PerformanceObserver records layout-shift entries from first paint, a probe reads computed min-height, aspect-ratio and containment on live containers, and a wrapped requestAnimationFrame counts frames under emulated reduced motion.
 - **Fix:** Reserve the streaming region with `min-height`, `aspect-ratio` or `contain-intrinsic-size`; insert rows at the end of the reserved block; gate the render loop on `matchMedia("(prefers-reduced-motion: reduce)")` and draw one static frame instead.
+
+## Radical Restraint & CSSOM Craft Gate
+
+A hero buried under fake telemetry, KPI strips, pill walls and ALL-CAPS eyebrows spends its attention on interface noise instead of the work. And three quiet CSS habits break real devices: :hover rules that latch after a tap, ease-in and scale(0) opens, sluggish transitions, dialogs that chain-scroll the page behind them, and tap targets under 44px. The gate counts the HUD clutter at the source, reads the live CSSOM for hover wrapping, timing curves, overscroll containment and target size, and presses each sampled control with a real pointer to confirm it answers.
+
+- **Inspired by:** Radical Restraint (2026-12-23) and ui-skills.com craft rules (2026-12-24)
+- **Static rules:** `fake-hud-telemetry`, `hud-stat-strip`, `pill-wall-cluster`, `allcaps-eyebrow`, `hover-outside-hover-media`, `ease-in-motion`, `dialog-missing-overscroll`, `touch-target-undersized`
+- **Runtime checks:** `touch-targets`, `hover-media-query`, `ease-in-transition`, `dialog-overscroll`, `transition-timing`, `active-feedback`
+- **Passes when:** No fake telemetry, hero KPI strip, 5+ pill wall or ALL-CAPS eyebrow; every :hover rule sits inside @media (hover: hover); no ease-in open or scale(0); transitions stay at or under 700ms with delays under 250ms; every dialog or drawer carries overscroll-behavior: contain; every interactive target is at least 44×44px; every pressed control shows a visible :active state.
+- **Fails when:** A coordinate, bearing, clock or figure label appears as chrome; 4+ stat tiles or 5+ pills stack in the hero; an eyebrow is ALL CAPS; :hover leaks outside (hover: hover); ease-in or scale(0) opens an element; a transition runs past 700ms; a dialog lacks overscroll-behavior: contain; a tap target measures under 44px; a pressed control looks identical to its hovered state.
+- **How it measures:** Static rules read the markup and stylesheets; the runtime half walks document.styleSheets (CSSOM) for :hover outside hover media queries, ease-in, scale(0) and slow transition timing and dialog overscroll rules, measures getBoundingClientRect() on every interactive control, and holds each sampled control down with a real pointer to compare its pressed and hovered computed styles.
+- **Fix:** Cut the HUD: one wordmark, one headline and one control (the scene itself). Wrap every :hover block in @media (hover: hover). Use ease-out or a spring and never scale(0). Add overscroll-behavior: contain to dialogs and drawers. Give every button, tab, icon link and input a 44×44px minimum hit area.
 
 Run the runtime half with `npx unslopme-verify --dir <build>` or `--url <page>`.
 
@@ -818,7 +894,7 @@ Command line flags always win over the file. The walker also skips node_modules,
 ```json
 {
   "tool": "unslopme",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "schemaVersion": 1,
   "target": "dist",
   "targetKind": "directory",

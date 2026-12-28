@@ -84,6 +84,6 @@ test('/health counts the stack entries', async () => {
   await withServer(async (url) => {
     const { body } = await getJson(url, '/health');
     assert.equal(body.rules.stack, STACK_SKILLS.length);
-    assert.ok(body.version.startsWith('1.3.'));
+    assert.ok(body.version.startsWith('1.4.'));
   });
 });

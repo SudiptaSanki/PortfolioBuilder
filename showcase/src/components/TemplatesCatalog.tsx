@@ -12,7 +12,7 @@ import TemplatePreviewModal from '@/components/TemplatePreviewModal';
 import { computeNewBadgeSelection } from '@/lib/newBadgePolicy';
 import { useAuth } from '@/context/AuthContext';
 import { getFirebaseDb } from '@/lib/firebase';
-import { resolveTemplateUrl } from '@/lib/urlResolver';
+import { resolvePreviewThumbUrl, resolveTemplateUrl } from '@/lib/urlResolver';
 import { getLuminance, getSafeAccentColor } from '@/lib/colorContrast';
 import {
   detectDevicePreviewProfile,
@@ -81,7 +81,7 @@ const STYLE_FILTERS: Array<{ label: string; tag: string }> = [
   { label: 'Web Audio', tag: 'web-audio' },
 ];
 
-const STACK_FILTERS = ['All stacks', 'HTML/CSS/JS', 'React', 'Next.js', 'Vue'];
+const STACK_FILTERS = ['All stacks', 'HTML/CSS/JS', 'React', 'Next.js', 'Vue', 'Svelte'];
 const STRUCTURE_FILTERS = ['All structures', 'Single-page', 'Multi-page'];
 const SORT_OPTIONS = ['Best match', 'Featured', 'Recently added', 'Name A-Z', 'Name Z-A', 'Category', 'Stack', 'Role A-Z'];
 
@@ -459,7 +459,7 @@ export default function TemplatesCatalog() {
   const [catalogStatus, setCatalogStatus] = useState<'featured' | 'loading' | 'ready' | 'error'>(
     () => (getLoadedCatalog() ? 'ready' : 'featured')
   );
-  const [liveMode, setLiveMode] = useState<'auto' | 'paused'>('auto');
+  const [liveMode, setLiveMode] = useState<'auto' | 'paused'>('paused');
   const [deviceProfile, setDeviceProfile] = useState<DevicePreviewProfile>(
     SSR_DEFAULT_PREVIEW_PROFILE
   );
@@ -1059,7 +1059,7 @@ export default function TemplatesCatalog() {
             aria-hidden="true"
           />
           <span>
-            Live previews: {liveGridEnabled ? `Auto (${deviceProfile.label})` : 'Paused'}
+            Live grid: {liveGridEnabled ? `On (${deviceProfile.label})` : 'Off (Instant)'}
           </span>
         </button>
       </div>
@@ -1762,11 +1762,8 @@ function CatalogTemplateCard({
   } = resolveTemplateUrl(template);
   const targetLink = isAvailable ? previewUrl : githubUrl;
   const canStreamIframe = isAvailable && embeddable;
-  const showScreenshot =
-    !imgFailed &&
-    template.previewKind === 'screenshot' &&
-    typeof template.preview === 'string' &&
-    template.preview.startsWith('https://');
+  const resolvedThumb = resolvePreviewThumbUrl(template);
+  const showScreenshot = !imgFailed && Boolean(resolvedThumb);
   const sandboxAttr = isSameOriginFallback
     ? 'allow-scripts'
     : 'allow-scripts allow-same-origin';
@@ -1839,6 +1836,7 @@ function CatalogTemplateCard({
     <article
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 340px' }}
       className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#111114] transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-white/20"
     >
       {/* Subtle Browser Chrome */}
@@ -1920,7 +1918,7 @@ function CatalogTemplateCard({
                 : !embeddable
                   ? 'External live site'
                   : !liveGridEnabled
-                    ? 'Paused · click to preview'
+                    ? 'Click to preview live'
                     : qState.deferred3d
                       ? '3D scene · click to inspect'
                       : qState.timedOut
@@ -1950,16 +1948,25 @@ function CatalogTemplateCard({
           </div>
         </div>
 
-        {/* Verified Screenshot Thumbnail Underneath (when available) */}
-        {showScreenshot && (
+        {/* Global Edge-Cached WebP Screenshot Thumbnail (Cloudflare Pages / jsDelivr CDN) */}
+        {showScreenshot && resolvedThumb && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={template.preview}
+            src={resolvedThumb.src}
             alt={template.name}
+            width={720}
+            height={450}
             loading="lazy"
             decoding="async"
-            onError={() => setImgFailed(true)}
-            className="absolute inset-0 z-[2] h-full w-full object-cover object-top"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (resolvedThumb.fallbackSrc && img.src !== resolvedThumb.fallbackSrc) {
+                img.src = resolvedThumb.fallbackSrc;
+              } else {
+                setImgFailed(true);
+              }
+            }}
+            className="absolute inset-0 z-[2] h-full w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
           />
         )}
 

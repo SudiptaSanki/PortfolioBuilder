@@ -134,11 +134,7 @@ export default function ComponentsPage() {
     sendShelfNav('shelf', categoryName);
     const el = workbenchRef.current;
     if (el) {
-      if (typeof window !== 'undefined' && window.__pbLenis) {
-        window.__pbLenis.scrollTo(el, { offset: -72 });
-      } else {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 

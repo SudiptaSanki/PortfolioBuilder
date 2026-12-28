@@ -162,13 +162,13 @@ describe('cli: stack hints in check', () => {
     assert.equal(index.stackSkills, 65);
     assert.equal(index.stackCategories.length, 7);
     assert.ok(index.stackSkillIds.includes('motion'));
-    assert.equal(index.craftRules.length, 12);
+    assert.equal(index.craftRules.length, 20);
   });
 
   it('documents the command in the help text', () => {
     const main = cli(['help']);
     assert.match(main.stdout, /stack \[category\]/);
-    assert.match(main.stdout, /unslopme 1\.3\.0/);
+    assert.match(main.stdout, /unslopme 1\.4\.0/);
     const stackHelp = cli(['stack', '--help']);
     assert.match(stackHelp.stdout, /unslopme stack \[category\]/);
     assert.match(stackHelp.stdout, /--need <text>/);

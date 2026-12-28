@@ -37,6 +37,7 @@ function ToolIcon({ icon, className }: { icon: string; className?: string }) {
     case 'shapes':
       return <Shapes className={className} />;
     case 'sparkles':
+    case 'layers':
       return <Layers className={className} />;
     case 'type':
       return <Type className={className} />;
@@ -81,11 +82,7 @@ export default function ToolsPage() {
     setActiveId(id);
     setFrameReady(false);
     if (scrollIntoView && workbenchRef.current) {
-      if (typeof window !== 'undefined' && window.__pbLenis) {
-        window.__pbLenis.scrollTo(workbenchRef.current, { offset: -72 });
-      } else {
-        workbenchRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      workbenchRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -102,9 +99,10 @@ export default function ToolsPage() {
                 Interactive SVG studio and developer tools.
               </h1>
               <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-[#a1a1aa]">
-                Run 7 self-contained frontend generators directly in your browser: 32 parametric SVG
-                pattern engines, 9 GLSL fragment shaders, fluid typography, spring curves, bento
-                grids, procedural Web Audio UI foley, and ARIA keyboard patterns.
+                Run {STUDIO_TOOLS.length} self-contained frontend generators directly in your
+                browser: 32 parametric SVG pattern engines, 9 GLSL fragment shaders, an interactive
+                koi pond living backdrop, fluid typography, spring curves, bento grids, procedural
+                Web Audio UI foley, and ARIA keyboard patterns.
               </p>
             </div>
 

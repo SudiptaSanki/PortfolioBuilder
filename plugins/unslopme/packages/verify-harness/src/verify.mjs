@@ -24,10 +24,13 @@ import {
   contrastProbe,
   motionProbe,
   resourceProbe,
+  touchTargetProbe,
+  cssomCraftProbe,
   STABILITY_INIT_SCRIPT
 } from './checks/inpage.mjs';
 import { runInteractionSuite, runKeyboardAudit } from './checks/interact.mjs';
 import { runHoverDeltaSuite } from './checks/hover.mjs';
+import { runPressDeltaSuite } from './checks/press.mjs';
 import { readStability, measureFrames, CLS_BUDGET, CLS_WARN, FRAME_BUDGET } from './checks/stability.mjs';
 import { createCheck, countChecks, failedEntries, FIX_HINTS } from './report.mjs';
 
@@ -399,6 +402,92 @@ async function runViewport(adapter, targetUrl, viewport, opts) {
     );
   }
 
+  /* ------------------------------------ v1.4.0 touch targets & CSSOM craft */
+  const touch = await safeEval(adapter, callExpression(touchTargetProbe, { limit: 8 }), null);
+  if (touch) {
+    const undersized = touch.violations || [];
+    push(
+      createCheck({
+        id: 'touch-targets',
+        title: `touch targets are at least ${touch.min}×${touch.min}px`,
+        status: undersized.length ? 'fail' : 'pass',
+        message: undersized.length
+          ? `${undersized.length} of ${touch.checked} interactive control${touch.checked === 1 ? '' : 's'} measure under ${touch.min}px`
+          : `${touch.checked} interactive control${touch.checked === 1 ? '' : 's'} meet the ${touch.min}px minimum`,
+        details: undersized.length ? { controls: undersized } : null
+      })
+    );
+  }
+
+  const cssom = await safeEval(adapter, callExpression(cssomCraftProbe, { limit: 8 }), null);
+  if (cssom) {
+    const hoverLeaks = cssom.hoverOutside || [];
+    push(
+      createCheck({
+        id: 'hover-media-query',
+        title: ':hover only inside @media (hover: hover)',
+        status: hoverLeaks.length ? 'fail' : 'pass',
+        message: hoverLeaks.length
+          ? `${hoverLeaks.length} :hover rule${hoverLeaks.length === 1 ? '' : 's'} apply outside @media (hover: hover)`
+          : cssom.accessible
+            ? `all ${cssom.ruleCount} CSSOM rules keep :hover inside hover-capable media${cssom.blocked ? ` (${cssom.blocked} cross-origin sheet${cssom.blocked === 1 ? '' : 's'} unreadable)` : ''}`
+            : 'no readable stylesheets',
+        details: hoverLeaks.length ? { rules: hoverLeaks.map((rule) => rule.selector) } : null
+      })
+    );
+
+    const timing = cssom.easeIn || [];
+    const zero = cssom.scaleZero || [];
+    const motionTotal = timing.length + zero.length;
+    push(
+      createCheck({
+        id: 'ease-in-transition',
+        title: 'no ease-in opens or scale(0) pop-ins',
+        status: motionTotal ? 'fail' : 'pass',
+        message: motionTotal
+          ? `${timing.length} ease-in timing${timing.length === 1 ? '' : 's'} and ${zero.length} scale(0) start${zero.length === 1 ? '' : 's'} in the CSSOM`
+          : 'no ease-in timing or scale(0) starts in the CSSOM',
+        details: motionTotal ? { rules: [...timing, ...zero].map((rule) => `${rule.selector} — ${rule.value}`) } : null
+      })
+    );
+
+    const slow = cssom.slowTransitions || [];
+    push(
+      createCheck({
+        id: 'transition-timing',
+        title: 'UI transitions stay under 700ms with little delay',
+        status: slow.length ? 'fail' : 'pass',
+        message: slow.length
+          ? `${slow.length} transition${slow.length === 1 ? '' : 's'} run past the 700ms timing bound or delay past 250ms`
+          : `${cssom.timedSelectors} transitioned selector${cssom.timedSelectors === 1 ? '' : 's'}, none slower than 0.7s or delayed past 0.25s`,
+        details: slow.length ? { rules: slow.map((rule) => `${rule.selector} — ${rule.value}`) } : null
+      })
+    );
+
+    if (!cssom.dialogs) {
+      push(
+        createCheck({
+          id: 'dialog-overscroll',
+          title: 'dialogs contain their scroll',
+          status: 'skip',
+          message: 'no dialog, drawer or sheet on the page'
+        })
+      );
+    } else {
+      push(
+        createCheck({
+          id: 'dialog-overscroll',
+          title: 'dialogs contain their scroll',
+          status: cssom.dialogContained ? 'pass' : 'fail',
+          message: cssom.dialogContained
+            ? `${cssom.dialogs} dialog layer${cssom.dialogs === 1 ? '' : 's'}, overscroll-behavior: contain on ${cssom.overscrollSelectors.join(', ')}`
+            : `${cssom.dialogs} dialog layer${cssom.dialogs === 1 ? '' : 's'} with no overscroll-behavior: contain rule`,
+          details: cssom.dialogContained ? null : { selectors: cssom.overscrollSelectors }
+        })
+      );
+    }
+  }
+
   /* ------------------------------------------------ zero-CLS & streaming */
   const stability = await readStability(adapter, { limit: 8 });
   if (stability) {
@@ -768,6 +857,59 @@ async function runViewport(adapter, targetUrl, viewport, opts) {
           title: 'controls change on hover or focus',
           status: 'pass',
           message: `${hover.tested} control${hover.tested === 1 ? '' : 's'} changed on hover${focusOnly ? ` (${focusOnly} on focus only)` : ''}`
+        })
+      );
+    }
+  }
+
+  /* ------------------------------------------------------- press feedback */
+  let press = null;
+  try {
+    press = await runPressDeltaSuite(adapter, {
+      baseUrl: targetUrl,
+      maxControls: opts.maxPressControls ?? Math.min(6, opts.maxControls),
+      pressWait: opts.pressWait
+    });
+  } catch (error) {
+    push(
+      createCheck({
+        id: 'active-feedback',
+        title: 'controls respond to press',
+        status: 'warn',
+        severity: 'warning',
+        message: `press-feedback suite failed to run: ${String(error && error.message ? error.message : error)}`
+      })
+    );
+  }
+
+  if (press) {
+    const flat = press.dead || [];
+    if (flat.length) {
+      push(
+        createCheck({
+          id: 'active-feedback',
+          title: 'controls respond to press',
+          status: 'fail',
+          message: `${flat.length} of ${press.tested} pressed control${press.tested === 1 ? '' : 's'} look identical on press (no :active state)`,
+          details: { controls: flat.map((entry) => ({ kind: entry.tag, label: entry.label, reason: entry.reason, selector: entry.selector })) }
+        })
+      );
+    } else if (press.tested === 0) {
+      push(
+        createCheck({
+          id: 'active-feedback',
+          title: 'controls respond to press',
+          status: 'skip',
+          message: 'no button, link or card large enough to press'
+        })
+      );
+    } else {
+      push(
+        createCheck({
+          id: 'active-feedback',
+          title: 'controls respond to press',
+          status: 'pass',
+          message: `${press.tested} pressed control${press.tested === 1 ? '' : 's'} changed while held down`
         })
       );
     }

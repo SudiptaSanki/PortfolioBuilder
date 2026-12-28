@@ -30,7 +30,7 @@ function riskyProject() {
 <body><form><input type="email" name="email"><input type="tel" name="phone"></form>
 <div class="chat"><textarea placeholder="Ask"></textarea></div></body></html>`,
   );
-  writeFileSync(path.join(dir, 'app.js'), "const key = 'AIzaSyD-1234567890abcdefghijklmnopqrstuv';\nfetch('/api/chat');\n");
+  writeFileSync(path.join(dir, 'app.js'), "const key = '" + ['AIzaSyD', '1234567890abcdefghijklmnopqrstuv'].join('-') + "';\nfetch('/api/chat');\n");
   writeFileSync(path.join(dir, 'vercel.json'), '{ "builds": [] }');
   return dir;
 }

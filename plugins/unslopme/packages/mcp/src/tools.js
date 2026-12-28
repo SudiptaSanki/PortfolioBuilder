@@ -20,7 +20,7 @@ import { STACK_CATEGORIES, STACK_SKILLS, listSkillLibraries, recommendStack, sta
 import { GATES, GATE_THRESHOLDS, gatesMarkdown, gateIds } from './gates.js';
 import { SLOP_INDICATORS, STRUCTURAL_CHECKS, ALL_CHECKS } from './rules-data.js';
 
-export const SERVER_VERSION = '1.3.0';
+export const SERVER_VERSION = '1.4.0';
 
 const readTarget = (target) => {
   const resolved = path.resolve(String(target));
@@ -382,7 +382,7 @@ const gatesTool = {
   name: 'list_gates',
   title: 'The hover-delta and zero-CLS gates',
   description:
-    'Returns the two runtime gates added in 1.3.0: the Hover-Delta Gate (every button, link and card must change a visible computed property on hover or keyboard focus) and the Zero-CLS Streaming & Reduced-Motion Gate (live containers reserve their space, cumulative layout shift stays under 0.1, and a canvas loop stops under reduced motion). Each gate lists its static rule ids, runtime check ids, thresholds and fix.',
+    'Returns the runtime gates: the Hover-Delta Gate (every button, link and card must change a visible computed property on hover or keyboard focus), the Zero-CLS Streaming & Reduced-Motion Gate (live containers reserve their space, cumulative layout shift stays under 0.1, and a canvas loop stops under reduced motion) and the v1.4.0 Radical Restraint & CSSOM Craft Gate (no fake HUD telemetry, hero stat strips, pill walls or ALL-CAPS eyebrows; :hover inside @media (hover: hover); no ease-in or scale(0); dialogs with overscroll-behavior: contain; 44px touch targets). Each gate lists its static rule ids, runtime check ids, thresholds and fix.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     type: 'object',
