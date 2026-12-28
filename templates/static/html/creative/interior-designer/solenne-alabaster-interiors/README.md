@@ -1,28 +1,23 @@
 # Solenne Alabaster Interiors
 
-Four-page architecture and interiors studio set on warm alabaster paper with full-bleed room photography and an interactive specification drawer with materials and daylight readings.
+- Template ID: `solenne-alabaster-interiors`
+- Repo path: `templates/static/html/creative/interior-designer/solenne-alabaster-interiors`
+- Deployed: https://sudiptasanki.github.io/PortfolioBuilder/creative/interior-designer/solenne-alabaster-interiors/index.html
+- Category / role: creative / Interior Designer
+- Entity type: studio
 
-## Details
+## Who can use it
+interior designer, interior/architecture studio, architect, home-staging stylist, furniture/lighting showroom, premium home-renovation firm.
 
-- **Category:** `creative`
-- **Role:** Interior Designer (`interior-designer`)
-- **Theme:** Alabaster Paper & Daylight Spec Drawer
-- **Stack:** HTML, CSS, JavaScript (Static)
-- **Live URL:** https://sudiptasanki.github.io/PortfolioBuilder/creative/interior-designer/solenne-alabaster-interiors/index.html
+## What the user provides (no rigid rulebook)
+Pick only the modules that fit the person/business:
+- What they do (role/services) and a short details/about section
+- Work/projects/photos they want to show
+- How to contact them (email, phone/WhatsApp, booking link, socials)
+- Optional: CV/resume download (PDF) — include only if the user wants it
+- Real background/preview photograph (see preview brief in template.json)
 
-## Pages
+Different people need different things; do not force every section.
 
-- `index.html`
-- `spaces.html`
-- `journal.html`
-- `contact.html`
-
-## Run Locally
-
-Double-click `run.bat` on Windows, or serve this folder with any static HTTP server:
-
-```bash
-npx serve .
-```
-
-Maintained by **PortfolioBuilder Core** (https://github.com/SudiptaSanki/PortfolioBuilder).
+## Run locally
+Double-click `run.bat` in the template folder, then open http://localhost:9015

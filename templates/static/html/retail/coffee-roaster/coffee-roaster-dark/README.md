@@ -1,78 +1,23 @@
-# Coffee Roaster · dark — Coffee Roaster Portfolio Template (Genre Lab)
+# Coffee Roaster · dark
 
-> undefined
+- Template ID: `coffee-roaster-dark`
+- Repo path: `templates/static/html/retail/coffee-roaster/coffee-roaster-dark`
+- Deployed: https://sudiptasanki.github.io/PortfolioBuilder/retail/coffee-roaster/coffee-roaster-dark/index.html
+- Category / role: retail / Coffee Roaster
+- Entity type: shop
 
-`retail` · `stickerBoard` hero · `tiltGlare` work grid · `none` cursor · `dark` scheme
+## Who can use it
+coffee roaster, café/coffee shop, barista, bakery, tea house, small food-retail shop, food-and-beverage brand.
 
-**Live:** https://sudiptasanki.github.io/PortfolioBuilder/retail/coffee-roaster/coffee-roaster-dark/index.html
+## What the user provides (no rigid rulebook)
+Pick only the modules that fit the person/business:
+- What they do (role/services) and a short details/about section
+- Work/projects/photos they want to show
+- How to contact them (email, phone/WhatsApp, booking link, socials)
+- Optional: CV/resume download (PDF) — include only if the user wants it
+- Real background/preview photograph (see preview brief in template.json)
 
----
+Different people need different things; do not force every section.
 
-## How it works
-
-```mermaid
-flowchart TD
-  A["index.html - single page"] --> B["style.css - design system"]
-  A --> C["app.js - GSAP effects kit"]
-  A --> V["vendor: GSAP 3 + ScrollTrigger (local)"]
-  B --> D["stickerBoard hero + tiltGlare work grid"]
-  C --> D
-  C --> E["custom none cursor"]
-  C --> F["scroll ruler + ScrollTrigger reveals"]
-  D --> G["contact: bigcta"]
-  V --> D
-```
-
-All effects run on **GSAP 3 + ScrollTrigger** (vendored locally in `vendor/`) — no npm install, no CDN, works offline.
-
-## Run it locally
-
-```mermaid
-flowchart LR
-  A["run.bat in this folder"] --> B["local server :9015"]
-  B --> C["opens in browser"]
-  C --> D["edit copy + palette in files"]
-  D --> E{apply}
-  E --> F["GitHub Pages - auto on push"]
-  E --> G["Netlify / Cloudflare / Vercel"]
-```
-
-Or simply double-click `run.bat` in this folder — it serves this exact folder and opens the site (works even if you copy this folder anywhere else, e.g. `D:\My Projects\3d Template\25\`).
-
-Standalone without Python:
-
-```bash
-cd templates/static/html/retail/coffee-roaster/coffee-roaster-dark
-python -m http.server 9015
-```
-
-## Apply it
-
-| Option | How |
-|---|---|
-| **This repo (auto)** | Keep under `templates/static/html/...` — push to `main` deploys to GitHub Pages automatically |
-| **Netlify / Cloudflare** | Drag-and-drop this folder — zero build step |
-| **Vercel** | Static import, framework preset: Other |
-| **Own repo** | Copy folder → push → enable Pages |
-
-## Files
-
-| Path | Purpose |
-|---|---|
-| `index.html` | Single-page markup |
-| `style.css` | Full design system (palette in `:root`) |
-| `app.js` | Effects kit — GSAP timelines, ScrollTrigger, interactions |
-| `vendor/` | GSAP 3 + ScrollTrigger (local, no CDN) |
-| `assets/photos/` | 4 local images — about + work cards |
-| `run.bat` | One-click local server + browser |
-| `template.json` | Catalog metadata |
-
-## Make it yours
-
-1. Replace the persona name, email and city (search `index.html`).
-2. Swap the six project entries — they live in `app.js`-bound markup and the copy blocks.
-3. Recolor everything by editing the accent variables in `style.css :root`.
-
----
-
-Part of the [Portfolio Builder](https://github.com/SudiptaSanki/PortfolioBuilder) open-source collection · Genre Lab kit · MIT.
+## Run locally
+Double-click `run.bat` in the template folder, then open http://localhost:9015
